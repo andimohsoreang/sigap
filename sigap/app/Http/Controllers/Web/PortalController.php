@@ -32,6 +32,7 @@ class PortalController extends Controller
 
         $portals = Portal::query()
             ->withCount([
+                'referrals as rujukan_total',
                 'referrals as rujukan_30' => fn ($q) => $q->where('created_at', '>=', now()->subDays(30)),
                 'referrals as berhasil_30' => fn ($q) => $q->where('status', Referral::STATUS_DONE)->where('closed_at', '>=', now()->subDays(30)),
             ])
@@ -64,6 +65,7 @@ class PortalController extends Controller
                 'last_checked_at' => $p->last_checked_at?->toIso8601String(),
                 'rujukan_30' => $p->rujukan_30,
                 'berhasil_30' => $p->berhasil_30,
+                'blokir_hapus' => $this->deleteBlocker((int) $p->rujukan_total),
             ]),
             'can_edit' => $request->user()->isSuperAdmin(),
         ]);
@@ -87,6 +89,31 @@ class PortalController extends Controller
         $this->audit->safe('portal.updated', null, "Portal {$portal->name} diperbarui.");
 
         return back()->with('success', "Portal {$portal->name} diperbarui.");
+    }
+
+    /**
+     * DELETE /admin/portal/{portal}. Portal yang sudah dipakai merujuk warga
+     * tidak bisa dihapus: riwayat rujukan (dan kode lacaknya) tetap menunjuk
+     * ke portal itu. Untuk berhenti merujuk ke sana, nonaktifkan saja.
+     */
+    public function destroy(Portal $portal): RedirectResponse
+    {
+        $this->authorize('manageAdmins', User::class);
+
+        if ($reason = $this->deleteBlocker($portal->referrals()->count())) {
+            return back()->with('error', "Portal {$portal->name} tidak bisa dihapus: {$reason}. Nonaktifkan saja agar riwayat rujukannya tetap utuh.");
+        }
+
+        $portal->delete();
+        $this->audit->safe('portal.deleted', null, "Portal {$portal->name} dihapus.", ['code' => $portal->code]);
+
+        return back()->with('success', "Portal {$portal->name} dihapus.");
+    }
+
+    /** Alasan portal tidak boleh dihapus; null bila belum pernah dipakai merujuk warga. */
+    private function deleteBlocker(int $referrals): ?string
+    {
+        return $referrals > 0 ? "sudah dipakai untuk {$referrals} rujukan warga" : null;
     }
 
     /** POST /admin/portal/{portal}/cek — cek tautan sekarang. */

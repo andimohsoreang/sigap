@@ -71,6 +71,7 @@ const ACTION_LABEL: Record<string, string> = {
     'knowledge.source_basis': 'Ubah dasar hukum sumber',
     'portal.created': 'Tambah portal',
     'portal.updated': 'Ubah portal',
+    'portal.deleted': 'Hapus portal',
     'region.created': 'Tambah kawasan',
     'region.updated': 'Ubah kawasan',
     'region.deleted': 'Hapus kawasan',

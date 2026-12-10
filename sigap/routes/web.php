@@ -173,6 +173,7 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::get('/portal', [PortalController::class, 'index'])->name('admin.portal');
     Route::post('/portal', [PortalController::class, 'store'])->name('admin.portal.store');
     Route::put('/portal/{portal}', [PortalController::class, 'update'])->name('admin.portal.update');
+    Route::delete('/portal/{portal}', [PortalController::class, 'destroy'])->whereNumber('portal')->name('admin.portal.destroy');
     Route::post('/portal/{portal}/cek', [PortalController::class, 'check'])->name('admin.portal.cek');
 
     // Basis Pengetahuan — sumber jawaban asisten AI.

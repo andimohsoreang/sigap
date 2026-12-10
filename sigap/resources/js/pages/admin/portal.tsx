@@ -1,10 +1,11 @@
 import { router, useForm } from '@inertiajs/react';
-import { CircleCheckBig, ExternalLink, Globe, Info, Pencil, Plus, RefreshCw, Send, Unplug } from 'lucide-react';
+import { CircleCheckBig, ExternalLink, Globe, Info, Pencil, Plus, RefreshCw, Send, Trash2, Unplug } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { DataTable, type DataTableColumn } from '@/components/sigap/data-table';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -39,6 +40,8 @@ interface Portal {
     last_checked_at: string | null;
     rujukan_30: number;
     berhasil_30: number;
+    /** Alasan portal tidak boleh dihapus; null bila belum pernah dipakai merujuk warga. */
+    blokir_hapus: string | null;
 }
 
 interface Props {
@@ -47,6 +50,27 @@ interface Props {
 }
 
 const AUDIENCE_LABEL: Record<Audience, string> = { publik: 'Publik', internal: 'Khusus pegawai' };
+
+/** Isi formulir dari portal yang ada (juga dipakai untuk menonaktifkan langsung). */
+const toForm = (p: Portal) => ({
+    code: p.code,
+    name: p.name,
+    url: p.url,
+    action_url: p.action_url ?? '',
+    action_label: p.action_label ?? '',
+    audience: p.audience,
+    purpose: p.purpose,
+    description: p.description ?? '',
+    keywords: p.keywords ?? '',
+    steps: p.steps ?? '',
+    prepare: p.prepare ?? '',
+    proof_label: p.proof_label ?? '',
+    track_completion: p.track_completion,
+    managed_by: p.managed_by ?? '',
+    contact: p.contact ?? '',
+    is_active: p.is_active,
+    sort: p.sort,
+});
 
 const EMPTY = {
     code: '',
@@ -72,6 +96,8 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
     const [editing, setEditing] = useState<Portal | null>(null);
     const [formOpen, setFormOpen] = useState(false);
     const [checking, setChecking] = useState<number | null>(null);
+    const [deleting, setDeleting] = useState<Portal | null>(null);
+    const [removing, setRemoving] = useState(false);
     const form = useForm(EMPTY);
 
     const active = portals.filter((p) => p.is_active);
@@ -92,25 +118,7 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
     const openEdit = (p: Portal) => {
         setEditing(p);
         form.clearErrors();
-        form.setData({
-            code: p.code,
-            name: p.name,
-            url: p.url,
-            action_url: p.action_url ?? '',
-            action_label: p.action_label ?? '',
-            audience: p.audience,
-            purpose: p.purpose,
-            description: p.description ?? '',
-            keywords: p.keywords ?? '',
-            steps: p.steps ?? '',
-            prepare: p.prepare ?? '',
-            proof_label: p.proof_label ?? '',
-            track_completion: p.track_completion,
-            managed_by: p.managed_by ?? '',
-            contact: p.contact ?? '',
-            is_active: p.is_active,
-            sort: p.sort,
-        });
+        form.setData(toForm(p));
         setFormOpen(true);
     };
 
@@ -132,6 +140,12 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
         setChecking(p.id);
         router.post(`/admin/portal/${p.id}/cek`, {}, { preserveScroll: true, onFinish: () => setChecking(null) });
     };
+
+    const finish = { preserveScroll: true, onStart: () => setRemoving(true), onFinish: () => (setRemoving(false), setDeleting(null)) };
+    const remove = (p: Portal) => router.delete(`/admin/portal/${p.id}`, finish);
+    // Portal yang sudah dipakai merujuk warga tidak bisa dihapus; menonaktifkan
+    // menghentikan rujukan baru tanpa memutus riwayatnya.
+    const deactivate = (p: Portal) => router.put(`/admin/portal/${p.id}`, { ...toForm(p), is_active: false }, finish);
 
     const setAudience = (value: Audience) => {
         form.setData((d) => ({ ...d, audience: value, track_completion: value === 'internal' ? false : d.track_completion }));
@@ -245,6 +259,18 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
                             aria-label={`Ubah ${row.original.name}`}
                         >
                             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                    )}
+                    {canEdit && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 w-8 p-0 text-[var(--adm-danger)]"
+                            onClick={() => setDeleting(row.original)}
+                            title={`Hapus ${row.original.name}`}
+                            aria-label={`Hapus ${row.original.name}`}
+                        >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
                     )}
                 </div>
@@ -504,6 +530,44 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
                     </form>
                 </SheetContent>
             </Sheet>
+
+            <Dialog open={canEdit && deleting !== null} onOpenChange={(v) => !v && !removing && setDeleting(null)}>
+                <DialogContent className="sm:max-w-md">
+                    {deleting && (
+                        <>
+                            <DialogHeader>
+                                <DialogTitle>{deleting.blokir_hapus ? `${deleting.name} tidak bisa dihapus` : `Hapus ${deleting.name}?`}</DialogTitle>
+                                <DialogDescription>
+                                    {deleting.blokir_hapus
+                                        ? `Portal ini ${deleting.blokir_hapus}, dan riwayat rujukan itu tetap menunjuk ke portal ini. ${
+                                              deleting.is_active
+                                                  ? 'Agar asisten AI dan petugas berhenti merujuk warga ke sini, nonaktifkan portal.'
+                                                  : 'Portal ini sudah nonaktif, jadi tidak lagi dirujuk asisten AI maupun petugas.'
+                                          }`
+                                        : 'Portal dihapus dari katalog, dan asisten AI serta petugas tidak bisa lagi merujuk warga ke portal ini. Penghapusan tidak bisa dibatalkan.'}
+                                </DialogDescription>
+                            </DialogHeader>
+                            <DialogFooter className="gap-2">
+                                <Button type="button" variant="outline" disabled={removing} onClick={() => setDeleting(null)}>
+                                    {deleting.blokir_hapus ? 'Tutup' : 'Batal'}
+                                </Button>
+                                {deleting.blokir_hapus ? (
+                                    deleting.is_active && (
+                                        <Button type="button" disabled={removing} onClick={() => deactivate(deleting)}>
+                                            Nonaktifkan portal
+                                        </Button>
+                                    )
+                                ) : (
+                                    <Button type="button" variant="destructive" disabled={removing} onClick={() => remove(deleting)}>
+                                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                        Hapus portal
+                                    </Button>
+                                )}
+                            </DialogFooter>
+                        </>
+                    )}
+                </DialogContent>
+            </Dialog>
 
             <DataTable<Portal>
                 columns={columns}

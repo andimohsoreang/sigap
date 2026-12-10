@@ -280,6 +280,35 @@ class ReferralTest extends TestCase
         $this->assertSame(503, $portal->fresh()->last_status);
     }
 
+    public function test_unused_portal_can_be_deleted_by_super_admin_only(): void
+    {
+        $portal = Portal::query()->where('code', 'sipukat')->firstOrFail();
+        $kawasan = User::factory()->admin(UserRole::AdminKawasan)->create(['region_id' => Region::query()->value('id')]);
+
+        $this->actingAs($this->admin)->get('/admin/portal')
+            ->assertInertia(fn (Assert $page) => $page->where('portals', fn ($rows) => collect($rows)->firstWhere('code', 'sipukat')['blokir_hapus'] === null));
+
+        $this->actingAs($kawasan)->delete("/admin/portal/{$portal->id}")->assertForbidden();
+        $this->assertModelExists($portal);
+
+        $this->actingAs($this->admin)->delete("/admin/portal/{$portal->id}")->assertSessionHas('success');
+        $this->assertModelMissing($portal);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'portal.deleted', 'user_id' => $this->admin->id]);
+    }
+
+    public function test_portal_with_referrals_cannot_be_deleted(): void
+    {
+        $referral = $this->referLandComplaint();
+        $portal = $referral->portal;
+
+        $this->actingAs($this->admin)->get('/admin/portal')
+            ->assertInertia(fn (Assert $page) => $page->where('portals', fn ($rows) => collect($rows)->firstWhere('id', $portal->id)['blokir_hapus'] === 'sudah dipakai untuk 1 rujukan warga'));
+
+        $this->actingAs($this->admin)->delete("/admin/portal/{$portal->id}")->assertSessionHas('error');
+        $this->assertModelExists($portal);
+        $this->assertModelExists($referral);
+    }
+
     public function test_citizen_can_reply_tracking_code_in_chat(): void
     {
         $referral = $this->referLandComplaint();
