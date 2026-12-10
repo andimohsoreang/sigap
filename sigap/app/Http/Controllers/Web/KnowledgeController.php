@@ -172,7 +172,7 @@ class KnowledgeController extends Controller
     {
         return $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'body' => ['required', 'string', 'min:10', 'max:10000'],
+            'body' => ['required', 'string', 'min:10', 'max:'.KnowledgeArticle::MAX_BODY],
             'category' => ['nullable', 'string', 'max:100'],
             'keywords' => ['nullable', 'string', 'max:500'],
             'source' => ['nullable', 'string', 'max:255'],

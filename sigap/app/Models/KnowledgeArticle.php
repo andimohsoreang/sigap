@@ -27,6 +27,12 @@ class KnowledgeArticle extends Model
     /** Kunci cache daftar artikel terbit (dipakai pencarian). */
     public const CACHE_KEY = 'knowledge:published';
 
+    /**
+     * Panjang isi artikel paling banyak (karakter). Asisten menerima isi artikel
+     * utuh sampai batas ini, jadi bagian akhir artikel (mis. kontak) tidak terpotong.
+     */
+    public const MAX_BODY = 10000;
+
     protected $fillable = [
         'title',
         'body',

@@ -245,6 +245,30 @@ class AssistantChatTest extends TestCase
         $this->assertDatabaseHas('chat_messages', ['sender_type' => 'guest', 'body' => 'NIK saya 3201234567890123, HP 081234567890, cara daftar transmigrasi?']);
     }
 
+    public function test_long_article_reaches_the_model_whole(): void
+    {
+        $spy = new class extends FakeLlmClient
+        {
+            public array $sent = [];
+
+            public function complete(array $messages, bool $json = false): string
+            {
+                $this->sent[] = $messages;
+
+                return parent::complete($messages, $json);
+            }
+        };
+        $this->app->instance(LlmClient::class, $spy);
+        // Kontak balai di ujung artikel panjang dulu terpotong di 2.500 karakter.
+        KnowledgeArticle::query()->update(['body' => 'Daftar di dinas kabupaten/kota yang membidangi transmigrasi. '.str_repeat('Rincian persyaratan pendaftaran. ', 150).'Kontak balai: telepon 0811-5000-344.']);
+        $this->assertGreaterThan(5000, mb_strlen(KnowledgeArticle::query()->value('body')));
+        $this->startGuest();
+
+        $this->ask('Bagaimana cara mendaftar program transmigrasi?');
+
+        $this->assertStringContainsString('0811-5000-344', json_encode($spy->sent));
+    }
+
     public function test_answer_citing_unknown_source_is_rejected(): void
     {
         $this->app->bind(LlmClient::class, fn () => new class implements LlmClient

@@ -88,7 +88,7 @@ final class Consultation
                     'no' => $i + 1,
                     'jenis' => 'artikel',
                     'judul' => $s->title,
-                    'isi' => Str::limit($s->body, 2500),
+                    'isi' => Str::limit($s->body, KnowledgeArticle::MAX_BODY),
                     'rujukan' => $s->sourceLabel(),
                     'dasar' => $s->legalBasisLabel(),
                 ])->all(),

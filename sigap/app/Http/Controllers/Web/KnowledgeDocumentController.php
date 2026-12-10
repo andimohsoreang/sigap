@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\KnowledgeArticle;
 use App\Models\KnowledgeDocument;
 use App\Models\User;
 use App\Modules\Knowledge\Ingestion\KnowledgeDocumentService;
@@ -100,7 +101,7 @@ class KnowledgeDocumentController extends Controller
             'usulan' => ['required', 'array', 'min:1', 'max:50'],
             'usulan.*.id' => ['required', 'integer'],
             'usulan.*.judul' => ['required', 'string', 'max:250'],
-            'usulan.*.jawaban' => ['required', 'string', 'min:10', 'max:10000'],
+            'usulan.*.jawaban' => ['required', 'string', 'min:10', 'max:'.KnowledgeArticle::MAX_BODY],
             'usulan.*.kategori' => ['nullable', 'string', 'max:100'],
         ], ['usulan.required' => 'Pilih minimal satu usulan.']);
 
