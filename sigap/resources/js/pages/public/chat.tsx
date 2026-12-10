@@ -1783,8 +1783,6 @@ function IdentityCard({
     const [touched, setTouched] = useState(false);
     const nameInvalid = askName ? nameError(nama) : null;
     const provinceInvalid = provinsi === '' ? 'Pilih provinsi asal Anda.' : null;
-    const required = askName ? 2 : 1;
-    const filled = (askName && !nameInvalid ? 1 : 0) + (provinceInvalid ? 0 : 1);
     const message = (touched ? (nameInvalid ?? provinceInvalid) : null) ?? error;
 
     const submit = (e: FormEvent) => {
@@ -1811,23 +1809,9 @@ function IdentityCard({
             noValidate
             className="transi-msg-in flex w-full max-w-[460px] flex-col gap-3 self-start rounded-2xl border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-4 shadow-[0_10px_30px_rgba(2,43,74,0.06)] sm:ml-[42px] sm:p-5"
         >
-            <div className="flex items-baseline justify-between gap-3">
-                <p className="font-heading text-[17px] font-bold text-[var(--tcd-heading,var(--t-deep))]">
-                    {askName ? 'Kenalan dulu, yuk' : `Dari mana asal Anda${knownName ? `, ${knownName.split(' ')[0]}` : ''}?`}
-                </p>
-                <span
-                    className={cn(
-                        'font-mono text-xs',
-                        filled === required ? 'text-[var(--tcd-success,#0d7a5f)]' : 'text-[var(--tcd-text-3,#6d7681)]',
-                    )}
-                >
-                    {filled}/{required} terisi
-                </span>
-            </div>
-            <span
-                className={cn('h-1 rounded-full transition-colors', filled === required ? 'bg-[#0d7a5f]' : 'bg-[var(--tcd-muted-2,#e1e7ed)]')}
-                aria-hidden="true"
-            />
+            <p className="font-heading text-[17px] font-bold text-[var(--tcd-heading,var(--t-deep))]">
+                {askName ? 'Data singkat sebelum chat' : 'Asal daerah'}
+            </p>
 
             {askName && (
                 <>
@@ -1903,7 +1887,8 @@ function IdentityCard({
                     message ? 'font-semibold text-[var(--tcd-danger,#b42318)]' : 'text-[var(--tcd-text-2,#5b6b7a)]',
                 )}
             >
-                {message ?? 'Agar petugas tahu siapa yang bertanya dan dari mana. Jangan tulis NIK, nomor rekening, atau alamat lengkap di sini.'}
+                {message ??
+                    'Dipakai petugas untuk mengenali dan menindaklanjuti pertanyaan Anda. Jangan tulis NIK, nomor rekening, atau alamat lengkap.'}
             </p>
             <button
                 type="submit"
