@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 820" width="600" height="820" font-family="Helvetica, Arial, sans-serif">
+  <!-- CONTOH. Ganti berkas ini dengan pindaian maklumat resmi yang sudah ditandatangani. -->
+  <rect width="600" height="820" fill="#ffffff"/>
+  <rect x="0" y="806" width="450" height="14" fill="#022b4a"/>
+  <rect x="450" y="806" width="150" height="14" fill="#c3a167"/>
+  <circle cx="300" cy="70" r="30" fill="#f2f5f8" stroke="#c3a167" stroke-width="2"/>
+  <text x="300" y="76" text-anchor="middle" font-size="14" font-weight="700" fill="#8b682b">LOGO</text>
+  <text x="300" y="130" text-anchor="middle" font-size="12" letter-spacing="2.5" font-weight="600" fill="#4a5a68">KEMENTERIAN TRANSMIGRASI REPUBLIK INDONESIA</text>
+  <rect x="270" y="148" width="60" height="1.5" fill="#c3a167"/>
+  <text x="300" y="196" text-anchor="middle" font-size="30" font-weight="700" fill="#022b4a">Maklumat Pelayanan</text>
+  <text x="300" y="222" text-anchor="middle" font-size="14" fill="#8b682b">Contact Center Kementerian Transmigrasi</text>
+  <text x="300" y="268" text-anchor="middle" font-size="15" fill="#0f2233">Kami, pimpinan dan petugas Contact Center Kementerian</text>
+  <text x="300" y="290" text-anchor="middle" font-size="15" fill="#0f2233">Transmigrasi, dengan ini menyatakan:</text>
+  <g font-size="15" fill="#0f2233">
+    <circle cx="64" cy="335" r="13" fill="#003d68"/><text x="64" y="340" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">1</text>
+    <text x="90" y="340">Sanggup menyelenggarakan pelayanan sesuai standar</text>
+    <text x="90" y="362">pelayanan yang telah ditetapkan.</text>
+    <circle cx="64" cy="400" r="13" fill="#003d68"/><text x="64" y="405" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">2</text>
+    <text x="90" y="405">Sanggup memberikan pelayanan sesuai kewajiban dan</text>
+    <text x="90" y="427">menindaklanjuti setiap pengaduan sampai tuntas.</text>
+    <circle cx="64" cy="465" r="13" fill="#003d68"/><text x="64" y="470" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">3</text>
+    <text x="90" y="470">Akan melakukan perbaikan secara berkelanjutan.</text>
+    <circle cx="64" cy="508" r="13" fill="#003d68"/><text x="64" y="513" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">4</text>
+    <text x="90" y="513">Siap menerima sanksi sesuai peraturan perundang-undangan</text>
+    <text x="90" y="535">apabila pelayanan yang diberikan tidak sesuai standar</text>
+    <text x="90" y="557">pelayanan.</text>
+  </g>
+  <text x="300" y="618" text-anchor="middle" font-size="14" font-weight="700" fill="#022b4a">Jakarta, [tanggal]</text>
+  <text x="300" y="640" text-anchor="middle" font-size="13" fill="#4a5a68">[Jabatan Penandatangan]</text>
+  <rect x="230" y="660" width="140" height="60" rx="6" fill="none" stroke="#c9d3dc" stroke-dasharray="5 4"/>
+  <text x="300" y="695" text-anchor="middle" font-size="11" fill="#8a97a3">tanda tangan &amp; cap</text>
+  <text x="300" y="750" text-anchor="middle" font-size="15" font-weight="700" fill="#022b4a">[Nama Pejabat]</text>
+  <text x="300" y="470" text-anchor="middle" font-size="96" font-weight="800" fill="#c3a167" fill-opacity="0.13" transform="rotate(-30 300 470)">CONTOH</text>
+</svg>

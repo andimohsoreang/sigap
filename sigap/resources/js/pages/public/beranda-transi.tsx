@@ -31,6 +31,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 
 import KanalResmi, { type KanalPublik } from '@/components/sigap/kanal-resmi';
 import { type Kantor } from '@/components/sigap/kantor-direktori';
+import MaklumatPelayanan from '@/components/sigap/maklumat-pelayanan';
 import Program5T from '@/components/sigap/program-5t';
 import { FlashNotice } from '@/components/sigap/tara-form';
 import { TaraFooter, TaraLauncher } from '@/components/sigap/tara-shell';
@@ -239,6 +240,7 @@ export default function BerandaTransi({ kanal, kantor, beritaSemua }: { kanal: K
                     <JustType />
                     <Journey />
                     <Program5T />
+                    <MaklumatPelayanan />
                     <Trust />
                     <Berita all={beritaSemua} />
                     <KanalResmi kanal={kanal} kantor={kantor} />
