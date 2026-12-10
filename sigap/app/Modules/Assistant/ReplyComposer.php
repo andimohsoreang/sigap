@@ -77,6 +77,44 @@ final class ReplyComposer
     }
 
     /**
+     * Nomor kutipan dari AI mengikuti urutan sumber yang DIKIRIM ke model
+     * (mis. [1][5]), padahal warga hanya melihat sumber yang dikutip. Sumber
+     * dinomori ulang 1, 2, 3, … menurut urutan pertama muncul di jawaban, lalu
+     * penanda di teks disesuaikan. Penanda ke sumber yang tidak dikutip dibuang
+     * karena tidak ada di daftar sumber; angka di atas jumlah sumber yang
+     * dikirim (`$sent`) bukan penanda dan dibiarkan.
+     *
+     * @param  Collection<int, KnowledgeArticle|KnowledgePassage>  $cited  dikunci nomor asli
+     * @return array{0: string, 1: Collection<int, KnowledgeArticle|KnowledgePassage>}
+     */
+    private function renumber(string $text, Collection $cited, int $sent): array
+    {
+        $marker = '/([ \t]*)\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/';
+        $numbers = fn (string $group) => array_map('intval', preg_split('/\s*,\s*/', $group) ?: []);
+
+        preg_match_all($marker, $text, $found);
+        $order = collect($found[2])
+            ->flatMap($numbers)
+            ->filter(fn (int $no) => $cited->has($no))
+            ->concat($cited->keys()->sort())
+            ->unique()
+            ->values();
+        $map = $order->mapWithKeys(fn (int $old, int $i) => [$old => $i + 1])->all();
+
+        $text = preg_replace_callback($marker, function (array $m) use ($map, $sent, $numbers) {
+            $nos = $numbers($m[2]);
+            if (max($nos) > $sent) {
+                return $m[0];
+            }
+            $kept = array_unique(array_filter(array_map(fn (int $no) => $map[$no] ?? null, $nos)));
+
+            return $kept === [] ? '' : $m[1].implode('', array_map(fn (int $no) => "[{$no}]", $kept));
+        }, $text) ?? $text;
+
+        return [$text, $order->mapWithKeys(fn (int $old, int $i) => [$i + 1 => $cited->get($old)])];
+    }
+
+    /**
      * Jawaban bersumber. Tanpa sumber yang sah tidak ada jawaban: AI tidak
      * boleh menebak; yang tampil arahan tetap (kebijakan, portal, tidak tahu).
      *
@@ -122,7 +160,9 @@ final class ReplyComposer
             KnowledgeSource::query()->whereKey($sourceIds)->increment('used_count');
         }
 
-        return $this->say($conversation, $result['jawaban'], [
+        [$text, $sources] = $this->renumber($result['jawaban'], $sources, $articles->count());
+
+        return $this->say($conversation, $text, [
             'kind' => 'jawaban',
             // Ditandai hanya bila memang ada lebih dari satu sumber yang dikutip.
             'beda_sumber' => $result['beda_sumber'] && $sources->count() > 1,

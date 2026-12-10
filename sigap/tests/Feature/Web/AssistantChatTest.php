@@ -352,6 +352,29 @@ class AssistantChatTest extends TestCase
         });
     }
 
+    public function test_citation_numbers_follow_the_shown_sources(): void
+    {
+        KnowledgeArticle::create([
+            'title' => 'Apa syarat dokumen pendaftaran program transmigrasi?',
+            'body' => 'Dokumen pendaftaran program transmigrasi: KTP, KK, dan surat keterangan sehat.',
+            'category' => 'Program',
+            'source' => 'Pedoman Seleksi',
+            'source_ref' => 'Hal. 14',
+            'status' => KnowledgeArticle::STATUS_PUBLISHED,
+        ]);
+        // Model mengutip sumber kedua yang dikirim, menandai sumber pertama
+        // yang tidak ia kutip, dan menulis angka tahun dalam kurung.
+        $this->fixedModel(['jenis' => 'informasi', 'jawaban' => 'Daftar di dinas kabupaten/kota [2]. Bawa KTP [1, 2]. Aturan sejak [2025] berlaku [1].', 'sumber' => [2]]);
+        $this->startGuest();
+
+        $reply = $this->ask('Bagaimana cara mendaftar program transmigrasi dan apa syarat dokumen pendaftarannya?')
+            ->assertJsonPath('balasan.0.jenis', 'jawaban')
+            ->assertJsonCount(1, 'balasan.0.sumber')
+            ->assertJsonPath('balasan.0.sumber.0.no', 1);
+
+        $this->assertSame('Daftar di dinas kabupaten/kota [1]. Bawa KTP [1]. Aturan sejak [2025] berlaku.', $reply->json('balasan.0.body'));
+    }
+
     public function test_complaint_flagged_for_staff_by_model_still_goes_through_complaint_flow(): void
     {
         $this->fixedModel(['jenis' => 'aduan', 'perlu_petugas' => true, 'ringkasan' => 'Jalan poros SP3 rusak sejak 3 bulan.']);
