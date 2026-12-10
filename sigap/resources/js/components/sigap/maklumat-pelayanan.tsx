@@ -11,7 +11,8 @@ import { type CSSProperties } from 'react';
  * ukurannya di sini).
  */
 
-const GAMBAR = { src: '/images/maklumat/maklumat-pelayanan.svg', width: 1262, height: 994 };
+// ?v= dinaikkan setiap gambar diganti: Cloudflare menyimpan berkas statis 7 hari.
+const GAMBAR = { src: '/images/maklumat/maklumat-pelayanan.svg?v=2', width: 1262, height: 994 };
 
 const NILAI: { icon: LucideIcon; title: string; desc: string }[] = [
     {
