@@ -44,7 +44,7 @@
 | 6 | Admin Kawasan | Ketik alamat `/admin/chat` di address bar | Halaman ditolak (kode 403, akses tidak diizinkan). | | |
 | 7 | Admin Kawasan | Katalog Portal → ubah atau tambah portal | Bisa, karena tingkatnya Kelola. | | |
 | 8 | Super Admin | Unit Kerja → pilih satu unit → **Fitur bawaan** → **Atur untuk unit ini** → beri Pesan Masuk = **Lihat** saja → Simpan. Lalu Daftar Admin → atur unit admin uji ke unit tersebut → Hak akses → **Ikuti unit kerja** → Simpan | Kolom Hak akses: "Ikut unit kerja · 1 fitur". | | |
-| 9 | Admin Kawasan | Muat ulang, buka Pesan Masuk, pilih percakapan | Percakapan bisa dibaca. Tidak ada kotak balas, tombol Ambil, atau tombol tindak lanjut; muncul "Akses Anda hanya Lihat…". | | |
+| 9 | Admin Kawasan | Muat ulang, buka Pesan Masuk, pilih percakapan | Percakapan bisa dibaca. Tidak ada kotak balas, tombol Ambil, atau tombol tindak lanjut; muncul "Akses Anda hanya Lihat…". Angka merah belum-dibaca di akun Super Admin **tidak** hilang karena dibuka admin uji. | | |
 | 10 | Super Admin | Unit Kerja → unit tadi → Fitur bawaan → **Bawaan peran** → Simpan | Admin uji kembali ke akses awal seperti skenario 1. | | |
 | 11 | Super Admin | Daftar Admin → menu **⋯** admin uji → **Nonaktifkan akun** → Nonaktifkan | Status menjadi Nonaktif. Admin Kawasan di browser lain langsung keluar pada klik berikutnya dan tidak bisa masuk lagi. | | |
 | 12 | Super Admin | Menu ⋯ admin uji → **Aktifkan kembali** | Admin uji bisa masuk lagi dengan sandi lama. | | |

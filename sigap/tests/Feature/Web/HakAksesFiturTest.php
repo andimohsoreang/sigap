@@ -4,6 +4,7 @@ namespace Tests\Feature\Web;
 
 use App\Enums\UserRole;
 use App\Models\ActivityLog;
+use App\Models\ChatConversation;
 use App\Models\Portal;
 use App\Models\Ticket;
 use App\Models\Unit;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\FeatureAccess;
 use App\Modules\Access\Level;
+use App\Modules\ContactCenter\ChatService;
 use App\Modules\Referral\ReferralService;
 use App\Services\NotificationService;
 use Database\Seeders\MasterSeeder;
@@ -158,6 +160,22 @@ class HakAksesFiturTest extends TestCase
         $this->actingAs($internalOnly)->get('/admin/tiket-internal')->assertOk();
         $this->assertSame([$internal->id], Ticket::query()->visibleTo($internalOnly)->pluck('id')->all());
         $this->assertSame([], Ticket::query()->visibleTo($this->kawasan([]))->pluck('id')->all());
+    }
+
+    public function test_view_only_chat_reader_does_not_clear_unread_badge(): void
+    {
+        $conversation = ChatConversation::create(['guest_token' => 'g', 'subject' => 'Live Chat (Tamu)']);
+        app(ChatService::class)->send($conversation, 'Halo, ada yang bisa bantu?', 'guest');
+        $viewer = $this->kawasan(['pesan_masuk' => 'lihat']);
+
+        $this->actingAs($viewer)->get("/admin/chat?tab=semua&conversation={$conversation->id}")->assertOk();
+        $this->actingAs($viewer)->postJson("/admin/chat/{$conversation->id}/baca")->assertOk();
+        $this->assertSame(1, $conversation->fresh()->unread_admin);
+        $this->assertNull($conversation->messages()->first()->read_at);
+
+        $handler = $this->kawasan(['pesan_masuk' => 'kelola']);
+        $this->actingAs($handler)->get("/admin/chat?tab=semua&conversation={$conversation->id}")->assertOk();
+        $this->assertSame(0, $conversation->fresh()->unread_admin);
     }
 
     public function test_disposition_and_publishing_can_be_granted_to_admin_kawasan(): void

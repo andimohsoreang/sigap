@@ -487,7 +487,7 @@ class AdminController extends Controller
         // Tandai dibaca DULU, baru susun daftar — agar badge percakapan aktif
         // langsung hilang pada respons yang sama (bukan menunggu reload).
         if ($activeId && ($conversation = ChatConversation::query()->find($activeId))) {
-            $this->chat->markReadByAdmin($conversation);
+            $this->markReadIfHandler($request->user(), $conversation);
         } else {
             $activeId = null;
         }
@@ -581,9 +581,21 @@ class AdminController extends Controller
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Lihat);
 
-        $this->chat->markReadByAdmin($conversation);
+        $this->markReadIfHandler(request()->user(), $conversation);
 
         return response()->json(['total' => ChatConversation::unreadForAdmins()]);
+    }
+
+    /**
+     * Penghitung belum-dibaca dipakai bersama semua petugas. Admin yang hanya
+     * boleh Lihat (tidak bisa membalas) tidak menghapus tanda merahnya, agar
+     * pesan warga tidak terlewat oleh petugas yang menangani.
+     */
+    private function markReadIfHandler(User $user, ChatConversation $conversation): void
+    {
+        if ($user->canFeature(Feature::PesanMasuk, Level::Kelola)) {
+            $this->chat->markReadByAdmin($conversation);
+        }
     }
 
     /** GET /admin/chat/belum-dibaca — fallback polling badge sidebar bila WebSocket mati. */
