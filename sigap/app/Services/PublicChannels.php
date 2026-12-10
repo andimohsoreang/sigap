@@ -41,7 +41,7 @@ class PublicChannels
             'alamat' => 'Jl. Parasamya Beran No. 16, Beran Kidul, Tridadi, Kec. Sleman, Kab. Sleman, DI Yogyakarta 55511',
             'telepon' => '(0274) 868315',
             'whatsapp' => '+62 823-2803-7070',
-            'email' => 'bbppmtyogyakarta@www.transmigrasi.go.id',
+            'email' => 'bbppmt.yogyakarta@transmigrasi.go.id',
             'website' => 'https://www.transmigrasi.go.id/bbppmtyogyakarta/',
             'sosmed' => [
                 ['platform' => 'instagram', 'nama' => '@bbppmtyogyakarta', 'url' => 'https://www.instagram.com/bbppmtyogyakarta/'],
