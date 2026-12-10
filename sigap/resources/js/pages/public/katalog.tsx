@@ -1,4 +1,18 @@
-import { ArrowRight, ArrowUpRight, AtSign, Briefcase, Globe, type LucideIcon, MessageCircle, UserRound } from 'lucide-react';
+import {
+    ArrowRight,
+    ArrowUpRight,
+    AtSign,
+    Briefcase,
+    FileSearch,
+    Globe,
+    Landmark,
+    Laptop,
+    type LucideIcon,
+    MessageCircle,
+    Scale,
+    ShoppingCart,
+    UserRound,
+} from 'lucide-react';
 
 import { activeLinks, external, type KanalPublik, type KanalTautan, SosmedList } from '@/components/sigap/kanal-resmi';
 import { DIRECTORY_TITLE, type Kantor, KantorAccordion } from '@/components/sigap/kantor-direktori';
@@ -12,6 +26,46 @@ import { goToChat } from '@/lib/chat-transition';
 const LOGO: Record<string, { src: string; width: number; height: number; replacesTitle?: boolean }> = {
     lapor: { src: '/images/brand/logo-lapor.png', width: 109, height: 36, replacesTitle: true },
     kpk: { src: '/images/brand/logo-kpk.png', width: 38, height: 48 },
+};
+
+type Layanan = { key: string; icon: LucideIcon; cta: string; item: KanalTautan & { url: string } };
+
+/** Layanan publik & informasi resmi Kementerian Transmigrasi (diperiksa 11-12-2026). */
+const LAYANAN_INFORMASI: Layanan[] = [
+    {
+        key: 'jdih',
+        icon: Scale,
+        cta: 'Buka JDIH',
+        item: {
+            aktif: true,
+            label: 'JDIH',
+            url: 'https://jdih.transmigrasi.go.id/',
+            deskripsi: 'Jaringan Dokumentasi dan Informasi Hukum: naskah resmi peraturan transmigrasi.',
+        },
+    },
+    {
+        key: 'ppid',
+        icon: FileSearch,
+        cta: 'Buka PPID',
+        item: {
+            aktif: true,
+            label: 'PPID',
+            url: 'https://ppid.transmigrasi.go.id/',
+            deskripsi: 'Permohonan informasi publik, salinan dokumen resmi, dan pengajuan keberatan.',
+        },
+    },
+];
+
+const LAYANAN_PENGADAAN: Layanan = {
+    key: 'lpse',
+    icon: Laptop,
+    cta: 'Buka LPSE',
+    item: {
+        aktif: true,
+        label: 'LPSE Kementerian Transmigrasi',
+        url: 'https://www.transmigrasi.go.id/publikasi/informasi-publik/lpse-kementerian-transmigrasi/',
+        deskripsi: 'Layanan Pengadaan Secara Elektronik: verifikasi penyedia, registrasi akun pelaku pengadaan, dan helpdesk.',
+    },
 };
 
 interface Props {
@@ -46,61 +100,79 @@ export default function Katalog({ kanal, kantor }: Props) {
             }
         >
             <div className="mx-auto flex max-w-[1312px] flex-col gap-16 px-4 py-14 sm:px-6 lg:px-16 lg:py-16">
-                {(kanal.sosmed.aktif || links.length > 0) && (
-                    <section aria-labelledby="kanal-resmi" className="flex flex-col gap-5">
-                        <TaraEyebrow>
-                            <span id="kanal-resmi">Kanal resmi</span>
-                        </TaraEyebrow>
+                <section aria-labelledby="kanal-resmi" className="flex flex-col gap-5">
+                    <TaraEyebrow>
+                        <span id="kanal-resmi">Kanal resmi</span>
+                    </TaraEyebrow>
 
-                        {kanal.sosmed.aktif && (
-                            <article className="flex flex-col gap-5 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:p-7">
-                                <Heading icon={AtSign} title={kanal.sosmed.label} desc="Akun resmi dan kontak langsung Kementerian Transmigrasi." />
-                                <SosmedList
-                                    sosmed={kanal.sosmed}
-                                    className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 sm:[&>li:last-child]:col-span-2"
-                                />
-                            </article>
-                        )}
+                    {kanal.sosmed.aktif && (
+                        <article className="flex flex-col gap-5 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:p-7">
+                            <Heading icon={AtSign} title={kanal.sosmed.label} desc="Akun resmi dan kontak langsung Kementerian Transmigrasi." />
+                            <SosmedList
+                                sosmed={kanal.sosmed}
+                                className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 sm:[&>li:last-child]:col-span-2"
+                            />
+                        </article>
+                    )}
 
-                        {(nasional.length > 0 || internal) && (
-                            <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
-                                {nasional.length > 0 && (
-                                    <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-muted,#f1f5f9)] p-5 sm:p-6">
-                                        <Heading
-                                            icon={Globe}
-                                            title="Kanal Nasional"
-                                            desc="Dikelola instansi nasional dan terhubung ke Kementerian Transmigrasi."
-                                            solid
-                                        />
-                                        <div className="grid flex-1 gap-4 sm:grid-cols-2">
-                                            {nasional.map(({ key, icon, item }) => (
-                                                <LinkCard
-                                                    key={key}
-                                                    icon={icon}
-                                                    item={item}
-                                                    cta={key === 'kpk' ? 'Buka KWS KPK' : `Buka ${item.label}`}
-                                                    logo={LOGO[key]}
-                                                />
-                                            ))}
-                                        </div>
-                                    </article>
-                                )}
-                                {internal && (
-                                    <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-cream,#f7f3ee)] p-5 sm:p-6">
-                                        <Heading
-                                            icon={Briefcase}
-                                            emblem="/images/brand/logo-kementrans.png"
-                                            title="Kanal Aduan Pegawai Kementerian Transmigrasi"
-                                            desc="Hanya untuk pegawai kementerian."
-                                            tone="bronze"
-                                        />
-                                        <LinkCard icon={UserRound} item={internal.item} cta="Ajukan aduan" tone="bronze" />
-                                    </article>
-                                )}
+                    {(nasional.length > 0 || internal) && (
+                        <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
+                            {nasional.length > 0 && (
+                                <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-muted,#f1f5f9)] p-5 sm:p-6">
+                                    <Heading
+                                        icon={Globe}
+                                        title="Kanal Nasional"
+                                        desc="Dikelola instansi nasional dan terhubung ke Kementerian Transmigrasi."
+                                        solid
+                                    />
+                                    <div className="grid flex-1 gap-4 sm:grid-cols-2">
+                                        {nasional.map(({ key, icon, item }) => (
+                                            <LinkCard
+                                                key={key}
+                                                icon={icon}
+                                                item={item}
+                                                cta={key === 'kpk' ? 'Buka KWS KPK' : `Buka ${item.label}`}
+                                                logo={LOGO[key]}
+                                            />
+                                        ))}
+                                    </div>
+                                </article>
+                            )}
+                            {internal && (
+                                <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-cream,#f7f3ee)] p-5 sm:p-6">
+                                    <Heading
+                                        icon={Briefcase}
+                                        emblem="/images/brand/logo-kementrans.png"
+                                        title="Kanal Aduan Pegawai Kementerian Transmigrasi"
+                                        desc="Hanya untuk pegawai kementerian."
+                                        tone="bronze"
+                                    />
+                                    <LinkCard icon={UserRound} item={internal.item} cta="Ajukan aduan" tone="bronze" />
+                                </article>
+                            )}
+                        </div>
+                    )}
+
+                    <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
+                        <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-muted,#f1f5f9)] p-5 sm:p-6">
+                            <Heading
+                                icon={Landmark}
+                                title="Layanan Publik dan Informasi"
+                                desc="Peraturan dan informasi publik resmi Kementerian Transmigrasi."
+                                solid
+                            />
+                            <div className="grid flex-1 gap-4 sm:grid-cols-2">
+                                {LAYANAN_INFORMASI.map(({ key, icon, cta, item }) => (
+                                    <LinkCard key={key} icon={icon} item={item} cta={cta} />
+                                ))}
                             </div>
-                        )}
-                    </section>
-                )}
+                        </article>
+                        <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-muted,#f1f5f9)] p-5 sm:p-6">
+                            <Heading icon={ShoppingCart} title="Pengadaan" desc="Pengadaan barang dan jasa Kementerian Transmigrasi." solid />
+                            <LinkCard icon={LAYANAN_PENGADAAN.icon} item={LAYANAN_PENGADAAN.item} cta={LAYANAN_PENGADAAN.cta} />
+                        </article>
+                    </div>
+                </section>
 
                 <section aria-labelledby="kantor-balai" className="flex flex-col gap-8 lg:gap-14">
                     <div>
