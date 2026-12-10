@@ -23,9 +23,16 @@ import { goToChat } from '@/lib/chat-transition';
  * Logo resmi kanal nasional (desain Wonder). SP4N-LAPOR! memakai logo sebagai
  * judul; KPK menampilkan logo di samping nama kanal.
  */
-const LOGO: Record<string, { src: string; width: number; height: number; replacesTitle?: boolean }> = {
+type Logo = { src: string; width: number; height: number; replacesTitle?: boolean; stacked?: boolean };
+
+const LOGO: Record<string, Logo> = {
     lapor: { src: '/images/brand/logo-lapor.png', width: 109, height: 36, replacesTitle: true },
     kpk: { src: '/images/brand/logo-kpk.png', width: 38, height: 48 },
+    // Logo resmi dari situs masing-masing (diambil 11-12-2026).
+    jdih: { src: '/images/brand/logo-jdih.png', width: 96, height: 44, replacesTitle: true },
+    ppid: { src: '/images/brand/logo-ppid.png', width: 99, height: 44, replacesTitle: true },
+    // Halaman LPSE Kementerian Transmigrasi memakai logo UKPBJ; nama layanan tetap ditulis di bawahnya.
+    lpse: { src: '/images/brand/logo-ukpbj.png', width: 113, height: 33, stacked: true },
 };
 
 type Layanan = { key: string; icon: LucideIcon; cta: string; item: KanalTautan & { url: string } };
@@ -163,13 +170,13 @@ export default function Katalog({ kanal, kantor }: Props) {
                             />
                             <div className="grid flex-1 gap-4 sm:grid-cols-2">
                                 {LAYANAN_INFORMASI.map(({ key, icon, cta, item }) => (
-                                    <LinkCard key={key} icon={icon} item={item} cta={cta} />
+                                    <LinkCard key={key} icon={icon} item={item} cta={cta} logo={LOGO[key]} />
                                 ))}
                             </div>
                         </article>
                         <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-muted,#f1f5f9)] p-5 sm:p-6">
                             <Heading icon={ShoppingCart} title="Pengadaan" desc="Pengadaan barang dan jasa Kementerian Transmigrasi." solid />
-                            <LinkCard icon={LAYANAN_PENGADAAN.icon} item={LAYANAN_PENGADAAN.item} cta={LAYANAN_PENGADAAN.cta} />
+                            <LinkCard icon={LAYANAN_PENGADAAN.icon} item={LAYANAN_PENGADAAN.item} cta={LAYANAN_PENGADAAN.cta} logo={LOGO.lpse} />
                         </article>
                     </div>
                 </section>
@@ -277,14 +284,14 @@ function LinkCard({
     icon: LucideIcon;
     item: KanalTautan & { url: string };
     cta: string;
-    logo?: { src: string; width: number; height: number; replacesTitle?: boolean };
+    logo?: Logo;
     tone?: 'navy' | 'bronze';
 }) {
     const Arrow = item.url.startsWith('http') ? ArrowUpRight : ArrowRight;
 
     return (
         <div className="flex flex-1 flex-col gap-3 rounded-[14px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-5">
-            <div className="flex min-h-12 items-center gap-3">
+            <div className={logo?.stacked ? 'flex flex-col items-start gap-2.5' : 'flex min-h-12 items-center gap-3'}>
                 {logo ? (
                     <img src={logo.src} alt={logo.replacesTitle ? item.label : ''} width={logo.width} height={logo.height} className="shrink-0" />
                 ) : (
