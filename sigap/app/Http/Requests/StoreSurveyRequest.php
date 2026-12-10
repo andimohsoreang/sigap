@@ -58,6 +58,7 @@ class StoreSurveyRequest extends FormRequest
             'tinjau_ulang' => ['boolean'],
             'baik' => ['nullable', 'string', 'max:1000'],
             'perbaikan' => ['nullable', 'string', 'max:1000'],
+            'jenis_kelamin' => $optional(SurveyQuestionnaire::PROFILE['gender']['pilihan']),
             'usia' => $optional(SurveyQuestionnaire::PROFILE['age_group']['pilihan']),
             'pendidikan' => $optional(SurveyQuestionnaire::PROFILE['education']['pilihan']),
             'pekerjaan' => $optional(SurveyQuestionnaire::PROFILE['occupation']['pilihan']),

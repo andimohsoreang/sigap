@@ -118,6 +118,7 @@ Route::get('/chat/transkrip', [ChatController::class, 'transcript'])->middleware
 Route::post('/chat/lanjutkan', [ChatController::class, 'resume'])->middleware('throttle:akun')->name('chat.resume');
 // Halaman chat layar penuh (Chat TARA).
 Route::get('/chat', [ChatController::class, 'page'])->name('chat.page');
+Route::post('/chat/kepuasan/{message}', [ChatController::class, 'satisfaction'])->whereNumber('message')->middleware('throttle:chat')->name('chat.satisfaction');
 Route::post('/chat/pesan/{message}/nilai', [ChatController::class, 'feedback'])->whereNumber('message')->middleware('throttle:chat')->name('chat.feedback');
 
 // Pengantar rujukan portal (tanpa login; token acak di URL).

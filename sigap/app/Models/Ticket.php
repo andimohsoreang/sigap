@@ -164,6 +164,14 @@ class Ticket extends Model
     }
 
     /** Nomor tiket format lama `TKT-<n>` (butuh kode akses untuk tamu). */
+    /** Tautan halaman survei; nomor format lama butuh kode akses agar bisa dibuka tamu. */
+    public function surveyUrl(): string
+    {
+        $url = '/lacak/'.$this->ticket_no.'/survei';
+
+        return self::isLegacyNo($this->ticket_no) && $this->lookup_token ? $url.'?kode='.$this->lookup_token : $url;
+    }
+
     public static function isLegacyNo(?string $ticketNo): bool
     {
         return (bool) preg_match(self::LEGACY_NUMBER_PATTERN, self::normalizeNo($ticketNo));

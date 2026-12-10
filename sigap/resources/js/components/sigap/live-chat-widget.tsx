@@ -1,6 +1,18 @@
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
-import { AlertTriangle, BookOpen, ChevronDown, ExternalLink, FileText, Globe, Headset, KeyRound, Landmark, Ticket } from 'lucide-react';
+import {
+    AlertTriangle,
+    BookOpen,
+    ChevronDown,
+    ClipboardCheck,
+    ExternalLink,
+    FileText,
+    Globe,
+    Headset,
+    KeyRound,
+    Landmark,
+    Ticket,
+} from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 /**
@@ -77,6 +89,8 @@ export interface TicketInfo {
     kawasan: string | null;
     tenggat: string | null;
     url: string;
+    /** Tiket selesai yang belum disurvei: tautan survei kepuasan. */
+    survei?: string | null;
 }
 
 export interface PortalCardInfo {
@@ -120,6 +134,14 @@ export interface ChatMessage {
     /** Tombol buat kata sandi untuk akun yang didaftarkan petugas. */
     aktivasi?: { url: string; berlaku_sampai: string; jenis?: 'aktivasi' | 'pemulihan' } | null;
     nilai?: number | null;
+    /** Kartu kepuasan chat singkat (1–4), untuk sesi tanpa tiket. */
+    kepuasan?: ChatSatisfactionCard | null;
+}
+
+export interface ChatSatisfactionCard {
+    pertanyaan: string;
+    pilihan: { value: number; label: string }[];
+    nilai: number | null;
 }
 
 export interface ChatAttachment {
@@ -403,6 +425,14 @@ export function AiExtras({
                             {t.tenggat ? new Date(t.tenggat).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
                         </dd>
                     </dl>
+                    {t.survei && (
+                        <Link
+                            href={t.survei}
+                            className="bg-primary flex items-center justify-center gap-1.5 px-2.5 py-1.5 font-semibold text-white hover:opacity-90"
+                        >
+                            <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" /> Isi survei kepuasan
+                        </Link>
+                    )}
                     <Link
                         href={t.url}
                         className="text-primary block border-t border-[var(--tcd-border,oklch(0.967_0.003_264.542))] px-2.5 py-1.5 font-semibold hover:underline"
@@ -483,8 +513,12 @@ export function AiExtras({
     );
 }
 
-export function SystemNotice({ message }: { message: ChatMessage }) {
+export function SystemNotice({ message, onSatisfy }: { message: ChatMessage; onSatisfy?: (message: ChatMessage, nilai: number) => void }) {
     const amber = message.jenis === 'diteruskan' || message.jenis === 'minta_kontak' || message.jenis === 'kontak_tersimpan';
+
+    if (message.kepuasan) {
+        return <SatisfactionCard message={message} card={message.kepuasan} onSatisfy={onSatisfy} />;
+    }
 
     return (
         <div
@@ -509,9 +543,55 @@ export function SystemNotice({ message }: { message: ChatMessage }) {
                 ) : (
                     <span className="mt-1 block font-semibold">Tautan ini sudah tidak berlaku. Minta tautan baru ke petugas.</span>
                 ))}
+            {message.jenis === 'survei' && message.tiket?.url && (
+                <Link
+                    href={message.tiket.url}
+                    className="bg-primary mt-2 flex items-center justify-center gap-1.5 rounded-md px-3 py-2.5 text-[13px] font-semibold text-white hover:opacity-90"
+                >
+                    <ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Isi survei kepuasan
+                </Link>
+            )}
             {message.portal && (
                 <div className="text-left text-[var(--tcd-text,oklch(0.278_0.033_256.848))]">
                     <PortalCard portal={message.portal} referral={message.rujukan ?? null} />
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** Satu pertanyaan kepuasan setelah sesi chat ditutup (tidak masuk IKM). */
+function SatisfactionCard({
+    message,
+    card,
+    onSatisfy,
+}: {
+    message: ChatMessage;
+    card: ChatSatisfactionCard;
+    onSatisfy?: (message: ChatMessage, nilai: number) => void;
+}) {
+    const chosen = card.pilihan.find((p) => p.value === card.nilai);
+
+    return (
+        <div className="mx-auto max-w-[92%] rounded-lg border border-[var(--tcd-border,oklch(0.928_0.006_264.531))] bg-[var(--tcd-surface,#fff)] px-3 py-2.5 text-center text-[13px] text-[var(--tcd-text,oklch(0.278_0.033_256.848))]">
+            <p className="font-semibold">{card.pertanyaan}</p>
+            {chosen ? (
+                <p className="mt-1 text-[12px] text-[var(--tcd-text-2,oklch(0.446_0.03_256.802))]">
+                    Terima kasih. Penilaian Anda: <strong>{chosen.label}</strong>.
+                </p>
+            ) : (
+                <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label={card.pertanyaan}>
+                    {card.pilihan.map((p) => (
+                        <button
+                            key={p.value}
+                            type="button"
+                            disabled={!onSatisfy}
+                            onClick={() => onSatisfy?.(message, p.value)}
+                            className="min-h-10 rounded-md border border-[var(--tcd-border-strong,oklch(0.872_0.01_258.338))] px-2 py-1.5 text-[12px] font-semibold hover:border-[var(--tcd-link,var(--t-navy))] hover:bg-[var(--tcd-muted,oklch(0.985_0.002_247.839))] disabled:opacity-60"
+                        >
+                            {p.label}
+                        </button>
+                    ))}
                 </div>
             )}
         </div>

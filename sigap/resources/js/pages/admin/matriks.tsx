@@ -152,14 +152,15 @@ interface Rekap {
     provinsi: ProvinceRow[];
     kategori: { key: string; label: string; total: number }[];
     tren: { satuan: 'hari' | 'bulan'; titik: TrendPoint[] };
-    /** Indeks SKM 25–100 dari kuesioner skala 1–4; `lama` = survei bintang versi lama (tidak dihitung). */
+    /** IKM 25–100 dari 9 unsur SKM resmi; `lama` = survei versi lama (tidak dihitung); `chat` = kepuasan chat tanpa tiket. */
     survei: {
         indeks: number | null;
         mutu: { huruf: string; mutu: string } | null;
         responden: number;
         lama: number;
         selesai: number;
-        aspek: { aspek: string; rata: number | null }[];
+        chat: { responden: number; puas: number; persen: number | null; rata: number | null };
+        aspek: { kode: string; aspek: string; rata: number | null }[];
     };
     perlu_tindakan: { total: number; items: OverdueItem[] };
     layanan: {
@@ -1217,7 +1218,7 @@ function KinerjaCard({ kpi, survei }: { kpi: Rekap['kpi']; survei: Rekap['survei
                 <GaugeChart
                     value={survei.indeks}
                     display={survei.indeks === null ? '—' : dec(survei.indeks)}
-                    label="Indeks kepuasan (SKM)"
+                    label="Indeks kepuasan (IKM)"
                     caption={
                         survei.indeks === null || survei.mutu === null
                             ? 'Belum ada survei'
@@ -1230,11 +1231,14 @@ function KinerjaCard({ kpi, survei }: { kpi: Rekap['kpi']; survei: Rekap['survei
             {survei.responden > 0 && (
                 <ul
                     className="mt-5 space-y-1.5 border-t border-[var(--adm-border)] pt-4 text-[13px]"
-                    aria-label="Rata-rata jawaban per aspek, skala 1 sampai 4"
+                    aria-label="Rata-rata jawaban per unsur SKM, skala 1 sampai 4"
                 >
                     {survei.aspek.map((a) => (
-                        <li key={a.aspek} className="flex items-center justify-between gap-3">
-                            <span className="text-[var(--adm-text-2)]">{a.aspek}</span>
+                        <li key={a.kode} className="flex items-center justify-between gap-3">
+                            <span className="text-[var(--adm-text-2)]">
+                                <span className="mr-1.5 font-semibold tabular-nums">{a.kode}</span>
+                                {a.aspek}
+                            </span>
                             <span
                                 className={cn(
                                     'font-semibold tabular-nums',
@@ -1246,6 +1250,24 @@ function KinerjaCard({ kpi, survei }: { kpi: Rekap['kpi']; survei: Rekap['survei
                         </li>
                     ))}
                 </ul>
+            )}
+            {(survei.chat.responden > 0 || survei.lama > 0) && (
+                <dl className="mt-4 space-y-1 border-t border-[var(--adm-border)] pt-3 text-[13px]">
+                    {survei.chat.responden > 0 && (
+                        <div className="flex items-center justify-between gap-3">
+                            <dt className="text-[var(--adm-text-2)]">Kepuasan chat tanpa tiket (tidak masuk IKM)</dt>
+                            <dd className="font-semibold text-[var(--adm-text)] tabular-nums">
+                                {survei.chat.persen === null ? '—' : `${dec(survei.chat.persen)}% puas`}
+                                <span className="ml-1 font-normal text-[var(--adm-text-3)]">({nf(survei.chat.responden)})</span>
+                            </dd>
+                        </div>
+                    )}
+                    {survei.lama > 0 && (
+                        <p className="text-xs text-[var(--adm-text-3)]">
+                            {nf(survei.lama)} survei versi lama tidak dihitung karena unsurnya berbeda dari 9 unsur SKM resmi.
+                        </p>
+                    )}
+                </dl>
             )}
         </Card>
     );

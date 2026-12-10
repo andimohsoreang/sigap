@@ -7,6 +7,7 @@ use App\Events\ChatUnreadChanged;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Ticket;
+use App\Support\ChatSatisfaction;
 use App\Support\Provinces;
 use Closure;
 use Illuminate\Support\Facades\Crypt;
@@ -151,6 +152,61 @@ class ChatService
             'ticket_id' => $ticket?->id ?? $conversation->ticket_id,
             'assigned_to' => $conversation->assigned_to ?? $userId,
         ])->save();
+
+        // Sesi tanpa tiket: tanya kepuasan singkat. Sesi bertiket mendapat
+        // survei 9 unsur SKM saat tiketnya selesai (inviteSurvey).
+        if ($outcome !== 'tiket' && $conversation->ticket_id === null) {
+            $this->askSatisfaction($conversation);
+        }
+    }
+
+    /**
+     * Kartu "Seberapa puas Anda…" (ChatSatisfaction). Tidak dikirim lagi bila
+     * kartu terakhir masih belum dijawab, agar warga tidak ditanya bertubi-tubi.
+     */
+    public function askSatisfaction(ChatConversation $conversation): ?ChatMessage
+    {
+        $last = $conversation->messages()->getQuery()->where('meta->kind', ChatSatisfaction::KIND)->latest('id')->first();
+        if ($last !== null && ! isset($last->meta['nilai'])) {
+            return null;
+        }
+
+        return $this->send($conversation, ChatSatisfaction::QUESTION, 'system', null, ['kind' => ChatSatisfaction::KIND]);
+    }
+
+    /** Simpan jawaban kartu kepuasan (1–4); kartu yang sudah dijawab tidak berubah. */
+    public function answerSatisfaction(ChatConversation $conversation, ChatMessage $card, int $value): bool
+    {
+        return DB::transaction(function () use ($conversation, $card, $value): bool {
+            $locked = ChatMessage::query()->whereKey($card->getKey())->lockForUpdate()->firstOrFail();
+            $meta = $locked->meta ?? [];
+            if (isset($meta['nilai'])) {
+                return false;
+            }
+            $locked->forceFill(['meta' => [...$meta, 'nilai' => $value, 'dijawab' => now()->toIso8601String()]])->save();
+            $conversation->forceFill(['csat' => $value, 'csat_at' => now()])->save();
+
+            return true;
+        });
+    }
+
+    /**
+     * Tiket dari chat selesai: ajak warga mengisi survei kepuasan lewat utas
+     * chat yang sama (selain surel dan halaman Lacak Tiket).
+     */
+    public function inviteSurvey(Ticket $ticket): void
+    {
+        if ($ticket->is_internal || $ticket->survey()->exists()) {
+            return;
+        }
+
+        ChatConversation::query()->where('ticket_id', $ticket->id)->get()->each(fn (ChatConversation $c) => $this->send(
+            $c,
+            "Pengaduan {$ticket->ticket_no} sudah selesai ditangani. Mohon isi survei kepuasan singkat (kurang dari 3 menit) agar layanan kami makin baik.",
+            'system',
+            null,
+            ['kind' => 'survei', 'tiket' => ['nomor' => $ticket->ticket_no, 'url' => $ticket->surveyUrl()]],
+        ));
     }
 
     /**
@@ -433,6 +489,7 @@ class ChatService
             'aktivasi' => self::activationLink($meta['aktivasi'] ?? null),
             'lampiran' => self::attachment($m, '/chat/lampiran/'),
             'konfirmasi' => self::confirmation($m),
+            'kepuasan' => ChatSatisfaction::card($m),
             'nilai' => $m->feedback,
         ];
     }

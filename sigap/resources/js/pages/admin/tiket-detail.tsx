@@ -81,14 +81,19 @@ interface Jawaban {
     jawaban: string | null;
 }
 
-/** Hasil survei kepuasan: versi 1 = bintang 1–5 (lama), versi 2 = kuesioner skala 1–4. */
+/**
+ * Hasil survei kepuasan: versi 1 = bintang 1–5 (lama), versi 2 = aspek buatan
+ * sendiri (lama), versi 3 = 9 unsur SKM Permenpan RB 14/2017.
+ */
 type Survei =
     | { versi: 1; rating: number | null; komentar: string | null; dikirim: string | null }
     | {
-          versi: 2;
+          versi: 2 | 3;
+          /** false = kuesioner lama, bukan 9 unsur resmi. */
+          resmi: boolean;
           indeks: number | null;
           mutu: { huruf: string; mutu: string } | null;
-          aspek: ({ aspek: string } & Jawaban)[];
+          aspek: ({ kode: string | null; aspek: string } & Jawaban)[];
           keseluruhan: Jawaban;
           teratasi: string | null;
           kembali: Jawaban;
@@ -807,9 +812,14 @@ function SurveiPanel({ survei, tinjau }: { survei: Survei; tinjau: Tinjau | null
 
     return (
         <Panel title="Survei kepuasan">
+            {!survei.resmi && (
+                <p className="mb-3 text-sm text-[var(--adm-text-2)]">Kuesioner versi lama (sebelum 9 unsur SKM resmi), tidak dihitung dalam IKM.</p>
+            )}
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
                 <div>
-                    <p className="text-xs font-medium text-[var(--adm-text-3)]">Indeks SKM (25–100)</p>
+                    <p className="text-xs font-medium text-[var(--adm-text-3)]">
+                        {survei.resmi ? 'IKM 9 unsur SKM (25–100)' : 'Indeks kuesioner lama (25–100)'}
+                    </p>
                     <p className="text-2xl font-semibold text-[var(--adm-text)] tabular-nums">
                         {survei.indeks?.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '—'}
                         {survei.mutu && (
@@ -826,10 +836,10 @@ function SurveiPanel({ survei, tinjau }: { survei: Survei; tinjau: Tinjau | null
                 </dl>
             </div>
             <table className="mt-5 w-full text-sm">
-                <caption className="sr-only">Jawaban per aspek, skala 1 sampai 4</caption>
+                <caption className="sr-only">Jawaban per unsur, skala 1 sampai 4</caption>
                 <thead>
                     <tr className="border-b border-[var(--adm-border)] text-left text-xs text-[var(--adm-text-3)]">
-                        <th className="py-2 font-medium">Aspek</th>
+                        <th className="py-2 font-medium">{survei.resmi ? 'Unsur' : 'Aspek'}</th>
                         <th className="py-2 font-medium">Jawaban</th>
                         <th className="py-2 text-right font-medium">Nilai</th>
                     </tr>
@@ -837,7 +847,10 @@ function SurveiPanel({ survei, tinjau }: { survei: Survei; tinjau: Tinjau | null
                 <tbody>
                     {survei.aspek.map((a) => (
                         <tr key={a.aspek} className="border-b border-[var(--adm-border)] last:border-0">
-                            <td className="py-2 pr-3 text-[var(--adm-text-2)]">{a.aspek}</td>
+                            <td className="py-2 pr-3 text-[var(--adm-text-2)]">
+                                {a.kode && <span className="mr-1.5 font-semibold tabular-nums">{a.kode}</span>}
+                                {a.aspek}
+                            </td>
                             <td className="py-2 pr-3 text-[var(--adm-text)]">{a.jawaban ?? '—'}</td>
                             <td
                                 className={cn(

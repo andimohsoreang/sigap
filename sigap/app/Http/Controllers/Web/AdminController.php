@@ -40,6 +40,7 @@ use App\Services\PublicChannels;
 use App\Services\StaffRegistrationService;
 use App\Services\StatsService;
 use App\Services\TicketService;
+use App\Support\ChatSatisfaction;
 use App\Support\Search;
 use App\Support\SurveyQuestionnaire;
 use App\Support\TicketFilters;
@@ -1480,6 +1481,8 @@ class AdminController extends Controller
                 'jenis' => $m->kind(),
                 'lampiran' => ChatService::attachment($m, '/admin/chat/lampiran/'),
                 'konfirmasi' => ChatService::confirmation($m),
+                // Kartu kepuasan chat: jawaban warga (null = belum dijawab).
+                'kepuasan' => $m->kind() === ChatSatisfaction::KIND ? ['nilai' => $m->meta['nilai'] ?? null, 'label' => ChatSatisfaction::label($m->meta['nilai'] ?? null)] : null,
                 'sumber' => $m->meta['sumber'] ?? [],
                 'beda_sumber' => (bool) ($m->meta['beda_sumber'] ?? false),
                 'kebijakan' => (bool) ($m->meta['kebijakan'] ?? false),

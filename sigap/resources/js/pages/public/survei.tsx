@@ -32,12 +32,13 @@ interface Choice<T extends string | number = number> {
 }
 
 interface Kuesioner {
-    aspek: { key: string; aspek: string; pertanyaan: string; pilihan: Choice[] }[];
+    /** 9 unsur SKM Permenpan RB 14/2017 (kode U1–U9). */
+    aspek: { key: string; kode: string; aspek: string; pertanyaan: string; pilihan: Choice[] }[];
     keseluruhan: { pertanyaan: string; pilihan: Choice[] };
     teratasi: { pertanyaan: string; pilihan: Choice<string>[] };
     kembali: { pertanyaan: string; pilihan: Choice[] };
     terbuka: { key: 'good_feedback' | 'improve_feedback'; pertanyaan: string }[];
-    profil: { key: 'age_group' | 'education' | 'occupation'; label: string; pilihan: Choice<string>[] }[];
+    profil: { key: 'gender' | 'age_group' | 'education' | 'occupation'; label: string; pilihan: Choice<string>[] }[];
 }
 
 interface Props {
@@ -59,7 +60,7 @@ interface Props {
 
 const UNRESOLVED = ['belum', 'sebagian'];
 const OPEN_FIELD = { good_feedback: 'baik', improve_feedback: 'perbaikan' } as const;
-const PROFILE_FIELD = { age_group: 'usia', education: 'pendidikan', occupation: 'pekerjaan' } as const;
+const PROFILE_FIELD = { gender: 'jenis_kelamin', age_group: 'usia', education: 'pendidikan', occupation: 'pekerjaan' } as const;
 
 export default function Survei({ tiket, kode, sudah_disurvei: sudahDisurvei, boleh_isi: bolehIsi, kuesioner }: Props) {
     const lacakHref = `/lacak/${tiket.nomor}${kode ? `?kode=${encodeURIComponent(kode)}` : ''}`;
@@ -148,6 +149,7 @@ function SurveyForm({ tiket, kode, kuesioner }: Pick<Props, 'tiket' | 'kode' | '
         tinjau_ulang: false as boolean,
         baik: '',
         perbaikan: '',
+        jenis_kelamin: '',
         usia: '',
         pendidikan: '',
         pekerjaan: '',
@@ -204,13 +206,17 @@ function SurveyForm({ tiket, kode, kuesioner }: Pick<Props, 'tiket' | 'kode' | '
                 </p>
             )}
 
-            <Section step={1} title="Penilaian penanganan pengaduan" desc="Pilih satu jawaban untuk setiap pertanyaan.">
+            <Section
+                step={1}
+                title="Penilaian penanganan pengaduan"
+                desc="Sembilan unsur Survei Kepuasan Masyarakat (Permenpan RB No. 14 Tahun 2017). Pilih satu jawaban untuk setiap pertanyaan."
+            >
                 {kuesioner.aspek.map((q, i) => (
                     <Choices
                         key={q.key}
                         id={`jawaban-${q.key}`}
                         number={i + 1}
-                        hint={q.aspek}
+                        hint={`${q.kode} · ${q.aspek}`}
                         question={q.pertanyaan}
                         choices={q.pilihan}
                         value={form.data.jawaban[q.key]}
@@ -296,7 +302,7 @@ function SurveyForm({ tiket, kode, kuesioner }: Pick<Props, 'tiket' | 'kode' | '
             </Section>
 
             <Section step={4} title="Tentang Anda" desc="Opsional, boleh dikosongkan. Dipakai untuk analisis survei kepuasan masyarakat.">
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     {kuesioner.profil.map((p) => {
                         const field = PROFILE_FIELD[p.key];
 

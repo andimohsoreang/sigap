@@ -2,6 +2,7 @@
 
 namespace App\Modules\Assistant;
 
+use App\Enums\TicketStatus;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\User;
@@ -39,6 +40,9 @@ final class TicketLookup
                 'tenggat' => $ticket->sla_due_at?->toIso8601String(),
                 'diperbarui' => $ticket->updated_at?->toIso8601String(),
                 'url' => '/lacak/'.$ticket->ticket_no,
+                // Tiket selesai belum disurvei: tombol survei di kartu status.
+                'survei' => $ticket->status === TicketStatus::Selesai && ! $ticket->is_internal && ! $ticket->survey()->exists()
+                    ? $ticket->surveyUrl() : null,
             ],
         ]);
     }

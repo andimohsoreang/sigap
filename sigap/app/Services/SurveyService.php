@@ -78,6 +78,7 @@ class SurveyService
                     'reuse' => (int) $data['kembali'],
                     'good_feedback' => self::clean($data['baik'] ?? null),
                     'improve_feedback' => self::clean($data['perbaikan'] ?? null),
+                    'gender' => $data['jenis_kelamin'] ?? null,
                     'age_group' => $data['usia'] ?? null,
                     'education' => $data['pendidikan'] ?? null,
                     'occupation' => $data['pekerjaan'] ?? null,

@@ -11,6 +11,7 @@ use App\Models\Referral;
 use App\Models\Survey;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Support\ChatSatisfaction;
 use App\Support\SurveyQuestionnaire;
 use App\Support\TicketFilters;
 use App\Support\TicketIntake;
@@ -96,7 +97,7 @@ class MatrixService
             'provinsi' => $this->provinceRows($byProvince, $this->locations($period)),
             'kategori' => $this->categoryRows($this->aggregate($period, 'tickets.category_id', $now)),
             'tren' => $this->trend($scope, $range),
-            'survei' => $this->survey($period, $counts['selesai']),
+            'survei' => $this->survey($period, $counts['selesai'], $range),
             'perlu_tindakan' => [
                 'total' => $all['ews'],
                 'items' => $this->overdueItems($period, $now),
@@ -625,12 +626,15 @@ class MatrixService
     }
 
     /**
-     * Indeks SKM (25–100) dari survei kuesioner skala 1–4 pada periode ini, beserta
-     * rata-rata per aspek. Survei bintang 1–5 versi lama hanya dihitung jumlahnya.
+     * IKM (25–100) dari survei 9 unsur SKM resmi (versi terkini) pada periode
+     * ini, beserta rata-rata per unsur. Survei versi lama (bintang, atau aspek
+     * buatan sendiri) hanya dihitung jumlahnya. Kepuasan chat tanpa tiket
+     * dilaporkan terpisah dan tidak masuk IKM.
      *
+     * @param  array{0: CarbonInterface, 1: CarbonInterface}|null  $range
      * @return array<string, mixed>
      */
-    private function survey(Builder $period, int $finished): array
+    private function survey(Builder $period, int $finished, ?array $range = null): array
     {
         $surveys = Survey::query()
             ->whereIn('ticket_id', (clone $period)->reorder()->select('tickets.id'))
@@ -644,7 +648,9 @@ class MatrixService
             'responden' => $current->count(),
             'lama' => $surveys->count() - $current->count(),
             'selesai' => $finished,
+            'chat' => ChatSatisfaction::summary($range),
             'aspek' => collect(SurveyQuestionnaire::ASPECTS)->map(fn (array $q, string $key) => [
+                'kode' => $q['kode'],
                 'aspek' => $q['aspek'],
                 'rata' => $current->isEmpty() ? null : round((float) $current->avg(fn (Survey $s) => (int) ($s->answers[$key] ?? 0)), 2),
             ])->values()->all(),

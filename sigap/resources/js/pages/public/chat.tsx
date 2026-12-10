@@ -473,6 +473,11 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
         }
     };
 
+    const satisfy = async (m: ChatMessage, nilai: number) => {
+        setMessages((prev) => prev.map((x) => (x.id === m.id && x.kepuasan ? { ...x, kepuasan: { ...x.kepuasan, nilai } } : x)));
+        await postJson(`/chat/kepuasan/${m.id}`, { nilai }).catch(() => undefined);
+    };
+
     const rate = async (m: ChatMessage, helpful: boolean) => {
         setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, nilai: helpful ? 1 : -1 } : x)));
         await postJson(`/chat/pesan/${m.id}/nilai`, { membantu: helpful }).catch(() => undefined);
@@ -682,6 +687,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                         withAi={withAi}
                                         closed={closed}
                                         onRate={rate}
+                                        onSatisfy={(m, nilai) => void satisfy(m, nilai)}
                                         onStaff={() => void requestStaff()}
                                         onAnswer={answerCard}
                                     />
@@ -1419,6 +1425,7 @@ function MessageList({
     withAi,
     closed,
     onRate,
+    onSatisfy,
     onStaff,
     onAnswer,
 }: {
@@ -1426,6 +1433,7 @@ function MessageList({
     withAi: boolean;
     closed: boolean;
     onRate: (m: ChatMessage, helpful: boolean) => void;
+    onSatisfy: (m: ChatMessage, nilai: number) => void;
     onStaff: () => void;
     onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string) => Promise<boolean>;
 }) {
@@ -1455,7 +1463,15 @@ function MessageList({
                         <span className="h-px flex-1 bg-[var(--tcd-muted-2,#dfe5eb)]" />
                     </div>
                 ) : (
-                    <MessageRow key={r.m.id} m={r.m} canAskStaff={withAi && !closed} onRate={onRate} onStaff={onStaff} onAnswer={onAnswer} />
+                    <MessageRow
+                        key={r.m.id}
+                        m={r.m}
+                        canAskStaff={withAi && !closed}
+                        onRate={onRate}
+                        onSatisfy={onSatisfy}
+                        onStaff={onStaff}
+                        onAnswer={onAnswer}
+                    />
                 ),
             )}
         </>
@@ -1466,12 +1482,14 @@ function MessageRow({
     m,
     canAskStaff,
     onRate,
+    onSatisfy,
     onStaff,
     onAnswer,
 }: {
     m: ChatMessage;
     canAskStaff: boolean;
     onRate: (m: ChatMessage, helpful: boolean) => void;
+    onSatisfy: (m: ChatMessage, nilai: number) => void;
     onStaff: () => void;
     onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string) => Promise<boolean>;
 }) {
@@ -1479,7 +1497,7 @@ function MessageRow({
         return (
             <div className="transi-msg-in flex justify-center">
                 <div className="w-full max-w-[560px]">
-                    <SystemNotice message={m} />
+                    <SystemNotice message={m} onSatisfy={onSatisfy} />
                 </div>
             </div>
         );

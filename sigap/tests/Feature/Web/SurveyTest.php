@@ -31,9 +31,10 @@ class SurveyTest extends TestCase
     {
         $ticket = Ticket::factory()->create(['ticket_no' => 'TKT-500', 'status' => TicketStatus::Selesai]);
         $payload = $this->surveyPayload(3, [
-            'jawaban' => ['kemudahan' => 4, 'konfirmasi' => 4, 'respons' => 3, 'penyelesaian' => 2, 'informasi' => 3, 'kesesuaian' => 3, 'sikap' => 4, 'kompetensi' => 3, 'kerahasiaan' => 4],
+            'jawaban' => ['persyaratan' => 4, 'prosedur' => 4, 'waktu' => 3, 'biaya' => 2, 'produk' => 3, 'kompetensi' => 3, 'perilaku' => 4, 'pengaduan' => 3, 'sarana' => 4],
             'baik' => 'Petugas ramah.',
             'perbaikan' => 'Waktu penyelesaian lebih cepat.',
+            'jenis_kelamin' => 'p',
             'usia' => '30-39',
             'pekerjaan' => 'petani',
         ]);
@@ -44,7 +45,8 @@ class SurveyTest extends TestCase
 
         $survey = $ticket->survey()->firstOrFail();
         $this->assertSame(SurveyQuestionnaire::VERSION, $survey->version);
-        $this->assertSame(2, $survey->answers['penyelesaian']);
+        $this->assertSame(2, $survey->answers['biaya']);
+        $this->assertSame('p', $survey->gender);
         // (4+4+3+2+3+3+4+3+4) / 9 × 25 = 83,33 → mutu B.
         $this->assertSame('83.33', $survey->skm_index);
         $this->assertSame('B', SurveyQuestionnaire::grade((float) $survey->skm_index)['huruf']);
@@ -66,10 +68,10 @@ class SurveyTest extends TestCase
     {
         $ticket = Ticket::factory()->create(['ticket_no' => 'TKT-503', 'status' => TicketStatus::Selesai]);
         $payload = $this->surveyPayload(4, ['keseluruhan' => 5, 'teratasi' => 'mungkin', 'usia' => '99']);
-        unset($payload['jawaban']['sikap'], $payload['kembali']);
+        unset($payload['jawaban']['perilaku'], $payload['kembali']);
 
         $this->post('/lacak/survei', ['ticket' => 'TKT-503', 'kode' => $ticket->lookup_token] + $payload)
-            ->assertSessionHasErrors(['jawaban.sikap', 'keseluruhan', 'teratasi', 'kembali', 'usia']);
+            ->assertSessionHasErrors(['jawaban.perilaku', 'keseluruhan', 'teratasi', 'kembali', 'usia']);
         $this->assertDatabaseCount('surveys', 0);
     }
 

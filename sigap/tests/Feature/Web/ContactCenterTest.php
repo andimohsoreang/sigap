@@ -104,9 +104,10 @@ class ContactCenterTest extends TestCase
         $conversation->refresh();
         $this->assertSame('lapor', $conversation->outcome);
         $this->assertNotNull($conversation->closed_at);
-        $this->assertSame(1, $conversation->unread_user);
-        $this->assertDatabaseHas('chat_messages', ['conversation_id' => $conversation->id, 'sender_type' => 'system']);
-        $this->assertStringContainsString('SP4N-LAPOR!', ChatMessage::query()->latest('id')->value('body'));
+        // Pemberitahuan penutupan + kartu kepuasan chat.
+        $this->assertSame(2, $conversation->unread_user);
+        $this->assertStringContainsString('SP4N-LAPOR!', ChatMessage::query()->where('meta->kind', 'ditutup')->latest('id')->value('body'));
+        $this->assertSame('nilai_layanan', ChatMessage::query()->latest('id')->first()->kind());
 
         $this->actingAs($this->admin)->post("/admin/chat/{$conversation->id}/tutup", ['hasil' => 'wbs'])->assertSessionHas('error');
     }

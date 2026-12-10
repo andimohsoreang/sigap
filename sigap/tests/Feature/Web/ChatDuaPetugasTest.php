@@ -121,7 +121,9 @@ class ChatDuaPetugasTest extends TestCase
             ->assertSessionHas('error', 'Percakapan sudah ditutup oleh Andi Petugas.');
 
         $this->assertSame('terjawab_petugas', $conversation->fresh()->outcome);
-        $this->assertSame(1, ChatMessage::query()->where('conversation_id', $conversation->id)->where('sender_type', 'system')->count());
+        $system = ChatMessage::query()->where('conversation_id', $conversation->id)->where('sender_type', 'system')->get();
+        // Satu pemberitahuan penutupan + satu kartu kepuasan, bukan dua-duanya ganda.
+        $this->assertSame(['ditutup', 'nilai_layanan'], $system->map->kind()->all());
     }
 
     public function test_referring_a_closed_chat_creates_no_referral(): void

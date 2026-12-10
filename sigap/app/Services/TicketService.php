@@ -13,6 +13,7 @@ use App\Models\TicketHistory;
 use App\Models\TicketReply;
 use App\Models\Unit;
 use App\Models\User;
+use App\Modules\ContactCenter\ChatService;
 use App\Support\Provinces;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
@@ -158,6 +159,14 @@ class TicketService
             $this->broadcastTicket($ticket, 'status', $note);
             // Catatan status bersifat internal: pelapor hanya menerima status barunya.
             $this->reporters->statusChanged($ticket);
+
+            if ($ticket->status === TicketStatus::Selesai) {
+                try {
+                    app(ChatService::class)->inviteSurvey($ticket);
+                } catch (\Throwable $e) {
+                    Log::warning('Ajakan survei di chat gagal: '.$e->getMessage());
+                }
+            }
         }
 
         return $ticket;

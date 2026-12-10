@@ -7,7 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Survey extends Model
 {
-    /** Versi 1: bintang 1–5 (lama). Versi 2: kuesioner skala 1–4 (SurveyQuestionnaire). */
+    /**
+     * Versi 1: bintang 1–5 (lama). Versi 2: kuesioner skala 1–4 aspek buatan
+     * sendiri. Versi 3: 9 unsur SKM Permenpan RB 14/2017 (SurveyQuestionnaire).
+     */
     protected $fillable = [
         'ticket_id',
         'version',
@@ -20,6 +23,7 @@ class Survey extends Model
         'good_feedback',
         'improve_feedback',
         'age_group',
+        'gender',
         'education',
         'occupation',
         'skm_index',

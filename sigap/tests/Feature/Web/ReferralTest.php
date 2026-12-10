@@ -242,7 +242,7 @@ class ReferralTest extends TestCase
 
         $conversation->refresh();
         $this->assertSame('rujuk_portal', $conversation->outcome);
-        $notice = ChatMessage::query()->where('conversation_id', $conversation->id)->where('sender_type', 'system')->latest('id')->firstOrFail();
+        $notice = ChatMessage::query()->where('conversation_id', $conversation->id)->where('meta->kind', 'rujukan')->latest('id')->firstOrFail();
         $this->assertSame('rujukan', $notice->kind());
         $this->assertSame('trans-tuntas', $notice->meta['portal']['kode']);
         $this->assertSame('Rina', $notice->meta['rujukan']['pendamping']);

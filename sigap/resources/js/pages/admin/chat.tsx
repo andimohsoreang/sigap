@@ -80,6 +80,8 @@ interface Message {
         status: 'menunggu' | 'benar' | 'ubah';
         koreksi: string | null;
     } | null;
+    /** Kartu kepuasan chat: jawaban warga, null = belum dijawab. */
+    kepuasan?: { nilai: number | null; label: string | null } | null;
 }
 
 interface Active {
@@ -1323,7 +1325,14 @@ function MessageItem({ message: m, participant, initial }: { message: Message; p
     if (m.sender_type === 'system') {
         return (
             <li className="flex justify-center">
-                <span className="rounded-lg bg-amber-50 px-3 py-1.5 text-center text-xs text-amber-900">{m.body}</span>
+                <span className="rounded-lg bg-amber-50 px-3 py-1.5 text-center text-xs text-amber-900">
+                    {m.body}
+                    {m.kepuasan && (
+                        <span className="mt-0.5 block font-semibold">
+                            {m.kepuasan.label ? `Warga menjawab: ${m.kepuasan.label} (${m.kepuasan.nilai}/4)` : 'Belum dijawab warga.'}
+                        </span>
+                    )}
+                </span>
             </li>
         );
     }

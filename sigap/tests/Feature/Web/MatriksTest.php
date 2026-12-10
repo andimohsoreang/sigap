@@ -95,7 +95,7 @@ class MatriksTest extends TestCase
         // Bulan lalu, masih berjalan & lewat tenggat.
         $this->ticket(['ticket_no' => 'TKT-260920-GGGGGG', 'status' => TicketStatus::Baru, 'impact' => TicketImpact::Sedang, 'created_at' => now()->subMonth(), 'sla_due_at' => now()->subDays(10)]);
 
-        Survey::create(['ticket_id' => $tepat->id, 'version' => 2, 'answers' => array_fill_keys(array_keys(SurveyQuestionnaire::ASPECTS), 3), 'overall' => 3, 'resolved' => 'penuh', 'reuse' => 3, 'skm_index' => 75]);
+        Survey::create(['ticket_id' => $tepat->id, 'version' => SurveyQuestionnaire::VERSION, 'answers' => array_fill_keys(array_keys(SurveyQuestionnaire::ASPECTS), 3), 'overall' => 3, 'resolved' => 'penuh', 'reuse' => 3, 'skm_index' => 75]);
     }
 
     public function test_rekap_props_follow_status_category_impact_and_overdue(): void
@@ -174,7 +174,8 @@ class MatriksTest extends TestCase
                 ->where('rekap.survei.responden', 1)
                 ->where('rekap.survei.lama', 0)
                 ->where('rekap.survei.selesai', 2)
-                ->where('rekap.survei.aspek.0', ['aspek' => 'Kemudahan menyampaikan', 'rata' => 3])
+                ->where('rekap.survei.aspek.0', ['kode' => 'U1', 'aspek' => 'Persyaratan', 'rata' => 3])
+                ->where('rekap.survei.chat', ['responden' => 0, 'puas' => 0, 'persen' => null, 'rata' => null])
                 // Perlu tindakan: terlama lewat tenggat lebih dulu.
                 ->where('rekap.perlu_tindakan.total', 2)
                 ->has('rekap.perlu_tindakan.items', 2)

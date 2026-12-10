@@ -69,9 +69,7 @@ class ReporterNotifier
     /** Nomor format lama butuh kode akses agar halaman survei bisa dibuka tamu. */
     private function surveyUrl(Ticket $ticket): string
     {
-        $url = '/lacak/'.$ticket->ticket_no.'/survei';
-
-        return Ticket::isLegacyNo($ticket->ticket_no) && $ticket->lookup_token ? $url.'?kode='.$ticket->lookup_token : $url;
+        return $ticket->surveyUrl();
     }
 
     public function replied(Ticket $ticket, TicketReply $reply): void

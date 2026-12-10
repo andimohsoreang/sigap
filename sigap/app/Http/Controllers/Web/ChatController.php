@@ -14,6 +14,7 @@ use App\Modules\ContactCenter\ServiceHours;
 use App\Modules\Referral\ReferralService;
 use App\Services\ChatAttachmentService;
 use App\Services\PublicChannels;
+use App\Support\ChatSatisfaction;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -313,6 +314,21 @@ class ChatController extends Controller
         ]);
     }
 
+    /** POST /chat/kepuasan/{message} — jawaban kartu kepuasan chat (1–4). */
+    public function satisfaction(Request $request, ChatMessage $message): JsonResponse
+    {
+        $data = $request->validate(['nilai' => ['required', 'integer', 'between:1,4']]);
+
+        $conversation = $this->current($request, createForUser: false);
+        abort_unless($conversation && $message->conversation_id === $conversation->id && $message->kind() === ChatSatisfaction::KIND, 404);
+
+        if (! $this->chat->answerSatisfaction($conversation, $message, (int) $data['nilai'])) {
+            return response()->json(['message' => 'Penilaian ini sudah Anda kirim.'], 422);
+        }
+
+        return response()->json(['message' => ChatService::present($message->refresh())]);
+    }
+
     /** Sajikan lampiran dengan header aman (dipakai juga panel petugas). */
     public static function serveAttachment(ChatMessage $message, ChatAttachmentService $files): BinaryFileResponse
     {
@@ -341,9 +357,11 @@ class ChatController extends Controller
         }
 
         $message = $this->chat->endByParticipant($conversation, $request->user()?->id);
+        // Sesi tanpa tiket: tanya kepuasan singkat.
+        $card = $message && $conversation->ticket_id === null ? $this->chat->askSatisfaction($conversation) : null;
 
         return response()->json([
-            'balasan' => $message ? [ChatService::present($message)] : [],
+            'balasan' => array_map(fn ($m) => ChatService::present($m), array_values(array_filter([$message, $card]))),
             'asisten' => $this->assistantState($conversation->refresh()),
             'panel' => $this->chat->participantPanel($conversation),
         ]);

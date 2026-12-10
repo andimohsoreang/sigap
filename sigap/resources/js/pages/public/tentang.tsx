@@ -37,7 +37,15 @@ interface Props {
         /** Provinsi asal pengaduan (top 6). */
         by_province?: { name: string; total: number }[];
         sla_pct: number;
+        /** IKM 9 unsur SKM (Permenpan RB 14/2017), wajib diumumkan. */
+        ikm?: Ikm;
     };
+}
+
+interface Ikm {
+    tahun: { tahun: number; indeks: number | null; mutu: { huruf: string; mutu: string } | null; responden: number }[];
+    unsur_tahun: number | null;
+    unsur: { kode: string; aspek: string; rata: number | null }[];
 }
 
 /** Teks dari pemilik layanan (30-10-2026). */
@@ -108,6 +116,107 @@ function channelIcon(name: string): LucideIcon {
 }
 
 const nf = (n: number) => n.toLocaleString('id-ID');
+const dec = (n: number) => n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Rentang mutu pelayanan Permenpan RB 14/2017. */
+const MUTU = [
+    { huruf: 'A', label: 'Sangat baik', rentang: '88,31–100' },
+    { huruf: 'B', label: 'Baik', rentang: '76,61–88,30' },
+    { huruf: 'C', label: 'Kurang baik', rentang: '65,00–76,60' },
+    { huruf: 'D', label: 'Tidak baik', rentang: '25,00–64,99' },
+];
+
+/**
+ * Indeks Kepuasan Masyarakat: diumumkan sesuai kewajiban Permenpan RB
+ * 14/2017. Dihitung dari survei 9 unsur yang diisi pelapor setelah
+ * pengaduannya selesai.
+ */
+function IkmSection({ ikm }: { ikm: Ikm }) {
+    const [now, ...prev] = ikm.tahun;
+    if (!now) return null;
+
+    return (
+        <section id="sec-ikm" className="flex scroll-mt-24 flex-col gap-4" aria-labelledby="judul-ikm">
+            <div>
+                <TaraEyebrow>Survei kepuasan masyarakat</TaraEyebrow>
+                <h2 id="judul-ikm" className="font-heading mt-1.5 text-2xl font-bold text-[var(--tcd-heading,var(--t-deep))]">
+                    Indeks Kepuasan Masyarakat (IKM)
+                </h2>
+                <p className="mt-1.5 max-w-3xl text-[15px] leading-relaxed text-[var(--tcd-text-2,#5b6b7a)]">
+                    Dari survei 9 unsur pelayanan sesuai Permenpan RB No. 14 Tahun 2017, diisi pelapor setelah pengaduannya selesai ditangani.
+                </p>
+            </div>
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+                <Card className="flex flex-col gap-5">
+                    <div>
+                        <p className="text-sm font-semibold text-[var(--tcd-text-2,#5b6b7a)]">IKM tahun {now.tahun}</p>
+                        {now.indeks === null ? (
+                            <p className="mt-2 text-[15px] text-[var(--tcd-text-3,#6d7681)]">Belum ada survei yang masuk tahun ini.</p>
+                        ) : (
+                            <>
+                                <p className="font-heading mt-1 flex items-baseline gap-3 text-5xl font-bold text-[var(--tcd-heading,var(--t-deep))] tabular-nums">
+                                    {dec(now.indeks)}
+                                    {now.mutu && (
+                                        <span className="text-xl font-bold text-[var(--tcd-success,#0d7a5f)]">
+                                            {now.mutu.huruf} · {now.mutu.mutu}
+                                        </span>
+                                    )}
+                                </p>
+                                <p className="mt-1 text-sm text-[var(--tcd-text-3,#6d7681)]">Dari {nf(now.responden)} responden</p>
+                            </>
+                        )}
+                    </div>
+                    {prev.map((y) => (
+                        <p key={y.tahun} className="border-t border-[var(--tcd-border,#e8edf2)] pt-3 text-sm text-[var(--tcd-text-2,#5b6b7a)]">
+                            Tahun {y.tahun}:{' '}
+                            <strong className="text-[var(--tcd-heading,var(--t-deep))] tabular-nums">
+                                {y.indeks === null ? '—' : dec(y.indeks)}
+                            </strong>
+                            {y.mutu && <> · mutu {y.mutu.huruf}</>} · {nf(y.responden)} responden
+                        </p>
+                    ))}
+                    <dl className="grid gap-y-1.5 border-t border-[var(--tcd-border,#e8edf2)] pt-3 text-[13px]">
+                        {MUTU.map((m) => (
+                            <div key={m.huruf} className="flex gap-1.5">
+                                <dt className="font-bold text-[var(--tcd-heading,var(--t-deep))]">{m.huruf}</dt>
+                                <dd className="text-[var(--tcd-text-2,#5b6b7a)]">
+                                    {m.label} <span className="whitespace-nowrap text-[var(--tcd-text-3,#6d7681)] tabular-nums">({m.rentang})</span>
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </Card>
+                <Card className="flex flex-col gap-4">
+                    <h3 className="font-heading text-xl font-bold text-[var(--tcd-heading,var(--t-deep))]">
+                        Nilai per unsur{ikm.unsur_tahun ? ` · ${ikm.unsur_tahun}` : ''}
+                    </h3>
+                    <p className="-mt-2 text-sm text-[var(--tcd-text-3,#6d7681)]">Rata-rata skala 1 sampai 4.</p>
+                    <ul className="flex flex-col gap-3">
+                        {ikm.unsur.map((u) => (
+                            <li key={u.kode} className="grid grid-cols-[2.25rem_minmax(0,1fr)_3rem] items-center gap-3 text-[15px]">
+                                <span className="font-semibold text-[var(--tcd-text-3,#6d7681)] tabular-nums">{u.kode}</span>
+                                <span className="min-w-0">
+                                    <span className="block truncate text-[var(--tcd-heading,var(--t-deep))]" title={u.aspek}>
+                                        {u.aspek}
+                                    </span>
+                                    <span className="mt-1 block h-2 overflow-hidden rounded-full bg-[var(--tcd-muted,#eef1f4)]" aria-hidden="true">
+                                        <span
+                                            className="block h-full rounded-full bg-[var(--tcd-link,var(--t-navy))]"
+                                            style={{ width: `${u.rata === null ? 0 : (u.rata / 4) * 100}%` }}
+                                        />
+                                    </span>
+                                </span>
+                                <span className="font-heading text-right font-bold text-[var(--tcd-heading,var(--t-deep))] tabular-nums">
+                                    {u.rata === null ? '—' : dec(u.rata)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </Card>
+            </div>
+        </section>
+    );
+}
 
 function Card({ className, children }: { className?: string; children: React.ReactNode }) {
     return (
@@ -349,6 +458,8 @@ export default function Tentang({ stats }: Props) {
                         </div>
                     </Card>
                 </section>
+
+                {stats.ikm && <IkmSection ikm={stats.ikm} />}
 
                 <section id="sec-petugas" className="flex scroll-mt-24 flex-col gap-4" aria-labelledby="judul-wilayah">
                     <div className="flex flex-wrap items-end justify-between gap-3">
