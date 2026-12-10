@@ -33,7 +33,8 @@ interface Props {
     channels: Channel[];
     integrations: { key: string; label: string }[];
     logs: Log[];
-    is_super_admin: boolean;
+    /** Boleh menambah kanal & sinkron integrasi (fitur Manajemen Kanal: Kelola). */
+    can_edit: boolean;
 }
 
 type Jenis = 'sosmed' | 'kantor';
@@ -54,7 +55,7 @@ const FORM_COPY: Record<Jenis, { name: string; namePh: string; account: string; 
     },
 };
 
-export default function Kanal({ channels, integrations, logs, is_super_admin }: Props) {
+export default function Kanal({ channels, integrations, logs, can_edit }: Props) {
     const [open, setOpen] = useState(false);
     const form = useForm<{ type: Jenis; name: string; account_name: string; url: string }>({ type: 'sosmed', name: '', account_name: '', url: '' });
     const copy = FORM_COPY[form.data.type];
@@ -170,18 +171,18 @@ export default function Kanal({ channels, integrations, logs, is_super_admin }: 
             title="Manajemen Kanal"
             subtitle={`${channels.length} kanal terdaftar · ${integrations.length} integrasi nasional${failed ? ` · ${failed} sinkronisasi gagal` : ''}.`}
             actions={
-                is_super_admin ? (
+                can_edit ? (
                     <Button className="h-10" onClick={() => setOpen(true)}>
                         <Plus className="h-4 w-4" aria-hidden="true" /> Tambah kanal
                     </Button>
                 ) : undefined
             }
         >
-            {/* A-05: penambahan kanal & sinkronisasi hanya untuk Super Admin. */}
-            {!is_super_admin && (
+            {/* Penambahan kanal & sinkronisasi butuh fitur Manajemen Kanal tingkat Kelola. */}
+            {!can_edit && (
                 <p className="mb-6 flex items-start gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--adm-info)]" aria-hidden="true" />
-                    Penambahan kanal dan sinkronisasi integrasi nasional hanya dapat dilakukan Super Admin.
+                    Anda dapat melihat kanal. Penambahan kanal dan sinkronisasi integrasi nasional butuh akses Kelola dari Super Admin.
                 </p>
             )}
 
@@ -317,7 +318,7 @@ export default function Kanal({ channels, integrations, logs, is_super_admin }: 
                                         )}
                                     </p>
                                 </div>
-                                {is_super_admin && (
+                                {can_edit && (
                                     <Button
                                         variant="outline"
                                         size="sm"

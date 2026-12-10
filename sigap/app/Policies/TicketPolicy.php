@@ -2,15 +2,17 @@
 
 namespace App\Policies;
 
-use App\Enums\UserRole;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 
 /**
  * Otorisasi tiket (SEC-07).
  *
  * - Warga hanya boleh mengakses tiket miliknya.
- * - Admin kawasan hanya wilayah tugasnya.
+ * - Admin: tiket publik menurut fitur "Manajemen Tiket", tiket internal
+ *   menurut fitur "Tiket Internal" (Lihat = buka, Kelola = balas/ubah).
  * - Super admin akses penuh.
  */
 class TicketPolicy
@@ -24,18 +26,13 @@ class TicketPolicy
     /** Terbitkan tiket dari input manual (admin/agen). */
     public function create(User $user): bool
     {
-        return $user->isAdmin();
+        return $user->canFeature(Feature::InputManual, Level::Kelola);
     }
 
     public function view(User $user, Ticket $ticket): bool
     {
-        if ($user->isSuperAdmin()) {
-            return true;
-        }
-
-        // Admin kawasan: semua pengaduan publik (tiket internal hanya super admin).
-        if ($user->role === UserRole::AdminKawasan) {
-            return ! $ticket->is_internal;
+        if ($user->isAdmin()) {
+            return $user->canFeature($ticket->is_internal ? Feature::TiketInternal : Feature::Tiket);
         }
 
         // Warga: hanya tiket miliknya.
@@ -45,11 +42,8 @@ class TicketPolicy
     /** Ubah status / kelola tiket. */
     public function update(User $user, Ticket $ticket): bool
     {
-        if ($user->isSuperAdmin()) {
-            return true;
-        }
-
-        return $user->role === UserRole::AdminKawasan && ! $ticket->is_internal;
+        return $user->isAdmin()
+            && $user->canFeature($ticket->is_internal ? Feature::TiketInternal : Feature::Tiket, Level::Kelola);
     }
 
     public function reply(User $user, Ticket $ticket): bool
@@ -57,13 +51,10 @@ class TicketPolicy
         return $this->update($user, $ticket);
     }
 
-    /**
-     * Daftar & statistik tiket internal pegawai (A-05): super admin saja,
-     * karena tiket internal tidak terikat kawasan mana pun.
-     */
+    /** Daftar & statistik tiket internal pegawai (A-05): fitur "Tiket Internal". */
     public function viewInternal(User $user): bool
     {
-        return $user->isSuperAdmin();
+        return $user->canFeature(Feature::TiketInternal);
     }
 
     /** Kelola master data (kawasan, kanal, admin, pengaturan). */

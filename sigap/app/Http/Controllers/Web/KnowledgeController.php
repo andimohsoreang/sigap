@@ -7,6 +7,8 @@ use App\Models\ChatMessage;
 use App\Models\KnowledgeArticle;
 use App\Models\KnowledgePassage;
 use App\Models\User;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Modules\Knowledge\Retrieval\KnowledgeRetriever;
 use App\Services\AuditService;
 use Illuminate\Http\RedirectResponse;
@@ -32,7 +34,7 @@ class KnowledgeController extends Controller
 
     public function index(Request $request): Response
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Lihat);
 
         $articles = KnowledgeArticle::query()->with('author:id,name')->latest('updated_at')->get();
 
@@ -65,13 +67,14 @@ class KnowledgeController extends Controller
             'categories' => $articles->pluck('category')->filter()->unique()->sort()->values(),
             'unanswered' => $this->unanswered(),
             'probe' => $this->probe((string) $request->query('uji', '')),
-            'can_publish' => $request->user()->isSuperAdmin(),
+            'can_publish' => $request->user()->canFeature(Feature::TerbitkanPengetahuan, Level::Kelola),
+            'can_edit' => $request->user()->canFeature(Feature::Pengetahuan, Level::Kelola),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Kelola);
 
         $data = $this->validated($request);
         $requested = $data['status'];
@@ -86,7 +89,7 @@ class KnowledgeController extends Controller
 
     public function update(Request $request, KnowledgeArticle $article): RedirectResponse
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Kelola);
 
         $data = $this->validated($request);
         $requested = $data['status'];
@@ -106,7 +109,7 @@ class KnowledgeController extends Controller
      */
     public function review(Request $request): Response
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::TerbitkanPengetahuan, Level::Kelola);
 
         $skipped = collect(explode(',', (string) $request->query('lewati', '')))->map(fn ($id) => (int) $id)->filter()->values();
         $queue = KnowledgeArticle::query()->where('status', KnowledgeArticle::STATUS_REVIEW);
@@ -132,7 +135,7 @@ class KnowledgeController extends Controller
     /** POST /admin/pengetahuan/{article}/kembalikan — tidak lolos tinjauan, kembali ke draf. */
     public function reject(Request $request, KnowledgeArticle $article): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::TerbitkanPengetahuan, Level::Kelola);
         $data = $request->validate(['catatan' => ['nullable', 'string', 'max:500']]);
 
         $article->update(['status' => KnowledgeArticle::STATUS_DRAFT, 'updated_by' => $request->user()->id]);
@@ -145,7 +148,7 @@ class KnowledgeController extends Controller
     /** Persetujuan cepat Super Admin atas artikel yang sudah ditinjau. */
     public function publish(Request $request, KnowledgeArticle $article): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::TerbitkanPengetahuan, Level::Kelola);
 
         $article->update(['status' => KnowledgeArticle::STATUS_PUBLISHED, 'updated_by' => $request->user()->id]);
 
@@ -156,7 +159,7 @@ class KnowledgeController extends Controller
 
     public function destroy(KnowledgeArticle $article): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::TerbitkanPengetahuan, Level::Kelola);
 
         $article->delete();
 
@@ -187,7 +190,7 @@ class KnowledgeController extends Controller
     /** Admin kawasan tidak dapat menerbitkan: permintaan "terbit" menjadi "ditinjau". */
     private function allowedStatus(User $user, string $requested): string
     {
-        return $requested === KnowledgeArticle::STATUS_PUBLISHED && ! $user->isSuperAdmin()
+        return $requested === KnowledgeArticle::STATUS_PUBLISHED && ! $user->canFeature(Feature::TerbitkanPengetahuan, Level::Kelola)
             ? KnowledgeArticle::STATUS_REVIEW
             : $requested;
     }

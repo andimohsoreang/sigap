@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use App\Modules\Access\Feature;
+use App\Modules\Access\FeatureAccess;
+use App\Modules\Access\Level;
 use App\Notifications\AturUlangSandi;
 use App\Notifications\VerifikasiEmail;
 use App\Support\Nik;
@@ -55,6 +58,8 @@ class User extends Authenticatable implements MustVerifyEmail
     protected function casts(): array
     {
         return [
+            // Checklist hak akses fitur (App\Modules\Access\FeatureAccess); null = ikuti.
+            'fitur' => 'array',
             'email_verified_at' => 'datetime',
             'activated_at' => 'datetime',
             'password' => 'hashed',
@@ -161,5 +166,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isSuperAdmin(): bool
     {
         return $this->role === UserRole::SuperAdmin;
+    }
+
+    /** Boleh memakai fitur panel admin pada tingkat ini ({@see FeatureAccess}). */
+    public function canFeature(Feature $feature, Level $level = Level::Lihat): bool
+    {
+        return FeatureAccess::allows($this, $feature, $level);
     }
 }

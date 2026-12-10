@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Modules\Access\Feature;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -74,16 +75,16 @@ class NotificationService
     {
         return User::query()
             ->where('is_active', true)
-            ->where(function ($q) use ($ticket) {
-                $q->where('role', UserRole::SuperAdmin->value);
-
-                // Pengaduan publik: semua admin kawasan (wilayah tidak lagi membatasi).
-                if (! $ticket->is_internal) {
-                    $q->orWhere('role', UserRole::AdminKawasan->value);
-                }
+            ->where(function ($q) {
+                // Wilayah tidak lagi membatasi; fitur menyaring di bawah.
+                $q->whereIn('role', UserRole::adminValues());
             })
             ->orderBy('id')
-            ->get();
+            ->with('workUnit')
+            ->get()
+            // Hanya admin yang boleh membuka tiket ini (fitur Manajemen Tiket / Tiket Internal).
+            ->filter(fn (User $u) => $u->canFeature($ticket->is_internal ? Feature::TiketInternal : Feature::Tiket))
+            ->values();
     }
 
     /** Payload untuk tiket baru / status berubah / EWS. */

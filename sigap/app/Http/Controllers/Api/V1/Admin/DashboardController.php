@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Services\StatsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +24,7 @@ class DashboardController extends Controller
      */
     public function rekap(Request $request): JsonResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::Matriks, Level::Lihat);
 
         $query = Ticket::query()->visibleTo(Auth::user());
 

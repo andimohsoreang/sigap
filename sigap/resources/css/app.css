@@ -179,7 +179,10 @@
    dan ukuran kecil) + JetBrains Mono untuk kode tiket/IP. Bentuk tombol &
    kolom isian mengikuti komponen (sudut 6–8px), tanpa pengecualian global.
    -------------------------------------------------------------------------- */
-.absol-admin {
+/* body:has(): Sheet/Dialog dirender di luar pembungkus (portal ke <body>),
+   jadi token admin juga dipasang di body selama panel admin terbuka. */
+.absol-admin,
+body:has(.absol-admin) {
     /* Admin v2 (pen.dev "Admin v2 / …"): navy + emas, Space Grotesk untuk judul,
        Inter untuk isi, JetBrains Mono untuk kode tiket/NIP/IP. */
     --adm-primary: #003d68;
@@ -993,6 +996,7 @@ html.a11y-gray:has(.transi-page) {
    nilai literal di komponen sehingga tidak ikut berubah.
    -------------------------------------------------------------------------- */
 html.dark:has(.absol-admin),
+html.dark body:has(.absol-admin),
 html.dark .absol-admin {
     color-scheme: dark;
     --chart-violet: #a98bea;

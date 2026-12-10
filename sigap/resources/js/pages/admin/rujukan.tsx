@@ -1,8 +1,8 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import AdminLayout from '@/layouts/admin-layout';
+import { useFeature } from '@/lib/fitur';
 import { cn } from '@/lib/utils';
-import { type SharedData } from '@/types';
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import {
     ArrowLeft,
     CheckCircle2,
@@ -81,8 +81,9 @@ const TABS: { value: Tab; label: string }[] = [
  * disimpan di menu "Lainnya".
  */
 export default function Rujukan({ tab, milik, tab_counts: counts, referrals, active, kpi, board, admins }: Props) {
-    const { auth } = usePage<SharedData>().props;
-    const isSuper = auth?.user?.role === 'super_admin';
+    const can = useFeature();
+    // Kelola Rujukan: lihat & tangani rujukan semua petugas (dulu khusus Super Admin).
+    const isSuper = can('rujukan', 'kelola');
     const [search, setSearch] = useState('');
     const [mobileDetail, setMobileDetail] = useState(() =>
         typeof window === 'undefined' ? false : new URLSearchParams(window.location.search).has('rujukan'),

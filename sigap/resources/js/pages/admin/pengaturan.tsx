@@ -12,15 +12,18 @@ import { Bell, ListChecks, Megaphone, Plus, Save, Timer, Trash2, UserCog } from 
 import { type FormEvent, useEffect, useState } from 'react';
 
 interface Props {
+    /** null bila admin tidak punya fitur Pengaturan (hanya tab Profil). */
     settings: {
         sla_response_minutes: number;
         ews_enabled: boolean;
         auto_disposition: boolean;
         notification: { pic_email: string | null; pic_phone: string | null };
-    };
+    } | null;
     categories: { id: number; name: string; slug: string; sla_days: number | null }[];
-    kanal_publik: KanalPublik;
-    /** A-05: pengaturan sistem & kategori hanya dapat diubah Super Admin. */
+    kanal_publik: KanalPublik | null;
+    /** Fitur Pengaturan minimal Lihat. */
+    can_view: boolean;
+    /** Fitur Pengaturan tingkat Kelola. */
     can_edit: boolean;
     profil: { email: string | null };
 }
@@ -41,10 +44,20 @@ const initialTab = (): TabKey => {
     return TABS.some((t) => t.key === hash) ? (hash as TabKey) : 'profil';
 };
 
-export default function Pengaturan({ settings, categories, kanal_publik: kanalPublik, can_edit: canEdit, profil: profilData }: Props) {
+export default function Pengaturan({
+    settings,
+    categories,
+    kanal_publik: kanalPublik,
+    can_view: canView,
+    can_edit: canEdit,
+    profil: profilData,
+}: Props) {
     const { auth } = usePage<SharedData>().props;
     const [newCategory, setNewCategory] = useState('');
-    const [tab, setTab] = useState<TabKey>(initialTab);
+    const [hashTab, setTab] = useState<TabKey>(initialTab);
+    // Tanpa fitur Pengaturan hanya tab Profil yang ada.
+    const tabs = canView ? TABS : TABS.filter((t) => !t.superOnly);
+    const tab: TabKey = canView ? hashTab : 'profil';
     useEffect(() => {
         const onHash = () => setTab(initialTab());
         window.addEventListener('hashchange', onHash);
@@ -57,9 +70,9 @@ export default function Pengaturan({ settings, categories, kanal_publik: kanalPu
 
     // SLA + EWS
     const sla = useForm({
-        sla_response_minutes: String(settings.sla_response_minutes),
-        ews_enabled: settings.ews_enabled,
-        auto_disposition: settings.auto_disposition,
+        sla_response_minutes: String(settings?.sla_response_minutes ?? ''),
+        ews_enabled: settings?.ews_enabled ?? false,
+        auto_disposition: settings?.auto_disposition ?? false,
     });
 
     // Profil
@@ -73,8 +86,8 @@ export default function Pengaturan({ settings, categories, kanal_publik: kanalPu
 
     // Notifikasi internal
     const notif = useForm({
-        'notification[pic_email]': settings.notification.pic_email ?? '',
-        'notification[pic_phone]': settings.notification.pic_phone ?? '',
+        'notification[pic_email]': settings?.notification.pic_email ?? '',
+        'notification[pic_phone]': settings?.notification.pic_phone ?? '',
     });
 
     const submitSla = (e: FormEvent) => {
@@ -117,7 +130,9 @@ export default function Pengaturan({ settings, categories, kanal_publik: kanalPu
         <AdminLayout title="Pengaturan" subtitle="Profil Anda, aturan SLA, kategori laporan, notifikasi, dan kanal resmi di halaman publik.">
             {!canEdit && (
                 <p className="mb-6 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
-                    Pengaturan sistem, kategori, dan notifikasi hanya dapat diubah Super Admin. Anda tetap dapat memperbarui profil Anda sendiri.
+                    {canView
+                        ? 'Anda dapat melihat pengaturan sistem. Mengubah SLA, kategori, notifikasi, dan kanal publik butuh akses Kelola dari Super Admin. Profil Anda sendiri tetap dapat diperbarui.'
+                        : 'Di sini Anda dapat memperbarui profil Anda sendiri.'}
                 </p>
             )}
             <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -126,7 +141,7 @@ export default function Pengaturan({ settings, categories, kanal_publik: kanalPu
                     aria-label="Bagian pengaturan"
                     className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:sticky lg:top-24 lg:mx-0 lg:flex-col lg:self-start lg:overflow-visible lg:px-0"
                 >
-                    {TABS.map((t) => (
+                    {tabs.map((t) => (
                         <button
                             key={t.key}
                             type="button"
@@ -350,7 +365,7 @@ export default function Pengaturan({ settings, categories, kanal_publik: kanalPu
                         </Card>
                     )}
 
-                    {tab === 'kanal' && <KanalPublikForm initial={kanalPublik} canEdit={canEdit} />}
+                    {tab === 'kanal' && kanalPublik && <KanalPublikForm initial={kanalPublik} canEdit={canEdit} />}
                 </div>
             </div>
         </AdminLayout>

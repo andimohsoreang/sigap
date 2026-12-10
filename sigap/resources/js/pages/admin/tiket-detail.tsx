@@ -102,6 +102,8 @@ interface Tinjau {
 interface Props {
     ticket: Detail;
     statuses: Record<string, string>;
+    /** Boleh menanggapi & mengubah status (fitur tiket tingkat Kelola). */
+    boleh_kelola: boolean;
     disposisi: Disposisi;
     survei: Survei | null;
     tinjau: Tinjau | null;
@@ -123,7 +125,7 @@ function isHttpUrl(value: string): boolean {
  * laporan, tanggapan & riwayat di kiri; tindak lanjut dan pelapor di panel
  * kanan yang menempel saat digulir (layar lebar).
  */
-export default function TiketDetail({ ticket, statuses, disposisi, survei, tinjau }: Props) {
+export default function TiketDetail({ ticket, statuses, boleh_kelola: bolehKelola, disposisi, survei, tinjau }: Props) {
     const transisi = ticket.transisi ?? [];
     const statusForm = useForm({ status: '', note: '' });
     const replyForm = useForm({ body: '', is_public: true as boolean });
@@ -189,7 +191,7 @@ export default function TiketDetail({ ticket, statuses, disposisi, survei, tinja
                 </Summary>
             </dl>
 
-            {tinjau?.perlu && <TinjauBanner nomor={ticket.nomor} tinjau={tinjau} />}
+            {tinjau?.perlu && <TinjauBanner nomor={ticket.nomor} tinjau={tinjau} canEdit={bolehKelola} />}
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
                 {/* Kiri: isi laporan + tanggapan */}
@@ -269,57 +271,61 @@ export default function TiketDetail({ ticket, statuses, disposisi, survei, tinja
                             </ol>
                         )}
 
-                        <form onSubmit={submitReply} className="mt-5 border-t border-[var(--adm-border)] pt-4">
-                            <div
-                                className="mb-2 inline-flex rounded-lg border border-[var(--adm-border)] p-0.5"
-                                role="group"
-                                aria-label="Jenis tanggapan"
-                            >
-                                {(
-                                    [
-                                        { publik: true, label: 'Balas ke pelapor', Icon: MessageSquareText },
-                                        { publik: false, label: 'Catatan internal', Icon: Lock },
-                                    ] as const
-                                ).map(({ publik, label, Icon }) => (
-                                    <button
-                                        key={label}
-                                        type="button"
-                                        aria-pressed={replyForm.data.is_public === publik}
-                                        onClick={() => replyForm.setData('is_public', publik)}
-                                        className={cn(
-                                            'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors',
-                                            replyForm.data.is_public === publik
-                                                ? 'bg-[var(--adm-primary)] text-white'
-                                                : 'text-[var(--adm-text-2)] hover:text-[var(--adm-text)]',
-                                        )}
-                                    >
-                                        <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {label}
-                                    </button>
-                                ))}
-                            </div>
-                            <Label htmlFor="tanggapan-body" className="sr-only">
-                                Isi tanggapan
-                            </Label>
-                            <Textarea
-                                id="tanggapan-body"
-                                value={replyForm.data.body}
-                                onChange={(e) => replyForm.setData('body', e.target.value)}
-                                rows={4}
-                                placeholder={replyForm.data.is_public ? 'Tulis tanggapan untuk pelapor…' : 'Catatan untuk sesama petugas…'}
-                                aria-describedby="tanggapan-hint"
-                            />
-                            {replyForm.errors.body && <p className="mt-1 text-xs font-semibold text-[var(--adm-danger)]">{replyForm.errors.body}</p>}
-                            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                <p id="tanggapan-hint" className="text-xs text-[var(--adm-text-2)]">
-                                    {replyForm.data.is_public
-                                        ? 'Pelapor menerima tanggapan ini lewat email bila alamatnya tersedia.'
-                                        : 'Hanya terlihat oleh petugas. Tidak dikirim ke pelapor.'}
-                                </p>
-                                <Button type="submit" disabled={replyForm.processing || !replyForm.data.body.trim()} className="shrink-0">
-                                    {replyForm.data.is_public ? 'Kirim tanggapan' : 'Simpan catatan'}
-                                </Button>
-                            </div>
-                        </form>
+                        {bolehKelola && (
+                            <form onSubmit={submitReply} className="mt-5 border-t border-[var(--adm-border)] pt-4">
+                                <div
+                                    className="mb-2 inline-flex rounded-lg border border-[var(--adm-border)] p-0.5"
+                                    role="group"
+                                    aria-label="Jenis tanggapan"
+                                >
+                                    {(
+                                        [
+                                            { publik: true, label: 'Balas ke pelapor', Icon: MessageSquareText },
+                                            { publik: false, label: 'Catatan internal', Icon: Lock },
+                                        ] as const
+                                    ).map(({ publik, label, Icon }) => (
+                                        <button
+                                            key={label}
+                                            type="button"
+                                            aria-pressed={replyForm.data.is_public === publik}
+                                            onClick={() => replyForm.setData('is_public', publik)}
+                                            className={cn(
+                                                'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors',
+                                                replyForm.data.is_public === publik
+                                                    ? 'bg-[var(--adm-primary)] text-white'
+                                                    : 'text-[var(--adm-text-2)] hover:text-[var(--adm-text)]',
+                                            )}
+                                        >
+                                            <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {label}
+                                        </button>
+                                    ))}
+                                </div>
+                                <Label htmlFor="tanggapan-body" className="sr-only">
+                                    Isi tanggapan
+                                </Label>
+                                <Textarea
+                                    id="tanggapan-body"
+                                    value={replyForm.data.body}
+                                    onChange={(e) => replyForm.setData('body', e.target.value)}
+                                    rows={4}
+                                    placeholder={replyForm.data.is_public ? 'Tulis tanggapan untuk pelapor…' : 'Catatan untuk sesama petugas…'}
+                                    aria-describedby="tanggapan-hint"
+                                />
+                                {replyForm.errors.body && (
+                                    <p className="mt-1 text-xs font-semibold text-[var(--adm-danger)]">{replyForm.errors.body}</p>
+                                )}
+                                <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <p id="tanggapan-hint" className="text-xs text-[var(--adm-text-2)]">
+                                        {replyForm.data.is_public
+                                            ? 'Pelapor menerima tanggapan ini lewat email bila alamatnya tersedia.'
+                                            : 'Hanya terlihat oleh petugas. Tidak dikirim ke pelapor.'}
+                                    </p>
+                                    <Button type="submit" disabled={replyForm.processing || !replyForm.data.body.trim()} className="shrink-0">
+                                        {replyForm.data.is_public ? 'Kirim tanggapan' : 'Simpan catatan'}
+                                    </Button>
+                                </div>
+                            </form>
+                        )}
                     </Panel>
                     <Panel title="Riwayat status">
                         <ol className="relative space-y-4 border-l border-[var(--adm-border)] pl-4">
@@ -357,7 +363,11 @@ export default function TiketDetail({ ticket, statuses, disposisi, survei, tinja
                     />
 
                     <Panel title="Tindak lanjut">
-                        {transisi.length === 0 ? (
+                        {!bolehKelola ? (
+                            <p className="text-sm text-[var(--adm-text-2)]">
+                                Anda hanya dapat melihat tiket ini. Menanggapi dan mengubah status butuh akses Kelola dari Super Admin.
+                            </p>
+                        ) : transisi.length === 0 ? (
                             <p className="text-sm text-[var(--adm-text-2)]">Tidak ada perubahan status yang diizinkan dari status saat ini.</p>
                         ) : (
                             <form onSubmit={submitStatus} className="space-y-4">
@@ -639,7 +649,7 @@ function DisposisiPanel({
 }
 
 /** Permintaan tinjau ulang dari survei: buka kembali lewat Tindak lanjut, atau tutup tanpa membuka. */
-function TinjauBanner({ nomor, tinjau }: { nomor: string; tinjau: Tinjau }) {
+function TinjauBanner({ nomor, tinjau, canEdit }: { nomor: string; tinjau: Tinjau; canEdit: boolean }) {
     const [closing, setClosing] = useState(false);
     const form = useForm({ note: '' });
 
@@ -664,7 +674,7 @@ function TinjauBanner({ nomor, tinjau }: { nomor: string; tinjau: Tinjau }) {
                         </p>
                     </div>
                 </div>
-                {!closing && (
+                {canEdit && !closing && (
                     <Button type="button" variant="outline" className="h-9 shrink-0 bg-[var(--acd-surface,#fff)]" onClick={() => setClosing(true)}>
                         Tandai sudah ditinjau
                     </Button>

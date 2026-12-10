@@ -7,6 +7,7 @@ use App\Models\Ticket;
 use App\Models\TicketDisposition;
 use App\Models\Unit;
 use App\Models\User;
+use App\Modules\Access\FeatureAccess;
 use App\Services\AuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,6 +54,8 @@ class UnitController extends Controller
                     'petugas' => (int) $unit->petugas,
                     'anak' => count($byParent[$unit->id] ?? []),
                     'blokir_hapus' => $blockers[$unit->id] ?? null,
+                    // Fitur bawaan admin di unit ini; null = mengikuti akses bawaan peran.
+                    'fitur' => $unit->fitur === null ? null : (object) FeatureAccess::normalize($unit->fitur),
                 ];
                 $walk($unit->id, $depth + 1);
             }
@@ -62,6 +65,8 @@ class UnitController extends Controller
         return Inertia::render('admin/unit-kerja', [
             'units' => $rows,
             'levels' => collect(Unit::LEVELS)->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values(),
+            'katalog' => FeatureAccess::catalog(),
+            'bawaan_peran' => (object) FeatureAccess::normalize(FeatureAccess::ADMIN_KAWASAN_DEFAULT),
         ]);
     }
 
@@ -91,6 +96,26 @@ class UnitController extends Controller
         $this->audit->safe($action, null, "Unit kerja {$unit->name} diperbarui.", ['code' => $unit->code]);
 
         return back()->with('success', "Unit {$unit->displayName()} diperbarui.");
+    }
+
+    /**
+     * PUT /admin/unit-kerja/{unit}/akses — fitur bawaan admin di unit ini.
+     * Admin dengan hak akses "Atur khusus" tidak terpengaruh.
+     */
+    public function updateAccess(Request $request, Unit $unit): RedirectResponse
+    {
+        $this->authorize('manageAdmins', User::class);
+
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(['bawaan', 'atur'])],
+            'fitur' => FeatureAccess::checklistRules(),
+        ]);
+        $fitur = $data['mode'] === 'atur' ? FeatureAccess::normalize($data['fitur'] ?? []) : null;
+
+        $unit->forceFill(['fitur' => $fitur])->save();
+        $this->audit->safe('unit.access_updated', null, "Fitur bawaan unit {$unit->name} diubah: ".($fitur === null ? 'mengikuti akses bawaan peran.' : 'diatur.'), ['code' => $unit->code, 'fitur' => $fitur]);
+
+        return back()->with('success', $fitur === null ? "Unit {$unit->displayName()} kini memakai akses bawaan peran." : "Fitur bawaan unit {$unit->displayName()} disimpan.");
     }
 
     public function destroy(Unit $unit): RedirectResponse

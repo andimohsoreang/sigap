@@ -5,7 +5,8 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\Unit;
-use App\Models\User;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Services\DispositionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class DispositionController extends Controller
     /** POST /admin/tiket/{ticket}/disposisi — disposisikan atau alihkan. */
     public function store(Request $request, Ticket $ticket): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Disposisi, Level::Kelola);
 
         $data = $request->validate([
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
@@ -53,7 +54,7 @@ class DispositionController extends Controller
     /** DELETE /admin/tiket/{ticket}/disposisi — tarik kembali. */
     public function destroy(Request $request, Ticket $ticket): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Disposisi, Level::Kelola);
 
         $data = $request->validate(['alasan' => ['nullable', 'string', 'max:2000']]);
         $this->dispositions->withdraw($ticket, $request->user(), $data['alasan'] ?? null);

@@ -12,6 +12,8 @@ use App\Models\Channel;
 use App\Models\Region;
 use App\Models\Setting;
 use App\Models\User;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Services\AuditService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,14 +35,14 @@ class MasterController extends Controller
 
     public function regions(): AnonymousResourceCollection
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Wilayah, Level::Lihat);
 
         return RegionResource::collection(Region::query()->orderBy('id')->get());
     }
 
     public function storeRegion(Request $request): JsonResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Wilayah, Level::Kelola);
 
         $data = $request->validate([
             'code' => ['required', 'string', 'max:30', 'unique:regions,code'],
@@ -82,7 +84,7 @@ class MasterController extends Controller
 
     public function destroyRegion(Region $region): JsonResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Wilayah, Level::Kelola);
         $region->delete();
 
         $this->audit->safe('region.deleted', null, "Kawasan {$region->name} dihapus (API).", ['id' => $region->id]);
@@ -94,14 +96,14 @@ class MasterController extends Controller
 
     public function channels(): AnonymousResourceCollection
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Kanal, Level::Lihat);
 
         return ChannelResource::collection(Channel::query()->orderBy('id')->get());
     }
 
     public function storeChannel(Request $request): JsonResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Kanal, Level::Kelola);
 
         $data = $request->validate([
             'type' => ['required', Rule::in(['sosmed', 'kantor', 'nasional', 'internal'])],
@@ -169,7 +171,7 @@ class MasterController extends Controller
 
     public function settings(): JsonResponse
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengaturan, Level::Lihat);
 
         return response()->json([
             'sla_response_minutes' => Setting::get('sla_response_minutes', 60),
@@ -184,7 +186,7 @@ class MasterController extends Controller
 
     public function updateSettings(Request $request): JsonResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Pengaturan, Level::Kelola);
 
         $data = $request->validate([
             'sla_response_minutes' => ['nullable', 'integer', 'min:1'],

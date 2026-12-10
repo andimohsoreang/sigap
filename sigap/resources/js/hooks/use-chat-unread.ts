@@ -1,3 +1,4 @@
+import { allows } from '@/lib/fitur';
 import { type SharedData } from '@/types';
 import { usePage } from '@inertiajs/react';
 import { echo, echoIsConfigured } from '@laravel/echo-react';
@@ -21,7 +22,8 @@ export interface ChatUnreadPayload {
  */
 export function useChatUnread(): number {
     const { auth, chat_unread } = usePage<SharedData>().props;
-    const isAdmin = Boolean(auth?.user?.is_admin);
+    // Hanya admin dengan fitur Pesan Masuk yang memantau chat (server juga menolak sisanya).
+    const isAdmin = Boolean(auth?.user?.is_admin) && allows(auth?.user?.fitur, 'pesan_masuk');
     const [count, setCount] = useState<number>(chat_unread ?? 0);
     const lastTotal = useRef<number>(chat_unread ?? 0);
 

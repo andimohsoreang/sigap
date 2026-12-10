@@ -5,7 +5,8 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Channel;
 use App\Models\ChannelSyncLog;
-use App\Models\User;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Services\AuditService;
 use App\Services\Channels\ChannelAdapterManager;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,7 @@ class IntegrasiController extends Controller
      */
     public function sync(string $channel): JsonResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Kanal, Level::Kelola);
 
         if (! in_array(strtolower($channel), $this->adapters->keys(), true)) {
             return response()->json(['error' => 'Kanal integrasi tidak dikenal.'], 404);
@@ -46,7 +47,7 @@ class IntegrasiController extends Controller
     /** GET /api/v1/admin/integrasi/log — log sinkronisasi. */
     public function logs(): JsonResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Kanal, Level::Kelola);
 
         return response()->json(
             ChannelSyncLog::query()->latest()->limit(50)->get([

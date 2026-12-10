@@ -8,6 +8,8 @@ use App\Http\Requests\UpdateTicketStatusRequest;
 use App\Http\Resources\V1\TicketAdminDetailResource;
 use App\Http\Resources\V1\TicketAdminResource;
 use App\Models\Ticket;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Services\AuditService;
 use App\Services\StatsService;
 use App\Services\TicketService;
@@ -28,7 +30,7 @@ class TicketsController extends Controller
     /** GET /api/v1/admin/tickets */
     public function index(Request $request): JsonResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::Tiket, Level::Lihat);
 
         $query = $this->scoped(Ticket::query()->with(['category', 'region']));
 

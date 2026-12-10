@@ -1,5 +1,6 @@
 import { CHAT_UNREAD_EVENT, type ChatUnreadPayload } from '@/hooks/use-chat-unread';
 import AdminLayout from '@/layouts/admin-layout';
+import { useFeature } from '@/lib/fitur';
 import { PROVINCE_OPTIONS } from '@/lib/provinces';
 import { cn } from '@/lib/utils';
 import { Link, router, useForm } from '@inertiajs/react';
@@ -287,6 +288,11 @@ export default function Chat({
         reply.post(`/admin/chat/${active.id}/balas`, { preserveScroll: true, onSuccess: () => reply.reset('body') });
     };
 
+    // Akses Lihat saja: boleh membaca, tanpa membalas/mengambil/menutup/merujuk.
+    const can = useFeature();
+    const canAct = can('pesan_masuk', 'kelola');
+    // Menerbitkan tiket dari chat memakai formulir Input Manual.
+    const canIssue = can('input_manual', 'kelola');
     const take = () => active && router.post(`/admin/chat/${active.id}/ambil`, {}, { preserveScroll: true });
     const close = (hasil: string) => active && router.post(`/admin/chat/${active.id}/tutup`, { hasil }, { preserveScroll: true });
     const refer = (portal: string) =>
@@ -451,7 +457,7 @@ export default function Chat({
                                             {active.referensi ? ` · ${active.referensi}` : ''}
                                         </p>
                                     </div>
-                                    {aiEnabled && !closed && !active.milik_saya && (
+                                    {canAct && aiEnabled && !closed && !active.milik_saya && (
                                         <button
                                             type="button"
                                             onClick={take}
@@ -475,18 +481,20 @@ export default function Chat({
                                     )}
                                 </div>
 
-                                <AccountStrip
-                                    key={active.id}
-                                    conversationId={active.id}
-                                    guest={active.tipe === 'tamu'}
-                                    account={active.akun ?? null}
-                                    defaultName={active.nama}
-                                    defaultContact={active.kontak ?? null}
-                                    mode={accountMode}
-                                    onMode={setAccountMode}
-                                />
+                                {canAct && (
+                                    <AccountStrip
+                                        key={active.id}
+                                        conversationId={active.id}
+                                        guest={active.tipe === 'tamu'}
+                                        account={active.akun ?? null}
+                                        defaultName={active.nama}
+                                        defaultContact={active.kontak ?? null}
+                                        mode={accountMode}
+                                        onMode={setAccountMode}
+                                    />
+                                )}
 
-                                {!closed && (
+                                {canAct && !closed && (
                                     <DataConfirmStrip
                                         key={`k-${active.id}`}
                                         conversationId={active.id}
@@ -580,21 +588,26 @@ export default function Chat({
                                                     </Link>
                                                 )}
                                             </div>
+                                        ) : !canAct ? (
+                                            <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                                                Anda hanya dapat membaca percakapan. Membalas dan menindaklanjuti butuh akses Kelola dari Super Admin.
+                                            </p>
                                         ) : (
                                             <div className="grid grid-cols-2 gap-2 2xl:grid-cols-4">
-                                                {ticketOptions ? (
-                                                    <ActionButton
-                                                        icon={Ticket}
-                                                        onClick={() => setPanel((p) => (p === 'tiket' ? null : 'tiket'))}
-                                                        primary
-                                                    >
-                                                        Terbitkan tiket
-                                                    </ActionButton>
-                                                ) : (
-                                                    <ActionButton icon={Ticket} href={`/admin/input-manual?percakapan=${active.id}`} primary>
-                                                        Terbitkan tiket
-                                                    </ActionButton>
-                                                )}
+                                                {canIssue &&
+                                                    (ticketOptions ? (
+                                                        <ActionButton
+                                                            icon={Ticket}
+                                                            onClick={() => setPanel((p) => (p === 'tiket' ? null : 'tiket'))}
+                                                            primary
+                                                        >
+                                                            Terbitkan tiket
+                                                        </ActionButton>
+                                                    ) : (
+                                                        <ActionButton icon={Ticket} href={`/admin/input-manual?percakapan=${active.id}`} primary>
+                                                            Terbitkan tiket
+                                                        </ActionButton>
+                                                    ))}
                                                 <ActionButton icon={CheckCircle2} onClick={() => close('terjawab_petugas')}>
                                                     Sudah terjawab
                                                 </ActionButton>
@@ -612,7 +625,7 @@ export default function Chat({
                                                 </ActionButton>
                                             </div>
                                         )}
-                                        {!closed && panel === 'tiket' && ticketOptions && (
+                                        {canAct && canIssue && !closed && panel === 'tiket' && ticketOptions && (
                                             <TicketPanel
                                                 key={active.id}
                                                 conversationId={active.id}
@@ -620,7 +633,7 @@ export default function Chat({
                                                 onCancel={() => setPanel(null)}
                                             />
                                         )}
-                                        {!closed && referOpen && (
+                                        {canAct && !closed && referOpen && (
                                             <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
                                                 <p className="mb-2 text-xs text-gray-600">
                                                     Warga menerima pengantar berisi langkah dan ringkasan. Anda menjadi penanggung jawab sampai warga
@@ -644,7 +657,7 @@ export default function Chat({
                                                 </div>
                                             </div>
                                         )}
-                                        {!closed && (
+                                        {canAct && !closed && (
                                             <button
                                                 type="button"
                                                 onClick={() => close('tidak_selesai')}
@@ -676,6 +689,10 @@ export default function Chat({
                             {closed ? (
                                 <p className="shrink-0 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] px-4 py-3 text-center text-sm text-gray-600">
                                     Percakapan ditutup. Akan terbuka lagi bila warga menulis pesan baru.
+                                </p>
+                            ) : !canAct ? (
+                                <p className="shrink-0 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] px-4 py-3 text-center text-sm text-gray-600">
+                                    Akses Anda hanya Lihat, jadi tidak dapat membalas percakapan ini.
                                 </p>
                             ) : (
                                 <form onSubmit={submit} className="flex shrink-0 items-center gap-3">

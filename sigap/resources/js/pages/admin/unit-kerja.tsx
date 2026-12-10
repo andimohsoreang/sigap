@@ -1,7 +1,8 @@
 import { router, useForm } from '@inertiajs/react';
-import { Building2, CornerDownRight, Network, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import { Building2, CornerDownRight, KeyRound, Network, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 
+import { AccessSheet, type CatalogItem, type Grants, summarize } from '@/components/sigap/feature-access';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -26,11 +27,16 @@ interface Unit {
     anak: number;
     /** Alasan unit tidak boleh dihapus; null bila belum dirujuk apa pun. */
     blokir_hapus: string | null;
+    /** Fitur bawaan admin di unit ini; null = mengikuti akses bawaan peran. */
+    fitur: Grants | null;
 }
 
 interface Props {
     units: Unit[];
     levels: { value: string; label: string }[];
+    katalog: CatalogItem[];
+    /** Akses bawaan Admin Kawasan, dipakai unit yang belum diatur. */
+    bawaan_peran: Grants;
 }
 
 const NO_PARENT = 'none';
@@ -49,7 +55,10 @@ const EMPTY = {
 /** Level anak yang lazim untuk induk tertentu, agar isian awal tidak perlu diubah. */
 const CHILD_LEVEL: Record<string, string> = { eselon_1: 'eselon_2' };
 
-export default function UnitKerja({ units, levels }: Props) {
+export default function UnitKerja({ units, levels, katalog, bawaan_peran: bawaanPeran }: Props) {
+    const [aksesFor, setAksesFor] = useState<Unit | null>(null);
+    const [aksesBusy, setAksesBusy] = useState(false);
+    const [aksesError, setAksesError] = useState<string | undefined>();
     const [editing, setEditing] = useState<Unit | null>(null);
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -123,6 +132,26 @@ export default function UnitKerja({ units, levels }: Props) {
         form.clearErrors();
     };
 
+    const openAkses = (u: Unit) => {
+        setAksesError(undefined);
+        setAksesFor(u);
+    };
+
+    const saveAkses = (mode: string, fitur: Grants) => {
+        if (!aksesFor) return;
+        setAksesBusy(true);
+        router.put(
+            `/admin/unit-kerja/${aksesFor.id}/akses`,
+            { mode, fitur },
+            {
+                preserveScroll: true,
+                onSuccess: () => setAksesFor(null),
+                onError: (errors) => setAksesError(errors.fitur ?? errors.mode ?? 'Fitur bawaan belum tersimpan.'),
+                onFinish: () => setAksesBusy(false),
+            },
+        );
+    };
+
     const submit = (e: FormEvent) => {
         e.preventDefault();
         form.transform((d) => ({ ...d, parent_id: d.parent_id === NO_PARENT ? null : Number(d.parent_id) }));
@@ -176,12 +205,12 @@ export default function UnitKerja({ units, levels }: Props) {
                 <div className="space-y-4">
                     {groups.map(({ root, rows }) => (
                         <section key={root.id} className="overflow-hidden rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
-                            <UnitRow unit={root} levelLabel={levelLabel} onEdit={openEdit} onAddChild={openNew} isRoot />
+                            <UnitRow unit={root} levelLabel={levelLabel} onEdit={openEdit} onAddChild={openNew} onAccess={openAkses} isRoot />
                             {rows.length > 0 && (
                                 <ul className="divide-y divide-[var(--adm-border)] border-t border-[var(--adm-border)]">
                                     {rows.map((u) => (
                                         <li key={u.id}>
-                                            <UnitRow unit={u} levelLabel={levelLabel} onEdit={openEdit} onAddChild={openNew} />
+                                            <UnitRow unit={u} levelLabel={levelLabel} onEdit={openEdit} onAddChild={openNew} onAccess={openAkses} />
                                         </li>
                                     ))}
                                 </ul>
@@ -190,6 +219,22 @@ export default function UnitKerja({ units, levels }: Props) {
                     ))}
                 </div>
             )}
+
+            <AccessSheet
+                open={aksesFor !== null}
+                onOpenChange={(v) => !v && setAksesFor(null)}
+                title={aksesFor ? `Fitur bawaan ${aksesFor.short_name ?? aksesFor.name}` : 'Fitur bawaan'}
+                description={`Berlaku untuk Admin Kawasan di unit ini${aksesFor ? ` (${aksesFor.petugas} petugas)` : ''} yang hak aksesnya “Ikuti unit kerja”. Admin yang diatur khusus dan Super Admin tidak terpengaruh. Sub-unit tidak ikut berubah.`}
+                catalog={katalog}
+                follow={{ value: 'bawaan', label: 'Bawaan peran', hint: 'Sama dengan akses Admin Kawasan sebelum ada checklist.' }}
+                custom={{ value: 'atur', label: 'Atur untuk unit ini', hint: 'Checklist di bawah menjadi fitur bawaan admin di unit ini.' }}
+                inherited={bawaanPeran}
+                initialMode={aksesFor?.fitur ? 'atur' : 'bawaan'}
+                initialCustom={aksesFor?.fitur ?? null}
+                processing={aksesBusy}
+                error={aksesError}
+                onSave={saveAkses}
+            />
 
             <Dialog open={open} onOpenChange={(v) => !v && close()}>
                 <DialogContent className="flex max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] flex-col gap-0 overflow-hidden rounded-lg border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] p-0 sm:max-w-xl">
@@ -317,12 +362,14 @@ function UnitRow({
     levelLabel,
     onEdit,
     onAddChild,
+    onAccess,
     isRoot = false,
 }: {
     unit: Unit;
     levelLabel: (value: string) => string;
     onEdit: (u: Unit) => void;
     onAddChild: (u: Unit) => void;
+    onAccess: (u: Unit) => void;
     isRoot?: boolean;
 }) {
     const [confirming, setConfirming] = useState(false);
@@ -375,6 +422,17 @@ function UnitRow({
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Sub-unit
                     </Button>
                 )}
+                <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 px-2.5 text-xs"
+                    onClick={() => onAccess(unit)}
+                    aria-label={`Fitur bawaan ${unit.name}`}
+                    title={unit.fitur ? `Fitur bawaan diatur: ${summarize(unit.fitur)}` : 'Fitur bawaan: mengikuti bawaan peran'}
+                >
+                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                    {unit.fitur ? summarize(unit.fitur) : 'Fitur bawaan'}
+                </Button>
                 <Button
                     size="sm"
                     variant="outline"

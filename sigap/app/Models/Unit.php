@@ -46,6 +46,8 @@ class Unit extends Model
     protected function casts(): array
     {
         return [
+            // Checklist hak akses fitur (App\Modules\Access\FeatureAccess); null = ikuti.
+            'fitur' => 'array',
             'is_active' => 'boolean',
             'sort' => 'integer',
         ];

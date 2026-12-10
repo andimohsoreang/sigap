@@ -6,8 +6,9 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Referral;
 use App\Models\ReferralEvent;
-use App\Models\Ticket;
 use App\Models\User;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Modules\Referral\ReferralService;
 use App\Services\AuditService;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,11 +38,11 @@ class ReferralController extends Controller
 
     public function index(Request $request): Response
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::Rujukan, Level::Lihat);
 
         $user = $request->user();
         // Super admin memantau semua rujukan; petugas mulai dari rujukan miliknya.
-        $mine = $request->query('milik', $user->isSuperAdmin() ? 'semua' : 'saya') !== 'semua';
+        $mine = $request->query('milik', $user->canFeature(Feature::Rujukan, Level::Kelola) ? 'semua' : 'saya') !== 'semua';
         $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'perlu_tindakan';
 
         $scope = fn (): Builder => Referral::query()->when($mine, fn ($q) => $q->where('assigned_to', $user->id));
@@ -65,14 +66,14 @@ class ReferralController extends Controller
             'referrals' => $list->map(fn (Referral $r) => $this->row($r))->values(),
             'active' => $active ? $this->detail($active, $user) : null,
             'kpi' => $this->kpi($scope()),
-            'board' => $user->isSuperAdmin() ? $this->board() : null,
+            'board' => $user->canFeature(Feature::Rujukan, Level::Kelola) ? $this->board() : null,
             'admins' => User::query()->where('is_active', true)->whereIn('role', UserRole::adminValues())->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
     public function note(Request $request, Referral $referral): RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::Rujukan, Level::Lihat);
         $data = $request->validate(['catatan' => ['required', 'string', 'min:3', 'max:1000']]);
 
         $this->referrals->note($referral, $request->user(), $data['catatan']);
@@ -82,7 +83,7 @@ class ReferralController extends Controller
 
     public function message(Request $request, Referral $referral): RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::Rujukan, Level::Lihat);
         $data = $request->validate(['pesan' => ['required', 'string', 'min:2', 'max:2000']]);
 
         if (! $this->referrals->message($referral, $request->user(), $data['pesan'])) {
@@ -138,8 +139,8 @@ class ReferralController extends Controller
 
     private function authorizeOwner(User $user, Referral $referral): void
     {
-        $this->authorize('viewAny', Ticket::class);
-        abort_unless($user->isSuperAdmin() || $referral->assigned_to === $user->id, 403, 'Hanya penanggung jawab atau Super Admin.');
+        $this->requireFeature(Feature::Rujukan, Level::Lihat);
+        abort_unless($user->canFeature(Feature::Rujukan, Level::Kelola) || $referral->assigned_to === $user->id, 403, 'Hanya penanggung jawab atau admin dengan akses Kelola Rujukan.');
     }
 
     private function applyTab(Builder $query, string $tab): Builder
@@ -183,7 +184,7 @@ class ReferralController extends Controller
             'portal_url' => $r->portal?->destination(),
             'percakapan_id' => $r->conversation_id,
             'assigned_to' => $r->assigned_to,
-            'bisa_kelola' => $viewer->isSuperAdmin() || $r->assigned_to === $viewer->id,
+            'bisa_kelola' => $viewer->canFeature(Feature::Rujukan, Level::Kelola) || $r->assigned_to === $viewer->id,
             'terbuka' => $r->isOpen(),
             'jejak' => $r->events->map(fn (ReferralEvent $e) => [
                 'id' => $e->id,

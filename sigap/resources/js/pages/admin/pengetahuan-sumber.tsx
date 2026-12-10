@@ -65,11 +65,20 @@ interface Props {
     probe: { question: string; results: ProbeHit[] } | null;
     allowed_hosts: string[];
     can_delete: boolean;
+    /** Fitur Basis Pengetahuan tingkat Kelola: tambah, ambil ulang, dan ubah sumber. */
+    can_edit: boolean;
 }
 
 const STATUS_LABEL: Record<Status, string> = { antre: 'Menunggu', diproses: 'Sedang diambil', siap: 'Siap', gagal: 'Gagal' };
 
-export default function PengetahuanSumber({ sources, selected, probe, allowed_hosts: allowedHosts, can_delete: canDelete }: Props) {
+export default function PengetahuanSumber({
+    sources,
+    selected,
+    probe,
+    allowed_hosts: allowedHosts,
+    can_delete: canDelete,
+    can_edit: canEdit,
+}: Props) {
     const form = useForm<{ url: string; nama: string; ikuti_tautan: boolean }>({ url: '', nama: '', ikuti_tautan: false });
     const busy = sources.some((s) => s.status === 'antre' || s.status === 'diproses');
 
@@ -95,9 +104,11 @@ export default function PengetahuanSumber({ sources, selected, probe, allowed_ho
             subtitle="Situs dan berkas resmi Kementerian Transmigrasi yang dikutip langsung oleh asisten AI. Setiap jawaban menyebut alamat, halaman, dan tanggal pengambilannya."
             actions={
                 <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" onClick={() => router.post('/admin/pengetahuan/sumber/sinkron')} disabled={busy}>
-                        <RefreshCw className={cn('h-4 w-4', busy && 'animate-spin')} /> Ambil ulang semua situs
-                    </Button>
+                    {canEdit && (
+                        <Button variant="outline" size="sm" onClick={() => router.post('/admin/pengetahuan/sumber/sinkron')} disabled={busy}>
+                            <RefreshCw className={cn('h-4 w-4', busy && 'animate-spin')} /> Ambil ulang semua situs
+                        </Button>
+                    )}
                     <Button variant="outline" size="sm" asChild>
                         <Link href="/admin/pengetahuan">Kembali ke Basis Pengetahuan</Link>
                     </Button>
@@ -116,54 +127,59 @@ export default function PengetahuanSumber({ sources, selected, probe, allowed_ho
 
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
                 <div className="space-y-6">
-                    <Card className="border-gray-200">
-                        <CardHeader className="border-b border-gray-100 pb-3">
-                            <CardTitle className="flex items-center gap-2 text-sm font-bold text-gray-800">
-                                <Plus className="text-brand-light h-4 w-4" /> Tambah situs resmi
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-4">
-                            <form onSubmit={submit} className="space-y-3">
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="url" className="text-xs font-bold text-gray-600">
-                                        Alamat halaman <span className="text-red-500">*</span>
-                                    </Label>
-                                    <Input
-                                        id="url"
-                                        value={form.data.url}
-                                        onChange={(e) => form.setData('url', e.target.value)}
-                                        placeholder="https://ppid.transmigrasi.go.id/faq"
-                                        inputMode="url"
-                                    />
-                                    {form.errors.url && <p className="text-xs font-semibold text-rose-600">{form.errors.url}</p>}
-                                </div>
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="nama" className="text-xs font-bold text-gray-600">
-                                        Nama (opsional)
-                                    </Label>
-                                    <Input
-                                        id="nama"
-                                        value={form.data.nama}
-                                        onChange={(e) => form.setData('nama', e.target.value)}
-                                        placeholder="Mis. PPID — Tanya Jawab"
-                                    />
-                                </div>
-                                <label className="flex items-start gap-2 text-sm text-gray-700">
-                                    <Checkbox checked={form.data.ikuti_tautan} onCheckedChange={(v) => form.setData('ikuti_tautan', v === true)} />
-                                    <span>
-                                        Ikuti tautan di bagian yang sama
-                                        <span className="block text-xs text-gray-500">
-                                            Ambil juga halaman lain di bawah alamat ini serta PDF/DOCX yang ditautkan (maks. 25 halaman).
+                    {canEdit && (
+                        <Card className="border-gray-200">
+                            <CardHeader className="border-b border-gray-100 pb-3">
+                                <CardTitle className="flex items-center gap-2 text-sm font-bold text-gray-800">
+                                    <Plus className="text-brand-light h-4 w-4" /> Tambah situs resmi
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="p-4">
+                                <form onSubmit={submit} className="space-y-3">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="url" className="text-xs font-bold text-gray-600">
+                                            Alamat halaman <span className="text-red-500">*</span>
+                                        </Label>
+                                        <Input
+                                            id="url"
+                                            value={form.data.url}
+                                            onChange={(e) => form.setData('url', e.target.value)}
+                                            placeholder="https://ppid.transmigrasi.go.id/faq"
+                                            inputMode="url"
+                                        />
+                                        {form.errors.url && <p className="text-xs font-semibold text-rose-600">{form.errors.url}</p>}
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="nama" className="text-xs font-bold text-gray-600">
+                                            Nama (opsional)
+                                        </Label>
+                                        <Input
+                                            id="nama"
+                                            value={form.data.nama}
+                                            onChange={(e) => form.setData('nama', e.target.value)}
+                                            placeholder="Mis. PPID — Tanya Jawab"
+                                        />
+                                    </div>
+                                    <label className="flex items-start gap-2 text-sm text-gray-700">
+                                        <Checkbox
+                                            checked={form.data.ikuti_tautan}
+                                            onCheckedChange={(v) => form.setData('ikuti_tautan', v === true)}
+                                        />
+                                        <span>
+                                            Ikuti tautan di bagian yang sama
+                                            <span className="block text-xs text-gray-500">
+                                                Ambil juga halaman lain di bawah alamat ini serta PDF/DOCX yang ditautkan (maks. 25 halaman).
+                                            </span>
                                         </span>
-                                    </span>
-                                </label>
-                                <Button type="submit" className="w-full" disabled={!form.data.url || form.processing}>
-                                    {form.processing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Tambah &
-                                    ambil
-                                </Button>
-                            </form>
-                        </CardContent>
-                    </Card>
+                                    </label>
+                                    <Button type="submit" className="w-full" disabled={!form.data.url || form.processing}>
+                                        {form.processing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Tambah &
+                                        ambil
+                                    </Button>
+                                </form>
+                            </CardContent>
+                        </Card>
+                    )}
 
                     <SourceList title="Situs resmi" icon={Globe} items={sites} selectedId={selected?.id} empty="Belum ada situs." />
                     <SourceList
@@ -176,7 +192,7 @@ export default function PengetahuanSumber({ sources, selected, probe, allowed_ho
                 </div>
 
                 <div className="min-w-0 space-y-6">
-                    {selected && <SourceDetail source={selected} canDelete={canDelete} />}
+                    {selected && <SourceDetail source={selected} canDelete={canDelete} canEdit={canEdit} />}
                     <ProbeCard probe={probe} />
                 </div>
             </div>
@@ -277,7 +293,7 @@ function LegalBasisForm({ source }: { source: Selected }) {
     );
 }
 
-function SourceDetail({ source, canDelete }: { source: Selected; canDelete: boolean }) {
+function SourceDetail({ source, canDelete, canEdit }: { source: Selected; canDelete: boolean; canEdit: boolean }) {
     const [confirmDelete, setConfirmDelete] = useState(false);
     useEffect(() => setConfirmDelete(false), [source.id]);
 
@@ -313,14 +329,16 @@ function SourceDetail({ source, canDelete }: { source: Selected; canDelete: bool
                                 </a>
                             </Button>
                         )}
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={working}
-                            onClick={() => router.post(`/admin/pengetahuan/sumber/${source.id}/sinkron`, {}, { preserveScroll: true })}
-                        >
-                            <RefreshCw className={cn('h-4 w-4', working && 'animate-spin')} /> {working ? 'Sedang diambil…' : 'Ambil ulang'}
-                        </Button>
+                        {canEdit && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={working}
+                                onClick={() => router.post(`/admin/pengetahuan/sumber/${source.id}/sinkron`, {}, { preserveScroll: true })}
+                            >
+                                <RefreshCw className={cn('h-4 w-4', working && 'animate-spin')} /> {working ? 'Sedang diambil…' : 'Ambil ulang'}
+                            </Button>
+                        )}
                         {canDelete &&
                             source.jenis === 'situs' &&
                             (confirmDelete ? (
@@ -361,7 +379,7 @@ function SourceDetail({ source, canDelete }: { source: Selected; canDelete: bool
                     </p>
                 )}
 
-                <div className="flex flex-wrap gap-x-6 gap-y-2 border-y border-gray-100 py-3 text-sm text-gray-700">
+                <fieldset disabled={!canEdit} className="flex flex-wrap gap-x-6 gap-y-2 border-y border-gray-100 py-3 text-sm text-gray-700">
                     <label className="flex items-center gap-2">
                         <Checkbox checked={source.aktif} onCheckedChange={(v) => toggle('aktif', v === true)} /> Dipakai asisten AI
                     </label>
@@ -376,9 +394,9 @@ function SourceDetail({ source, canDelete }: { source: Selected; canDelete: bool
                             membuka berkas dari tautan sumber
                         </label>
                     )}
-                </div>
+                </fieldset>
 
-                <LegalBasisForm source={source} />
+                {canEdit && <LegalBasisForm source={source} />}
 
                 <div>
                     <p className="mb-2 text-xs font-bold text-gray-600">

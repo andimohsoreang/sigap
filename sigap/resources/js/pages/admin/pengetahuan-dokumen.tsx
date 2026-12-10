@@ -48,6 +48,8 @@ interface Props {
     documents: DocumentRow[];
     selected: Selected | null;
     can_delete: boolean;
+    /** Fitur Basis Pengetahuan tingkat Kelola: unggah, proses ulang, simpan usulan. */
+    can_edit: boolean;
 }
 
 interface Draft extends Proposal {
@@ -56,7 +58,7 @@ interface Draft extends Proposal {
 
 const STEPS = ['Unggah dokumen', 'Tinjau usulan AI', 'Simpan sebagai draf'];
 
-export default function PengetahuanDokumen({ documents, selected, can_delete: canDelete }: Props) {
+export default function PengetahuanDokumen({ documents, selected, can_delete: canDelete, can_edit: canEdit }: Props) {
     const upload = useForm<{ dokumen: File | null }>({ dokumen: null });
     const [drafts, setDrafts] = useState<Draft[]>([]);
     const [saving, setSaving] = useState(false);
@@ -139,34 +141,36 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
                 {/* Kiri: unggah + daftar dokumen */}
                 <div className="space-y-6">
-                    <Card className="border-gray-200">
-                        <CardHeader className="border-b border-gray-100 pb-3">
-                            <CardTitle className="flex items-center gap-2 text-sm font-bold text-gray-800">
-                                <Upload className="text-brand-light h-4 w-4" /> Unggah PDF/DOCX resmi
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3 p-4">
-                            <form onSubmit={submitUpload} className="space-y-3">
-                                <label htmlFor="dokumen" className="sr-only">
-                                    Berkas PDF atau DOCX
-                                </label>
-                                <Input
-                                    id="dokumen"
-                                    type="file"
-                                    accept="application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                                    onChange={(e) => upload.setData('dokumen', e.target.files?.[0] ?? null)}
-                                />
-                                {upload.errors.dokumen && <p className="text-xs font-semibold text-rose-600">{upload.errors.dokumen}</p>}
-                                <Button type="submit" disabled={!upload.data.dokumen || upload.processing} className="w-full">
-                                    {upload.processing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Unggah &
-                                    proses
-                                </Button>
-                            </form>
-                            <p className="text-xs text-gray-500">
-                                Pedoman, regulasi, atau SOP berbentuk PDF teks atau Word .docx (maks. 20 MB). Dokumen hasil pindai belum didukung.
-                            </p>
-                        </CardContent>
-                    </Card>
+                    {canEdit && (
+                        <Card className="border-gray-200">
+                            <CardHeader className="border-b border-gray-100 pb-3">
+                                <CardTitle className="flex items-center gap-2 text-sm font-bold text-gray-800">
+                                    <Upload className="text-brand-light h-4 w-4" /> Unggah PDF/DOCX resmi
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-3 p-4">
+                                <form onSubmit={submitUpload} className="space-y-3">
+                                    <label htmlFor="dokumen" className="sr-only">
+                                        Berkas PDF atau DOCX
+                                    </label>
+                                    <Input
+                                        id="dokumen"
+                                        type="file"
+                                        accept="application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                        onChange={(e) => upload.setData('dokumen', e.target.files?.[0] ?? null)}
+                                    />
+                                    {upload.errors.dokumen && <p className="text-xs font-semibold text-rose-600">{upload.errors.dokumen}</p>}
+                                    <Button type="submit" disabled={!upload.data.dokumen || upload.processing} className="w-full">
+                                        {upload.processing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}{' '}
+                                        Unggah & proses
+                                    </Button>
+                                </form>
+                                <p className="text-xs text-gray-500">
+                                    Pedoman, regulasi, atau SOP berbentuk PDF teks atau Word .docx (maks. 20 MB). Dokumen hasil pindai belum didukung.
+                                </p>
+                            </CardContent>
+                        </Card>
+                    )}
 
                     <Card className="border-gray-200">
                         <CardHeader className="border-b border-gray-100 pb-3">
@@ -279,13 +283,15 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                                         <span className="flex items-center gap-2">
                                             <AlertTriangle className="h-4 w-4" /> {selected.error ?? 'Dokumen gagal diproses.'}
                                         </span>
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() => router.post(`/admin/pengetahuan/dokumen/${selected.id}/ulang`)}
-                                        >
-                                            <RotateCcw className="h-4 w-4" /> Proses ulang
-                                        </Button>
+                                        {canEdit && (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => router.post(`/admin/pengetahuan/dokumen/${selected.id}/ulang`)}
+                                            >
+                                                <RotateCcw className="h-4 w-4" /> Proses ulang
+                                            </Button>
+                                        )}
                                     </CardContent>
                                 </Card>
                             )}
@@ -367,7 +373,7 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                                         </article>
                                     ))}
 
-                                    {drafts.length > 0 && (
+                                    {canEdit && drafts.length > 0 && (
                                         <div className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-4 shadow-lg">
                                             <span className="text-sm text-gray-600">
                                                 <b className="text-gray-900">

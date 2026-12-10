@@ -71,6 +71,8 @@ interface Props {
     unanswered: Unanswered[];
     probe: Probe | null;
     can_publish: boolean;
+    /** Fitur Basis Pengetahuan tingkat Kelola: menulis & mengubah artikel. */
+    can_edit: boolean;
 }
 
 const STATUS_LABEL: Record<Status, string> = { draf: 'Draf', ditinjau: 'Ditinjau', terbit: 'Terbit' };
@@ -88,7 +90,7 @@ const EMPTY = {
     ...EMPTY_LEGAL_BASIS,
 };
 
-export default function Pengetahuan({ articles, stats, categories, unanswered, probe, can_publish: canPublish }: Props) {
+export default function Pengetahuan({ articles, stats, categories, unanswered, probe, can_publish: canPublish, can_edit: canEdit }: Props) {
     const [editing, setEditing] = useState<Article | null>(null);
     const [formOpen, setFormOpen] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
@@ -232,16 +234,18 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
                             <CheckCircle2 className="h-3.5 w-3.5" /> Terbitkan
                         </Button>
                     )}
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8 w-8 p-0"
-                        onClick={() => openEdit(row.original)}
-                        title="Ubah"
-                        aria-label={`Ubah ${row.original.title}`}
-                    >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
+                    {canEdit && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 w-8 p-0"
+                            onClick={() => openEdit(row.original)}
+                            title="Ubah"
+                            aria-label={`Ubah ${row.original.title}`}
+                        >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                    )}
                     {canPublish &&
                         (confirmDelete === row.original.id ? (
                             <span className="flex items-center gap-2 text-xs">
@@ -295,12 +299,14 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
                     </Button>
                     <Button size="sm" variant="outline" asChild>
                         <Link href="/admin/pengetahuan/dokumen">
-                            <FileUp className="h-4 w-4" /> Buat dari dokumen resmi
+                            <FileUp className="h-4 w-4" /> {canEdit ? 'Buat dari dokumen resmi' : 'Dokumen resmi'}
                         </Link>
                     </Button>
-                    <Button size="sm" onClick={() => openNew()}>
-                        <Plus className="h-4 w-4" /> Artikel baru
-                    </Button>
+                    {canEdit && (
+                        <Button size="sm" onClick={() => openNew()}>
+                            <Plus className="h-4 w-4" /> Artikel baru
+                        </Button>
+                    )}
                 </div>
             }
         >
@@ -316,10 +322,16 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
                 />
             </div>
 
-            {!canPublish && (
+            {!canEdit && (
                 <p className="mb-6 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
-                    Artikel yang Anda tulis atau ubah akan berstatus <b>Ditinjau</b> sampai disetujui Super Admin. Setelah terbit, artikel langsung
-                    dipakai asisten AI.
+                    Anda dapat membaca artikel{canPublish ? ' dan menerbitkan artikel yang menunggu tinjauan' : ''}. Menulis dan mengubah artikel
+                    butuh akses Kelola dari Super Admin.
+                </p>
+            )}
+            {canEdit && !canPublish && (
+                <p className="mb-6 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
+                    Artikel yang Anda tulis atau ubah akan berstatus <b>Ditinjau</b> sampai disetujui petugas yang berwenang menerbitkan. Setelah
+                    terbit, artikel langsung dipakai asisten AI.
                 </p>
             )}
 
@@ -329,15 +341,20 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
                     className="flex w-full flex-col gap-0 border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] p-0 sm:max-w-2xl"
                 >
                     <SheetHeader className="border-b border-[var(--adm-border)] px-6 py-4 pr-12 text-left">
-                        <SheetTitle className="text-[17px] text-[var(--adm-text)]">{editing ? 'Ubah artikel' : 'Artikel baru'}</SheetTitle>
+                        <SheetTitle className="text-[17px] text-[var(--adm-text)]">
+                            {!canEdit ? 'Lihat artikel' : editing ? 'Ubah artikel' : 'Artikel baru'}
+                        </SheetTitle>
                         <SheetDescription className="text-[13px] text-[var(--adm-text-2)]">
                             {canPublish
                                 ? 'Artikel berstatus Terbit langsung dipakai asisten AI sebagai sumber jawaban.'
-                                : 'Artikel Anda berstatus Ditinjau sampai disetujui Super Admin.'}
+                                : 'Artikel Anda berstatus Ditinjau sampai disetujui petugas yang berwenang menerbitkan.'}
                         </SheetDescription>
                     </SheetHeader>
                     <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
-                        <div className="grid flex-1 grid-cols-1 content-start gap-4 overflow-y-auto px-6 py-5 md:grid-cols-3">
+                        <fieldset
+                            disabled={!canEdit}
+                            className="grid flex-1 grid-cols-1 content-start gap-4 overflow-y-auto px-6 py-5 md:grid-cols-3"
+                        >
                             <Field label="Judul (pertanyaan warga)" required error={form.errors.title} className="md:col-span-3">
                                 <Input
                                     value={form.data.title}
@@ -416,14 +433,16 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
                             <Field label="Tinjau ulang pada" error={form.errors.review_at}>
                                 <Input type="date" value={form.data.review_at} onChange={(e) => form.setData('review_at', e.target.value)} />
                             </Field>
-                        </div>
+                        </fieldset>
                         <div className="flex flex-col-reverse gap-2 border-t border-[var(--adm-border)] px-6 py-4 sm:flex-row sm:justify-end">
                             <Button type="button" variant="outline" onClick={close}>
-                                Batal
+                                {canEdit ? 'Batal' : 'Tutup'}
                             </Button>
-                            <Button type="submit" disabled={form.processing}>
-                                {editing ? 'Simpan perubahan' : 'Simpan artikel'}
-                            </Button>
+                            {canEdit && (
+                                <Button type="submit" disabled={form.processing}>
+                                    {editing ? 'Simpan perubahan' : 'Simpan artikel'}
+                                </Button>
+                            )}
                         </div>
                     </form>
                 </SheetContent>
@@ -468,14 +487,16 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
                                             <span className="text-xs font-bold text-[var(--acd-link,var(--adm-primary))] tabular-nums">
                                                 {q.count}×
                                             </span>
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                className="h-7 rounded-full px-2.5 text-xs"
-                                                onClick={() => openNew(q.question)}
-                                            >
-                                                Buat artikel
-                                            </Button>
+                                            {canEdit && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-7 rounded-full px-2.5 text-xs"
+                                                    onClick={() => openNew(q.question)}
+                                                >
+                                                    Buat artikel
+                                                </Button>
+                                            )}
                                         </li>
                                     ))}
                                 </ul>

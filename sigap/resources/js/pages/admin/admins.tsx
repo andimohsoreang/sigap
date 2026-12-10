@@ -1,12 +1,14 @@
 import { DataTable, type DataTableColumn } from '@/components/sigap/data-table';
+import { AccessSheet, type CatalogItem, type Grants, summarize } from '@/components/sigap/feature-access';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AdminLayout, { Pill } from '@/layouts/admin-layout';
 import { router, useForm } from '@inertiajs/react';
-import { Check, Mail, Pencil, UserPlus, X } from 'lucide-react';
+import { Check, KeyRound, Mail, MoreHorizontal, Pencil, Power, Trash2, UserPlus, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 interface Admin {
@@ -21,6 +23,17 @@ interface Admin {
     role: string | null;
     role_value: string | null;
     status: string;
+    /** Akun yang sedang masuk (tidak bisa menonaktifkan/menghapus diri sendiri). */
+    saya: boolean;
+    /** Alasan tidak boleh dihapus (sudah punya riwayat kerja); null = boleh dihapus. */
+    blokir_hapus: string | null;
+    akses: {
+        /** semua = Super Admin, khusus = diatur per admin, unit = ikut unit kerja, bawaan = bawaan peran. */
+        sumber: 'semua' | 'khusus' | 'unit' | 'bawaan' | null;
+        fitur: Grants;
+        khusus: Grants | null;
+        unit: Grants | null;
+    };
 }
 
 interface UnitOption {
@@ -33,17 +46,32 @@ interface Props {
     admins: Admin[];
     roles: { value: string; label: string }[];
     units: UnitOption[];
+    katalog: CatalogItem[];
+    /** Akses bawaan Admin Kawasan (dipakai bila unit kerja belum diatur). */
+    bawaan_peran: Grants;
 }
+
+const SOURCE_LABEL: Record<string, string> = {
+    semua: 'Semua fitur',
+    khusus: 'Diatur khusus',
+    unit: 'Ikut unit kerja',
+    bawaan: 'Bawaan peran',
+};
 
 const NO_UNIT = 'none';
 
 /** Penjelasan singkat tiap peran di formulir (sejak 31-10-2026 akses tidak dibatasi kawasan). */
 const ROLE_HINT: Record<string, string> = {
-    admin_kawasan: 'Menangani semua pengaduan publik, chat, dan rujukan.',
-    super_admin: 'Semua akses, termasuk tiket internal, daftar admin, dan log aktivitas.',
+    admin_kawasan: 'Fitur mengikuti unit kerjanya; dapat diatur khusus lewat Hak akses setelah akun dibuat.',
+    super_admin: 'Semua fitur, termasuk Daftar Admin, Unit Kerja, dan pengaturan hak akses.',
 };
 
-export default function Admins({ admins, roles, units }: Props) {
+export default function Admins({ admins, roles, units, katalog, bawaan_peran: bawaanPeran }: Props) {
+    const [aksesFor, setAksesFor] = useState<Admin | null>(null);
+    const [statusFor, setStatusFor] = useState<Admin | null>(null);
+    const [deleteFor, setDeleteFor] = useState<Admin | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [aksesError, setAksesError] = useState<string | undefined>();
     const [open, setOpen] = useState(false);
     const { data, setData, post, processing, errors, reset, clearErrors, transform } = useForm({
         name: '',
@@ -110,7 +138,114 @@ export default function Admins({ admins, roles, units }: Props) {
             header: 'Status',
             cell: ({ getValue }) => <Pill tone={getValue<string>() === 'Aktif' ? 'success' : 'neutral'}>{getValue<string>()}</Pill>,
         },
+        {
+            id: 'akses',
+            accessorFn: (a) => a.akses.sumber ?? '',
+            header: 'Hak akses',
+            enableSorting: false,
+            meta: { label: 'Hak akses' },
+            cell: ({ row }) => {
+                const a = row.original;
+                if (a.akses.sumber === 'semua') return <span className="text-sm text-[var(--adm-text-2)]">Semua fitur</span>;
+                return (
+                    <button type="button" onClick={() => openAkses(a)} className="group text-left" aria-label={`Atur hak akses ${a.nama}`}>
+                        <span className="block text-sm font-medium text-[var(--adm-text)] group-hover:text-[var(--acd-link,var(--adm-primary))] group-hover:underline">
+                            {SOURCE_LABEL[a.akses.sumber ?? ''] ?? '—'}
+                        </span>
+                        <span className="block text-xs text-[var(--adm-text-3)]">{summarize(a.akses.fitur)}</span>
+                    </button>
+                );
+            },
+        },
+        {
+            id: 'aksi',
+            header: '',
+            meta: { label: 'Aksi', disableToggle: true, disableSorting: true, mobile: 'end' },
+            cell: ({ row }) => {
+                const a = row.original;
+                const aktif = a.status === 'Aktif';
+                return (
+                    <div className="flex justify-end">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button size="sm" variant="outline" className="h-8 w-8 p-0" aria-label={`Tindakan untuk ${a.nama}`}>
+                                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56">
+                                <DropdownMenuItem disabled={a.akses.sumber === 'semua'} onSelect={() => openAkses(a)}>
+                                    <KeyRound className="h-4 w-4" aria-hidden="true" />
+                                    {a.akses.sumber === 'semua' ? 'Super Admin: semua fitur' : 'Atur hak akses'}
+                                </DropdownMenuItem>
+                                {!a.saya && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem onSelect={() => setStatusFor(a)}>
+                                            <Power className="h-4 w-4" aria-hidden="true" />
+                                            {aktif ? 'Nonaktifkan akun' : 'Aktifkan kembali'}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            className="text-[var(--adm-danger)] focus:text-[var(--adm-danger)]"
+                                            onSelect={() => setDeleteFor(a)}
+                                        >
+                                            <Trash2 className="h-4 w-4" aria-hidden="true" /> Hapus akun
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                );
+            },
+        },
     ];
+
+    const openAkses = (a: Admin) => {
+        setAksesError(undefined);
+        setAksesFor(a);
+    };
+
+    const saveAkses = (mode: string, fitur: Grants) => {
+        if (!aksesFor) return;
+        setBusy(true);
+        router.put(
+            `/admin/petugas/${aksesFor.id}/akses`,
+            { mode, fitur },
+            {
+                preserveScroll: true,
+                onSuccess: () => setAksesFor(null),
+                onError: (errors) => setAksesError(errors.fitur ?? errors.mode ?? 'Hak akses belum tersimpan.'),
+                onFinish: () => setBusy(false),
+            },
+        );
+    };
+
+    const toggleStatus = () => {
+        if (!statusFor) return;
+        setBusy(true);
+        router.put(
+            `/admin/petugas/${statusFor.id}/status`,
+            { aktif: statusFor.status !== 'Aktif' },
+            { preserveScroll: true, onFinish: () => (setBusy(false), setStatusFor(null)) },
+        );
+    };
+
+    const destroy = () => {
+        if (!deleteFor) return;
+        setBusy(true);
+        router.delete(`/admin/petugas/${deleteFor.id}`, { preserveScroll: true, onFinish: () => (setBusy(false), setDeleteFor(null)) });
+    };
+
+    // Akses yang berlaku bila admin mengikuti unit kerjanya.
+    const unitName = (id: number | null) => units.find((u) => u.id === id)?.name;
+    const inherited = aksesFor?.akses.unit ?? bawaanPeran;
+    const inheritedHint = !aksesFor
+        ? ''
+        : !aksesFor.unit_id
+          ? 'Belum punya unit kerja, jadi memakai akses bawaan Admin Kawasan.'
+          : aksesFor.akses.unit
+            ? `Fitur bawaan unit ${unitName(aksesFor.unit_id) ?? aksesFor.unit}.`
+            : `Unit ${unitName(aksesFor.unit_id) ?? aksesFor.unit} belum diatur, jadi memakai akses bawaan Admin Kawasan.`;
 
     return (
         <AdminLayout
@@ -211,6 +346,80 @@ export default function Admins({ admins, roles, units }: Props) {
                     },
                 ]}
             />
+
+            <AccessSheet
+                open={aksesFor !== null}
+                onOpenChange={(v) => !v && setAksesFor(null)}
+                title={aksesFor ? `Hak akses ${aksesFor.nama}` : 'Hak akses'}
+                description="Menentukan menu dan tombol yang muncul untuk admin ini. Perubahan berlaku saat halaman berikutnya dibuka."
+                catalog={katalog}
+                follow={{ value: 'unit', label: 'Ikuti unit kerja', hint: inheritedHint }}
+                custom={{ value: 'khusus', label: 'Atur khusus', hint: 'Hanya checklist di bawah yang berlaku untuk admin ini.' }}
+                inherited={inherited}
+                initialMode={aksesFor?.akses.sumber === 'khusus' ? 'khusus' : 'unit'}
+                initialCustom={aksesFor?.akses.khusus ?? null}
+                processing={busy}
+                error={aksesError}
+                onSave={saveAkses}
+            />
+
+            <Dialog open={statusFor !== null} onOpenChange={(v) => !v && setStatusFor(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>
+                            {statusFor?.status === 'Aktif' ? `Nonaktifkan ${statusFor?.nama}?` : `Aktifkan ${statusFor?.nama}?`}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {statusFor?.status === 'Aktif'
+                                ? 'Akun langsung keluar dari semua perangkat dan tidak bisa masuk lagi. Tiket, chat, dan rujukan yang pernah ditangani tetap tercatat atas namanya. Akun dapat diaktifkan kembali kapan saja.'
+                                : 'Akun dapat masuk lagi dengan kata sandi lamanya, dengan hak akses seperti sebelum dinonaktifkan.'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setStatusFor(null)}>
+                            Batal
+                        </Button>
+                        <Button variant={statusFor?.status === 'Aktif' ? 'destructive' : 'default'} disabled={busy} onClick={toggleStatus}>
+                            {statusFor?.status === 'Aktif' ? 'Nonaktifkan' : 'Aktifkan'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={deleteFor !== null} onOpenChange={(v) => !v && setDeleteFor(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{deleteFor?.blokir_hapus ? `${deleteFor?.nama} tidak bisa dihapus` : `Hapus ${deleteFor?.nama}?`}</DialogTitle>
+                        <DialogDescription>
+                            {deleteFor?.blokir_hapus
+                                ? `Akun ini ${deleteFor.blokir_hapus}. Menghapusnya akan membuat riwayat itu kehilangan nama petugas. Nonaktifkan saja: akun tidak bisa masuk, riwayat tetap utuh.`
+                                : 'Akun ini belum pernah dipakai bekerja, jadi aman dihapus permanen. Tindakan ini tidak bisa dibatalkan.'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setDeleteFor(null)}>
+                            {deleteFor?.blokir_hapus ? 'Tutup' : 'Batal'}
+                        </Button>
+                        {deleteFor?.blokir_hapus ? (
+                            deleteFor.status === 'Aktif' && (
+                                <Button
+                                    variant="destructive"
+                                    onClick={() => {
+                                        setStatusFor(deleteFor);
+                                        setDeleteFor(null);
+                                    }}
+                                >
+                                    Nonaktifkan saja
+                                </Button>
+                            )
+                        ) : (
+                            <Button variant="destructive" disabled={busy} onClick={destroy}>
+                                Hapus permanen
+                            </Button>
+                        )}
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AdminLayout>
     );
 }
@@ -257,7 +466,7 @@ function UnitCell({ admin, units }: { admin: Admin; units: UnitOption[] }) {
     };
 
     return (
-        <div className={saving ? 'pointer-events-none min-w-48 opacity-60' : 'min-w-48'}>
+        <div className={saving ? 'pointer-events-none min-w-44 opacity-60' : 'min-w-44'}>
             <UnitSelect value={admin.unit_id ? String(admin.unit_id) : NO_UNIT} onChange={save} units={units} label={`Unit kerja ${admin.nama}`} />
         </div>
     );
@@ -315,9 +524,9 @@ function EmailCell({ admin }: { admin: Admin }) {
     return (
         <span className="flex items-center gap-2">
             {admin.email ? (
-                <span className="flex items-center gap-1.5 text-sm text-gray-700">
-                    <Mail className="h-3.5 w-3.5 text-gray-400" />
-                    {admin.email}
+                <span className="flex min-w-0 items-center gap-1.5 text-sm text-gray-700" title={admin.email}>
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                    <span className="max-w-40 truncate">{admin.email}</span>
                 </span>
             ) : (
                 <span className="rounded bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">Belum ada email</span>

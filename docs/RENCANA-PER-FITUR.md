@@ -228,6 +228,14 @@ peta rute diuji.
   `/admin/tiket/{no}/disposisi` (POST/DELETE), `/api/v1/admin/admins`.
 - **Sumber:** `UnitController`, `AdminController` (admins, storeAdmin, email, unit), `DispositionService`.
 - **Test kunci:** satu disposisi aktif per tiket (uji konkurensi); pohon unit; kebijakan sandi petugas.
+- **Hak akses fitur (ditambahkan 11-12-2026, ikut S0 & S7):** kolom JSON `fitur` di `users` dan `units`
+  (NULL = ikuti). Urutan: Super Admin → semua; admin `fitur` ≠ NULL → khusus; unit `fitur` ≠ NULL → unit;
+  selain itu bawaan Admin Kawasan (`FeatureAccess::ADMIN_KAWASAN_DEFAULT`). 15 fitur × tingkat Lihat/Kelola
+  (`App\Modules\Access\Feature`). Pemeriksaan wajib di server untuk setiap rute admin web & API, kanal
+  broadcast `admin.chat`/`chat.{id}`, penerima notifikasi tiket, dan pemilihan petugas rujukan.
+  Middleware Next.js harus memakai aturan yang sama; tiru `HakAksesFiturTest` termasuk uji "setiap rute admin
+  memeriksa fitur". Hapus admin hanya bila tanpa jejak (`AdminFootprint`); selain itu nonaktifkan, dan
+  nonaktif = semua sesi & token dicabut. UAT: `docs/UAT-HAK-AKSES-ADMIN.md`.
 
 ### S8 — Matriks & rekap
 

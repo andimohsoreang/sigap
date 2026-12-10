@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Portal;
 use App\Models\Referral;
-use App\Models\Ticket;
-use App\Models\User;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Modules\Referral\PortalHealthCheck;
 use App\Services\AuditService;
 use Illuminate\Http\RedirectResponse;
@@ -28,7 +28,7 @@ class PortalController extends Controller
 
     public function index(Request $request): Response
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::Portal, Level::Lihat);
 
         $portals = Portal::query()
             ->withCount([
@@ -67,13 +67,13 @@ class PortalController extends Controller
                 'berhasil_30' => $p->berhasil_30,
                 'blokir_hapus' => $this->deleteBlocker((int) $p->rujukan_total),
             ]),
-            'can_edit' => $request->user()->isSuperAdmin(),
+            'can_edit' => $request->user()->canFeature(Feature::Portal, Level::Kelola),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Portal, Level::Kelola);
 
         $portal = Portal::create($this->validated($request));
         $this->audit->safe('portal.created', null, "Portal {$portal->name} ditambahkan.");
@@ -83,7 +83,7 @@ class PortalController extends Controller
 
     public function update(Request $request, Portal $portal): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Portal, Level::Kelola);
 
         $portal->update($this->validated($request, $portal));
         $this->audit->safe('portal.updated', null, "Portal {$portal->name} diperbarui.");
@@ -98,7 +98,7 @@ class PortalController extends Controller
      */
     public function destroy(Portal $portal): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Portal, Level::Kelola);
 
         if ($reason = $this->deleteBlocker($portal->referrals()->count())) {
             return back()->with('error', "Portal {$portal->name} tidak bisa dihapus: {$reason}. Nonaktifkan saja agar riwayat rujukannya tetap utuh.");
@@ -119,7 +119,7 @@ class PortalController extends Controller
     /** POST /admin/portal/{portal}/cek — cek tautan sekarang. */
     public function check(Portal $portal): RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::Portal, Level::Lihat);
 
         return $this->health->check($portal)
             ? back()->with('success', "{$portal->name} dapat diakses.")

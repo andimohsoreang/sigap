@@ -139,7 +139,10 @@ export default function Internal({ tickets, stats, filters, statuses }: Props) {
     ];
 
     return (
-        <AdminLayout title="Tiket Internal" subtitle="Laporan gangguan sarana & TIK kantor dari pegawai. Hanya terlihat oleh Super Admin.">
+        <AdminLayout
+            title="Tiket Internal"
+            subtitle="Laporan gangguan sarana & TIK kantor dari pegawai. Hanya terlihat oleh petugas yang diberi akses Tiket Internal."
+        >
             <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <AdminStat label="Sedang berjalan" value={stats.berjalan} unit="tiket" icon={LoaderCircle} />
                 <AdminStat

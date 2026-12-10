@@ -9,6 +9,7 @@ use App\Models\Portal;
 use App\Models\Referral;
 use App\Models\ReferralEvent;
 use App\Models\User;
+use App\Modules\Access\Feature;
 use App\Modules\ContactCenter\ChatService;
 use App\Services\NotificationService;
 use Illuminate\Support\Carbon;
@@ -333,16 +334,21 @@ class ReferralService
         return $overdue->count();
     }
 
-    /** Admin aktif dengan rujukan terbuka paling sedikit (pemerataan beban). */
+    /**
+     * Admin aktif dengan rujukan terbuka paling sedikit (pemerataan beban),
+     * hanya di antara admin yang punya fitur Rujukan.
+     */
     public function leastLoadedAdmin(): ?User
     {
         return User::query()
             ->where('is_active', true)
             ->whereIn('role', UserRole::adminValues())
+            ->with('workUnit')
             ->withCount(['assignedReferrals as open_count' => fn ($q) => $q->open()])
             ->orderBy('open_count')
             ->orderBy('id')
-            ->first();
+            ->get()
+            ->first(fn (User $u) => $u->canFeature(Feature::Rujukan));
     }
 
     public function proofLabel(Referral $referral): string

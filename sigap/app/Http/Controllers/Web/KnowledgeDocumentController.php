@@ -5,7 +5,8 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\KnowledgeArticle;
 use App\Models\KnowledgeDocument;
-use App\Models\User;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Modules\Knowledge\Ingestion\KnowledgeDocumentService;
 use App\Modules\Knowledge\Jobs\ProcessKnowledgeDocument;
 use App\Services\AuditService;
@@ -33,7 +34,7 @@ class KnowledgeDocumentController extends Controller
 
     public function index(Request $request): Response
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Lihat);
 
         $documents = KnowledgeDocument::query()->with('uploader:id,name')->latest('id')->limit(20)->get();
         $selected = $request->integer('dokumen')
@@ -61,13 +62,14 @@ class KnowledgeDocumentController extends Controller
                 'berkas_url' => "/admin/pengetahuan/dokumen/{$selected->id}/berkas",
                 'usulan' => $selected->proposals ?? [],
             ] : null,
-            'can_delete' => $request->user()->isSuperAdmin(),
+            'can_delete' => $request->user()->canFeature(Feature::TerbitkanPengetahuan, Level::Kelola),
+            'can_edit' => $request->user()->canFeature(Feature::Pengetahuan, Level::Kelola),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Kelola);
 
         $request->validate(['dokumen' => ['required', 'file', 'mimes:pdf,docx', 'max:20480']], [
             'dokumen.mimes' => 'Hanya berkas PDF atau Word (.docx) yang dapat diproses.',
@@ -95,7 +97,7 @@ class KnowledgeDocumentController extends Controller
 
     public function saveDrafts(Request $request, KnowledgeDocument $document): RedirectResponse
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Kelola);
 
         $data = $request->validate([
             'usulan' => ['required', 'array', 'min:1', 'max:50'],
@@ -113,7 +115,7 @@ class KnowledgeDocumentController extends Controller
 
     public function retry(KnowledgeDocument $document): RedirectResponse
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Kelola);
 
         $document->forceFill(['status' => KnowledgeDocument::STATUS_PROCESSING, 'error' => null])->save();
         ProcessKnowledgeDocument::dispatch($document);
@@ -124,7 +126,7 @@ class KnowledgeDocumentController extends Controller
     /** PDF ditampilkan inline untuk dicocokkan dengan usulan (`#page=N`). */
     public function file(KnowledgeDocument $document): BinaryFileResponse
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Lihat);
 
         return self::serve($document);
     }
@@ -147,7 +149,7 @@ class KnowledgeDocumentController extends Controller
 
     public function destroy(KnowledgeDocument $document): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::TerbitkanPengetahuan, Level::Kelola);
 
         Storage::disk('local')->delete($document->path);
         $document->source?->delete(); // kutipannya ikut terhapus

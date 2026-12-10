@@ -53,6 +53,8 @@ export interface SharedData {
     [key: string]: unknown;
 }
 
+export type FeatureLevel = 'lihat' | 'kelola';
+
 export interface User {
     id: number;
     name: string;
@@ -61,6 +63,8 @@ export interface User {
     username?: string | null;
     role?: string | null;
     is_admin?: boolean;
+    /** Hak akses fitur panel admin: fitur => 'lihat' | 'kelola' (null untuk non-admin). */
+    fitur?: Record<string, FeatureLevel> | null;
     email_verified_at: string | null;
     created_at: string;
     updated_at: string;

@@ -9,6 +9,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useChatUnread } from '@/hooks/use-chat-unread';
+import { useFeature, type FeatureKey } from '@/lib/fitur';
 import { cn } from '@/lib/utils';
 import { type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -58,6 +59,9 @@ interface NavEntry {
     href: string;
     icon: LucideIcon;
     match: string;
+    /** Fitur yang harus dimiliki (minimal Lihat) agar menu tampil. */
+    fitur?: FeatureKey;
+    /** Daftar Admin & Unit Kerja: khusus Super Admin, tidak dapat dicentang. */
     superAdminOnly?: boolean;
 }
 
@@ -76,22 +80,36 @@ const GROUPS: { key: NavGroup; label: string }[] = [
 ];
 
 const NAV: NavEntry[] = [
-    { group: 'kerja', label: 'Matriks Rekapan', href: '/admin/matriks', icon: LayoutGrid, match: '/admin/matriks' },
-    { group: 'kerja', label: 'Manajemen Tiket', href: '/admin/tiket', icon: Ticket, match: '/admin/tiket' },
-    { group: 'kerja', label: 'Pesan Masuk', href: '/admin/chat', icon: MessagesSquare, match: '/admin/chat' },
-    { group: 'kerja', label: 'Rujukan', href: '/admin/rujukan', icon: Waypoints, match: '/admin/rujukan' },
-    { group: 'kerja', label: 'Input Manual', href: '/admin/input-manual', icon: FilePenLine, match: '/admin/input-manual' },
-    { group: 'kerja', label: 'Tiket Internal', href: '/admin/tiket-internal', icon: Building2, match: '/admin/tiket-internal', superAdminOnly: true },
-    { group: 'pengetahuan', label: 'Basis Pengetahuan', href: '/admin/pengetahuan', icon: Library, match: '/admin/pengetahuan' },
-    { group: 'pengetahuan', label: 'Sebaran Wilayah', href: '/admin/kawasan', icon: Map, match: '/admin/kawasan' },
+    { group: 'kerja', label: 'Matriks Rekapan', href: '/admin/matriks', icon: LayoutGrid, match: '/admin/matriks', fitur: 'matriks' },
+    { group: 'kerja', label: 'Manajemen Tiket', href: '/admin/tiket', icon: Ticket, match: '/admin/tiket', fitur: 'tiket' },
+    { group: 'kerja', label: 'Pesan Masuk', href: '/admin/chat', icon: MessagesSquare, match: '/admin/chat', fitur: 'pesan_masuk' },
+    { group: 'kerja', label: 'Rujukan', href: '/admin/rujukan', icon: Waypoints, match: '/admin/rujukan', fitur: 'rujukan' },
+    { group: 'kerja', label: 'Input Manual', href: '/admin/input-manual', icon: FilePenLine, match: '/admin/input-manual', fitur: 'input_manual' },
+    {
+        group: 'kerja',
+        label: 'Tiket Internal',
+        href: '/admin/tiket-internal',
+        icon: Building2,
+        match: '/admin/tiket-internal',
+        fitur: 'tiket_internal',
+    },
+    {
+        group: 'pengetahuan',
+        label: 'Basis Pengetahuan',
+        href: '/admin/pengetahuan',
+        icon: Library,
+        match: '/admin/pengetahuan',
+        fitur: 'pengetahuan',
+    },
+    { group: 'pengetahuan', label: 'Sebaran Wilayah', href: '/admin/kawasan', icon: Map, match: '/admin/kawasan', fitur: 'wilayah' },
     { group: 'pengetahuan', label: 'Panduan Layanan', href: '/panduan', icon: BookOpen, match: '/panduan' },
-    { group: 'konfigurasi', label: 'Manajemen Kanal', href: '/admin/kanal', icon: RadioTower, match: '/admin/kanal' },
-    { group: 'konfigurasi', label: 'Katalog Portal', href: '/admin/portal', icon: Globe, match: '/admin/portal' },
-    { group: 'konfigurasi', label: 'Pengaturan', href: '/admin/pengaturan', icon: Settings, match: '/admin/pengaturan' },
+    { group: 'konfigurasi', label: 'Manajemen Kanal', href: '/admin/kanal', icon: RadioTower, match: '/admin/kanal', fitur: 'kanal' },
+    { group: 'konfigurasi', label: 'Katalog Portal', href: '/admin/portal', icon: Globe, match: '/admin/portal', fitur: 'portal' },
+    { group: 'konfigurasi', label: 'Pengaturan', href: '/admin/pengaturan', icon: Settings, match: '/admin/pengaturan', fitur: 'pengaturan' },
     { group: 'admin', label: 'Daftar Admin', href: '/admin/petugas', icon: Users, match: '/admin/petugas', superAdminOnly: true },
     { group: 'admin', label: 'Unit Kerja', href: '/admin/unit-kerja', icon: Network, match: '/admin/unit-kerja', superAdminOnly: true },
-    { group: 'admin', label: 'Kesehatan AI', href: '/admin/kesehatan-ai', icon: Activity, match: '/admin/kesehatan-ai', superAdminOnly: true },
-    { group: 'admin', label: 'Log Aktivitas', href: '/admin/log-aktivitas', icon: ScrollText, match: '/admin/log-aktivitas', superAdminOnly: true },
+    { group: 'admin', label: 'Kesehatan AI', href: '/admin/kesehatan-ai', icon: Activity, match: '/admin/kesehatan-ai', fitur: 'kesehatan_ai' },
+    { group: 'admin', label: 'Log Aktivitas', href: '/admin/log-aktivitas', icon: ScrollText, match: '/admin/log-aktivitas', fitur: 'log_aktivitas' },
 ];
 
 const COLLAPSE_KEY = 'sigap-admin-sidebar';
@@ -105,7 +123,8 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
 
     const isSuper = Boolean(auth?.user?.is_admin && auth?.user?.role === 'super_admin');
     const isActive = (match: string) => url === match || url.startsWith(match + '/') || url.startsWith(match + '?');
-    const nav = NAV.filter((n) => !n.superAdminOnly || isSuper);
+    const can = useFeature();
+    const nav = NAV.filter((n) => (n.superAdminOnly ? isSuper : !n.fitur || can(n.fitur)));
     const current = NAV.find((n) => isActive(n.match));
     const userName = auth?.user?.name ?? 'Admin';
     const roleLabel = isSuper ? 'Super Admin' : 'Admin Kawasan';

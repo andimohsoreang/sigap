@@ -2,6 +2,7 @@
 
 use App\Models\ChatConversation;
 use App\Models\User;
+use App\Modules\Access\Feature;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -9,7 +10,7 @@ use Illuminate\Support\Facades\Broadcast;
 | Channel Broadcast Contact Center (PRD D5 — Reverb)
 |--------------------------------------------------------------------------
 | Otentikasi channel privat. Warga hanya boleh mengakses percakapannya
-| sendiri; admin (admin kawasan & super admin) boleh memantau semua chat.
+| sendiri; admin dengan fitur Pesan Masuk boleh memantau semua chat.
 | Notifikasi panel dikirim per pengguna lewat kanal `user.{id}`.
 */
 
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\Broadcast;
 // otomatis memakai fallback polling — lihat live-chat-widget.tsx.
 Broadcast::channel('chat.{conversationId}', function (User $user, int $conversationId) {
     if ($user->isAdmin()) {
-        return true;
+        return $user->canFeature(Feature::PesanMasuk);
     }
 
     return ChatConversation::query()
@@ -31,7 +32,7 @@ Broadcast::channel('chat.{conversationId}', function (User $user, int $conversat
 
 // Kotak masuk chat petugas: badge "Pesan Masuk" & daftar percakapan realtime
 // (ChatUnreadChanged `.chat.unread`). Hanya admin.
-Broadcast::channel('admin.chat', fn (User $user) => $user->isAdmin());
+Broadcast::channel('admin.chat', fn (User $user) => $user->isAdmin() && $user->canFeature(Feature::PesanMasuk));
 
 // Notifikasi in-app per pengguna (D10): hanya ke diri sendiri. Dipakai oleh
 // TicketChanged (`.ticket.changed`) dan NotificationBroadcast

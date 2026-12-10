@@ -4,6 +4,8 @@ namespace App\Http\Middleware;
 
 use App\Models\ChatConversation;
 use App\Models\Referral;
+use App\Modules\Access\Feature;
+use App\Modules\Access\FeatureAccess;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -48,14 +50,16 @@ class HandleInertiaRequests extends Middleware
                     'username' => $user->username,
                     'role' => $user->role?->value,
                     'is_admin' => $user->isAdmin(),
+                    // Hak akses fitur panel (fitur => lihat|kelola) untuk menu & tombol.
+                    'fitur' => $user->isAdmin() ? (object) FeatureAccess::grants($user) : null,
                 ] : null,
             ],
             // Badge merah "Kotak Masuk" di sidebar admin (diperbarui live via Reverb).
-            'chat_unread' => fn () => $user?->isAdmin() ? ChatConversation::unreadForAdmins() : null,
+            'chat_unread' => fn () => $user?->canFeature(Feature::PesanMasuk) ? ChatConversation::unreadForAdmins() : null,
             // Daftar "Menunggu petugas" di sidebar admin (paling lama menunggu dulu).
-            'chat_waiting' => fn () => $user?->isAdmin() ? ChatConversation::waitingForStaff() : null,
+            'chat_waiting' => fn () => $user?->canFeature(Feature::PesanMasuk) ? ChatConversation::waitingForStaff() : null,
             // Rujukan milik admin ini yang perlu tindakan (badge menu Rujukan).
-            'rujukan_perlu' => fn () => $user?->isAdmin() ? Referral::query()->needsAction()->where('assigned_to', $user->id)->count() : null,
+            'rujukan_perlu' => fn () => $user?->canFeature(Feature::Rujukan) ? Referral::query()->needsAction()->where('assigned_to', $user->id)->count() : null,
             // reCAPTCHA v3 (SEC-10): hanya site key publik; kosong = lewati (lokal).
             'recaptcha' => [
                 'site_key' => config('services.recaptcha.site_key') ?: null,

@@ -1,3 +1,4 @@
+import { useFeature, type FeatureKey } from '@/lib/fitur';
 import { Link, router } from '@inertiajs/react';
 import {
     AlertTriangle,
@@ -1626,7 +1627,8 @@ function EmptyPanel({ rekap }: { rekap: Rekap }) {
     const target = rekap.dampak;
     const days = (v: string) => target.find((d) => d.value === v)?.selesai_hari ?? '—';
 
-    const entries: { icon: LucideIcon; title: string; text: string; cta: string; href: string; external?: boolean }[] = [
+    const can = useFeature();
+    const entries: { icon: LucideIcon; title: string; text: string; cta: string; href: string; external?: boolean; fitur?: FeatureKey }[] = [
         {
             icon: Globe,
             title: 'Formulir web publik',
@@ -1641,6 +1643,7 @@ function EmptyPanel({ rekap }: { rekap: Rekap }) {
             text: 'Petugas mencatat aduan dari tatap muka, call center, surat, media sosial, atau live chat.',
             cta: 'Input aduan',
             href: '/admin/input-manual',
+            fitur: 'input_manual',
         },
         {
             icon: MessageCircle,
@@ -1648,6 +1651,7 @@ function EmptyPanel({ rekap }: { rekap: Rekap }) {
             text: 'Aduan di chat diringkas TARA, diteruskan ke petugas, lalu dijadikan tiket dari Pesan Masuk.',
             cta: 'Buka Pesan Masuk',
             href: '/admin/chat',
+            fitur: 'pesan_masuk',
         },
     ];
 
@@ -1687,11 +1691,11 @@ function EmptyPanel({ rekap }: { rekap: Rekap }) {
                                 <a href={e.href} target="_blank" rel="noopener" className={ctaClass}>
                                     {cta}
                                 </a>
-                            ) : (
+                            ) : !e.fitur || can(e.fitur) ? (
                                 <Link href={e.href} className={ctaClass}>
                                     {cta}
                                 </Link>
-                            )}
+                            ) : null}
                         </div>
                     );
                 })}

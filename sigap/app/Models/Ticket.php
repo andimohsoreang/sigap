@@ -6,6 +6,7 @@ use App\Enums\TicketImpact;
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
 use App\Enums\TicketVisibility;
+use App\Modules\Access\Feature;
 use App\Support\Nik;
 use App\Support\Provinces;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -332,14 +333,19 @@ class Ticket extends Model
      */
     public function scopeVisibleTo($query, User $user)
     {
-        if ($user->isSuperAdmin()) {
-            return $query;
-        }
-
-        // Admin kawasan menangani semua pengaduan publik (31-10-2026: wilayah
-        // berasal dari pengaduan, bukan dari kawasan tugas admin).
+        // Admin: tiket publik menurut fitur "Manajemen Tiket", tiket internal
+        // menurut fitur "Tiket Internal" (31-10-2026: wilayah berasal dari
+        // pengaduan, bukan dari kawasan tugas admin).
         if ($user->isAdmin()) {
-            return $query->where('is_internal', false);
+            $public = $user->canFeature(Feature::Tiket);
+            $internal = $user->canFeature(Feature::TiketInternal);
+
+            return match (true) {
+                $public && $internal => $query,
+                $public => $query->where('is_internal', false),
+                $internal => $query->where('is_internal', true),
+                default => $query->whereRaw('1 = 0'),
+            };
         }
 
         return $query->where('reporter_id', $user->id);

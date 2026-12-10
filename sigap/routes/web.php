@@ -213,23 +213,30 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::post('/kategori', [AdminController::class, 'storeCategory'])->name('admin.kategori.store');
     Route::delete('/kategori/{category}', [AdminController::class, 'destroyCategory'])->name('admin.kategori.destroy');
 
+    // Khusus Super Admin, tidak dapat dicentang: Daftar Admin, Unit Kerja, hak akses.
     // TECH-SPEC §5: rute kanonik `/admin/petugas` (Daftar Admin); `/admin/admins` = alias lama.
     Route::middleware('role:super_admin')->group(function () {
         Route::get('/petugas', [AdminController::class, 'admins'])->name('admin.petugas');
         Route::post('/petugas', [AdminController::class, 'storeAdmin'])->name('admin.petugas.store');
         Route::put('/petugas/{petugas}/email', [AdminController::class, 'updateAdminEmail'])->whereNumber('petugas')->name('admin.petugas.email');
         Route::put('/petugas/{petugas}/unit', [AdminController::class, 'updateAdminUnit'])->whereNumber('petugas')->name('admin.petugas.unit');
+        Route::put('/petugas/{petugas}/status', [AdminController::class, 'updateAdminStatus'])->whereNumber('petugas')->name('admin.petugas.status');
+        Route::put('/petugas/{petugas}/akses', [AdminController::class, 'updateAdminAccess'])->whereNumber('petugas')->name('admin.petugas.akses');
+        Route::delete('/petugas/{petugas}', [AdminController::class, 'destroyAdmin'])->whereNumber('petugas')->name('admin.petugas.destroy');
         // Master Unit Kerja (PRD-UNIT-KERJA F1).
         Route::get('/unit-kerja', [UnitController::class, 'index'])->name('admin.unit');
         Route::post('/unit-kerja', [UnitController::class, 'store'])->name('admin.unit.store');
         Route::put('/unit-kerja/{unit}', [UnitController::class, 'update'])->whereNumber('unit')->name('admin.unit.update');
+        Route::put('/unit-kerja/{unit}/akses', [UnitController::class, 'updateAccess'])->whereNumber('unit')->name('admin.unit.akses');
         Route::delete('/unit-kerja/{unit}', [UnitController::class, 'destroy'])->whereNumber('unit')->name('admin.unit.destroy');
-        // Disposisi tiket ke unit (PRD-UNIT-KERJA F2).
-        Route::post('/tiket/{ticket:ticket_no}/disposisi', [DispositionController::class, 'store'])->name('admin.tiket.disposisi');
-        Route::delete('/tiket/{ticket:ticket_no}/disposisi', [DispositionController::class, 'destroy'])->name('admin.tiket.disposisi.tarik');
-        Route::get('/log-aktivitas', [AdminController::class, 'activityLog'])->name('admin.log');
-        Route::get('/kesehatan-ai', AiHealthController::class)->name('admin.kesehatan-ai');
     });
+
+    // Fitur yang dapat dicentang per unit/admin (dijaga di controller, FeatureAccess).
+    // Disposisi tiket ke unit (PRD-UNIT-KERJA F2).
+    Route::post('/tiket/{ticket:ticket_no}/disposisi', [DispositionController::class, 'store'])->name('admin.tiket.disposisi');
+    Route::delete('/tiket/{ticket:ticket_no}/disposisi', [DispositionController::class, 'destroy'])->name('admin.tiket.disposisi.tarik');
+    Route::get('/log-aktivitas', [AdminController::class, 'activityLog'])->name('admin.log');
+    Route::get('/kesehatan-ai', AiHealthController::class)->name('admin.kesehatan-ai');
 
     // Alias path lama — hanya super_admin yang boleh (agar tidak membocorkan keberadaan halaman).
     Route::middleware('role:super_admin')->group(function () {

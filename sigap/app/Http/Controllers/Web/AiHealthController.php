@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Access\Feature;
 use App\Modules\Ai\AiHealth;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -15,6 +16,8 @@ class AiHealthController extends Controller
 {
     public function __invoke(AiHealth $health): Response
     {
+        $this->requireFeature(Feature::KesehatanAi);
+
         return Inertia::render('admin/kesehatan-ai', $health->snapshot());
     }
 }

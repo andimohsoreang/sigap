@@ -23,6 +23,10 @@ use App\Models\Ticket;
 use App\Models\TicketDisposition;
 use App\Models\Unit;
 use App\Models\User;
+use App\Modules\Access\AdminFootprint;
+use App\Modules\Access\Feature;
+use App\Modules\Access\FeatureAccess;
+use App\Modules\Access\Level;
 use App\Modules\Assistant\Assistant;
 use App\Modules\Assistant\TicketSuggester;
 use App\Modules\ContactCenter\ChatService;
@@ -70,9 +74,16 @@ class AdminController extends Controller
 
     /* --------------------------- Matriks Rekap --------------------------- */
 
-    public function matriks(Request $request, MatrixService $matrix): Response
+    public function matriks(Request $request, MatrixService $matrix): Response|RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        // Beranda panel: admin tanpa fitur Matriks dibawa ke fitur pertama yang ia punya.
+        if (! $request->user()->canFeature(Feature::Matriks)) {
+            $home = FeatureAccess::home($request->user());
+
+            return $home !== null
+                ? redirect($home)
+                : redirect('/admin/pengaturan')->with('error', 'Akun Anda belum diberi akses fitur apa pun. Hubungi Super Admin.');
+        }
 
         $user = $request->user();
         $periode = TicketFilters::periode($request, defaultCurrentMonth: true);
@@ -126,7 +137,7 @@ class AdminController extends Controller
 
     public function tickets(Request $request): Response
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::Tiket, Level::Lihat);
 
         $query = $this->scopedTickets(Ticket::query())
             ->public()
@@ -178,12 +189,14 @@ class AdminController extends Controller
         $this->authorize('view', $ticket);
 
         $ticket->load(['category', 'region', 'channel', 'assignee', 'unit', 'histories.actor', 'replies.author', 'dispositions.unit', 'dispositions.assigner', 'dispositions.closer', 'survey', 'reviewer']);
-        $canDispose = request()->user()->isSuperAdmin();
+        $canDispose = request()->user()->canFeature(Feature::Disposisi, Level::Kelola);
 
         return Inertia::render('admin/tiket-detail', [
             'ticket' => $this->ticketDetail($ticket),
             'statuses' => collect(TicketStatus::cases())->mapWithKeys(fn (TicketStatus $s) => [$s->value => $s->label()]),
-            // Disposisi ke Unit Kerja (PRD-UNIT-KERJA F2): hanya Super Admin yang mengubah.
+            // Akses Lihat saja: formulir tanggapan, status, dan tinjau ulang disembunyikan.
+            'boleh_kelola' => request()->user()->can('update', $ticket),
+            // Disposisi ke Unit Kerja: butuh fitur Disposisi (Kelola).
             'disposisi' => [
                 'boleh_ubah' => $canDispose,
                 'unit_options' => $canDispose ? Unit::activeTree() : [],
@@ -454,7 +467,7 @@ class AdminController extends Controller
      */
     public function chat(Request $request): Response
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Lihat);
 
         // Tab Kotak Masuk. Tanpa asisten AI, bawaannya "semua" (live chat lama).
         $tabs = [
@@ -547,7 +560,7 @@ class AdminController extends Controller
      */
     public function ticketSuggestion(Request $request, ChatConversation $conversation, TicketSuggester $suggester): JsonResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
 
         $user = $request->user();
         $suggestion = $suggester->suggest($conversation, null);
@@ -566,7 +579,7 @@ class AdminController extends Controller
     /** POST /admin/chat/{id}/baca — dipanggil saat pesan baru masuk ke utas yang sedang dibuka. */
     public function readChat(ChatConversation $conversation): JsonResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Lihat);
 
         $this->chat->markReadByAdmin($conversation);
 
@@ -576,14 +589,14 @@ class AdminController extends Controller
     /** GET /admin/chat/belum-dibaca — fallback polling badge sidebar bila WebSocket mati. */
     public function chatUnread(): JsonResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Lihat);
 
         return response()->json(['total' => ChatConversation::unreadForAdmins()]);
     }
 
     public function sendChat(Request $request, ChatConversation $conversation): RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
 
         $request->merge(['body' => trim((string) $request->input('body'))]);
         $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
@@ -602,16 +615,19 @@ class AdminController extends Controller
 
     /* --------------------------- Daftar Admin ---------------------------- */
 
-    public function admins(): Response
+    public function admins(Request $request): Response
     {
         $this->authorize('manageAdmins', User::class);
 
+        $admins = User::query()
+            ->whereIn('role', UserRole::adminValues())
+            ->with(['region', 'workUnit:id,name,short_name,fitur'])
+            ->orderBy('id')
+            ->get();
+        $blockers = AdminFootprint::blockers($admins->pluck('id')->all());
+
         return Inertia::render('admin/admins', [
-            'admins' => User::query()
-                ->whereIn('role', UserRole::adminValues())
-                ->with(['region', 'workUnit:id,name,short_name'])
-                ->orderBy('id')
-                ->get()
+            'admins' => $admins
                 ->map(fn (User $u) => [
                     'id' => $u->id,
                     'nama' => $u->name,
@@ -624,7 +640,17 @@ class AdminController extends Controller
                     'role' => $u->role?->label(),
                     'role_value' => $u->role?->value,
                     'status' => $u->is_active ? 'Aktif' : 'Nonaktif',
+                    'saya' => $u->id === $request->user()->id,
+                    'blokir_hapus' => $blockers[$u->id] ?? null,
+                    'akses' => [
+                        'sumber' => FeatureAccess::source($u),
+                        'fitur' => (object) FeatureAccess::grants($u),
+                        'khusus' => $u->fitur === null ? null : (object) FeatureAccess::normalize($u->fitur),
+                        'unit' => $u->workUnit?->fitur === null ? null : (object) FeatureAccess::normalize($u->workUnit->fitur),
+                    ],
                 ]),
+            'katalog' => FeatureAccess::catalog(),
+            'bawaan_peran' => (object) FeatureAccess::normalize(FeatureAccess::ADMIN_KAWASAN_DEFAULT),
             'roles' => collect([UserRole::AdminKawasan, UserRole::SuperAdmin])
                 ->map(fn (UserRole $r) => ['value' => $r->value, 'label' => $r->label()]),
             'units' => Unit::activeTree(),
@@ -697,6 +723,101 @@ class AdminController extends Controller
     }
 
     /**
+     * PUT /admin/petugas/{petugas}/status — nonaktifkan atau aktifkan akun
+     * admin. Akun nonaktif langsung keluar dari semua perangkat.
+     */
+    public function updateAdminStatus(Request $request, User $petugas): RedirectResponse
+    {
+        $this->authorize('manageAdmins', User::class);
+        abort_unless($petugas->isAdmin(), 404);
+        $aktif = (bool) $request->validate(['aktif' => ['required', 'boolean']])['aktif'];
+
+        if (! $aktif && ($error = $this->adminRemovalGuard($request->user(), $petugas, 'menonaktifkan'))) {
+            return back()->with('error', $error);
+        }
+        if ($aktif === $petugas->is_active) {
+            return back();
+        }
+
+        $petugas->forceFill(['is_active' => $aktif])->save();
+        if (! $aktif) {
+            self::signOutEverywhere($petugas);
+        }
+        $this->audit->safe($aktif ? 'admin.activated' : 'admin.deactivated', $petugas, ($aktif ? 'Akun admin diaktifkan: ' : 'Akun admin dinonaktifkan: ')."{$petugas->name} ({$petugas->username}).");
+
+        return back()->with('success', $aktif ? "{$petugas->name} diaktifkan kembali." : "{$petugas->name} dinonaktifkan dan sudah dikeluarkan dari semua perangkat.");
+    }
+
+    /**
+     * DELETE /admin/petugas/{petugas}. Hanya admin tanpa jejak kerja yang
+     * boleh dihapus; selebihnya dinonaktifkan agar riwayat tetap bernama.
+     */
+    public function destroyAdmin(Request $request, User $petugas): RedirectResponse
+    {
+        $this->authorize('manageAdmins', User::class);
+        abort_unless($petugas->isAdmin(), 404);
+
+        if ($error = $this->adminRemovalGuard($request->user(), $petugas, 'menghapus')) {
+            return back()->with('error', $error);
+        }
+        if ($reason = AdminFootprint::blockers([$petugas->id])[$petugas->id] ?? null) {
+            return back()->with('error', "{$petugas->name} tidak bisa dihapus: {$reason}. Nonaktifkan saja agar riwayatnya tetap tercatat atas namanya.");
+        }
+
+        self::signOutEverywhere($petugas);
+        $petugas->delete();
+        $this->audit->safe('admin.deleted', null, "Akun admin {$petugas->name} ({$petugas->username}) dihapus.", ['nip' => $petugas->username, 'role' => $petugas->role?->value]);
+
+        return back()->with('success', "Akun {$petugas->name} dihapus.");
+    }
+
+    /**
+     * PUT /admin/petugas/{petugas}/akses — hak akses fitur admin: ikuti unit
+     * kerja, atau checklist khusus. Super Admin selalu punya semua fitur.
+     */
+    public function updateAdminAccess(Request $request, User $petugas): RedirectResponse
+    {
+        $this->authorize('manageAdmins', User::class);
+        abort_unless($petugas->isAdmin(), 404);
+        if ($petugas->isSuperAdmin()) {
+            return back()->with('error', 'Super Admin selalu punya semua fitur; hak aksesnya tidak perlu diatur.');
+        }
+
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(['unit', 'khusus'])],
+            'fitur' => FeatureAccess::checklistRules(),
+        ]);
+        $fitur = $data['mode'] === 'khusus' ? FeatureAccess::normalize($data['fitur'] ?? []) : null;
+
+        $petugas->forceFill(['fitur' => $fitur])->save();
+        $this->audit->safe('admin.access_updated', $petugas, "Hak akses {$petugas->name} ({$petugas->username}) diubah: ".($fitur === null ? 'mengikuti unit kerja.' : 'diatur khusus.'), ['fitur' => $fitur]);
+
+        return back()->with('success', $fitur === null ? "Hak akses {$petugas->name} kini mengikuti unit kerjanya." : "Hak akses khusus {$petugas->name} disimpan.");
+    }
+
+    /** Alasan admin tidak boleh dinonaktifkan/dihapus; null bila boleh. */
+    private function adminRemovalGuard(User $actor, User $target, string $action): ?string
+    {
+        if ($actor->is($target)) {
+            return "Anda tidak bisa {$action} akun Anda sendiri.";
+        }
+        $lastSuper = $target->isSuperAdmin() && $target->is_active
+            && User::query()->where('role', UserRole::SuperAdmin->value)->where('is_active', true)->count() <= 1;
+
+        return $lastSuper ? "Tidak bisa {$action} Super Admin aktif terakhir; panel admin akan terkunci." : null;
+    }
+
+    /** Putus semua sesi web, token API, dan "ingat saya" milik akun. */
+    private static function signOutEverywhere(User $user): void
+    {
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+        }
+        $user->tokens()->delete();
+        $user->forceFill(['remember_token' => Str::random(60)])->saveQuietly();
+    }
+
+    /**
      * Unit Kerja yang boleh dipilih: hanya unit aktif.
      *
      * @return array<int, mixed>
@@ -763,7 +884,7 @@ class AdminController extends Controller
     /** Log aktivitas admin (PRD SEC-08) — super admin saja. */
     public function activityLog(Request $request): Response
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::LogAktivitas, Level::Lihat);
 
         $query = ActivityLog::query()->with('user');
 
@@ -814,7 +935,7 @@ class AdminController extends Controller
      */
     public function kawasan(Request $request): Response
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::Wilayah, Level::Lihat);
 
         $scope = $this->scopedTickets(Ticket::query());
         $done = TicketStatus::Selesai->value;
@@ -854,7 +975,7 @@ class AdminController extends Controller
 
     public function storeRegion(Request $request): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Wilayah, Level::Kelola);
 
         Region::create($request->validate([
             'code' => ['required', 'string', 'max:30', 'unique:regions,code'],
@@ -893,7 +1014,7 @@ class AdminController extends Controller
 
     public function destroyRegion(Region $region): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Wilayah, Level::Kelola);
 
         $region->delete();
 
@@ -906,7 +1027,7 @@ class AdminController extends Controller
 
     public function kanal(): Response
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Kanal, Level::Lihat);
 
         return Inertia::render('admin/kanal', [
             'channels' => Channel::query()->orderBy('id')->get()->map(fn (Channel $c) => [
@@ -926,13 +1047,13 @@ class AdminController extends Controller
             'logs' => ChannelSyncLog::query()->latest()->limit(50)->get([
                 'channel', 'pulled_count', 'status', 'message', 'created_at',
             ]),
-            'is_super_admin' => request()->user()?->isSuperAdmin() ?? false,
+            'can_edit' => request()->user()->canFeature(Feature::Kanal, Level::Kelola),
         ]);
     }
 
     public function storeChannel(Request $request): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Kanal, Level::Kelola);
 
         Channel::create($request->validate([
             'type' => ['required', Rule::in(['sosmed', 'kantor', 'nasional', 'internal'])],
@@ -949,7 +1070,7 @@ class AdminController extends Controller
 
     public function syncChannel(Request $request, string $channel): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Kanal, Level::Kelola);
 
         if (! in_array(strtolower($channel), $this->adapters->keys(), true)) {
             return back()->with('error', 'Kanal integrasi tidak dikenal.');
@@ -968,9 +1089,25 @@ class AdminController extends Controller
 
     /* ----------------------------- Pengaturan ---------------------------- */
 
+    /**
+     * Pengaturan. Tab "Profil saya" terbuka untuk setiap admin; isi lainnya
+     * hanya dikirim bila admin punya fitur Pengaturan.
+     */
     public function pengaturan(): Response
     {
-        $this->authorize('manageMaster', User::class);
+        $this->authorize('viewAny', Ticket::class);
+        $user = request()->user();
+
+        if (! $user->canFeature(Feature::Pengaturan)) {
+            return Inertia::render('admin/pengaturan', [
+                'settings' => null,
+                'categories' => [],
+                'kanal_publik' => null,
+                'can_view' => false,
+                'can_edit' => false,
+                'profil' => ['email' => $user->email],
+            ]);
+        }
 
         $notification = Setting::get('notification', ['pic_email' => null, 'pic_phone' => null]);
 
@@ -986,15 +1123,15 @@ class AdminController extends Controller
             ],
             'categories' => Category::query()->orderBy('id')->get(['id', 'name', 'slug', 'sla_days']),
             'kanal_publik' => PublicChannels::get(),
-            // A-05: pengaturan & kategori hanya dapat diubah super admin.
-            'can_edit' => request()->user()->isSuperAdmin(),
-            'profil' => ['email' => request()->user()->email],
+            'can_view' => true,
+            'can_edit' => $user->canFeature(Feature::Pengaturan, Level::Kelola),
+            'profil' => ['email' => $user->email],
         ]);
     }
 
     public function updatePengaturan(Request $request): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Pengaturan, Level::Kelola);
 
         $data = $request->validate([
             'sla_response_minutes' => ['nullable', 'integer', 'min:1'],
@@ -1026,7 +1163,7 @@ class AdminController extends Controller
     /** Kanal resmi lain di beranda publik (Social Media, Kantor, tautan langsung). */
     public function updateKanalPublik(Request $request): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Pengaturan, Level::Kelola);
 
         PublicChannels::put($request->validate(PublicChannels::rules()));
 
@@ -1081,7 +1218,7 @@ class AdminController extends Controller
 
     public function storeCategory(Request $request): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Pengaturan, Level::Kelola);
 
         $data = $request->validate(['name' => ['required', 'string', 'max:120']]);
 
@@ -1098,7 +1235,7 @@ class AdminController extends Controller
 
     public function destroyCategory(Category $category): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::Pengaturan, Level::Kelola);
 
         $category->delete();
 

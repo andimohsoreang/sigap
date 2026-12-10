@@ -5,7 +5,8 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\KnowledgePassage;
 use App\Models\KnowledgeSource;
-use App\Models\User;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Modules\Knowledge\Ingestion\OfficialWebFetcher;
 use App\Modules\Knowledge\Jobs\SyncKnowledgeSource;
 use App\Modules\Knowledge\Retrieval\KnowledgeRetriever;
@@ -33,7 +34,7 @@ class KnowledgeSourceController extends Controller
 
     public function index(Request $request): Response
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Lihat);
 
         $sources = KnowledgeSource::query()->with('document:id,path')->orderBy('kind')->orderBy('name')->get();
         $selected = $request->integer('sumber') ? $sources->firstWhere('id', $request->integer('sumber')) : null;
@@ -52,13 +53,14 @@ class KnowledgeSourceController extends Controller
             ] : null,
             'probe' => $this->probe((string) $request->query('uji', '')),
             'allowed_hosts' => config('services.knowledge.allowed_hosts'),
-            'can_delete' => $request->user()->isSuperAdmin(),
+            'can_delete' => $request->user()->canFeature(Feature::TerbitkanPengetahuan, Level::Kelola),
+            'can_edit' => $request->user()->canFeature(Feature::Pengetahuan, Level::Kelola),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Kelola);
 
         $data = $request->validate([
             'url' => ['required', 'string', 'max:1000', 'url:http,https'],
@@ -94,7 +96,7 @@ class KnowledgeSourceController extends Controller
 
     public function update(Request $request, KnowledgeSource $source): RedirectResponse
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Kelola);
 
         $data = $request->validate([
             'nama' => ['sometimes', 'required', 'string', 'max:200'],
@@ -128,7 +130,7 @@ class KnowledgeSourceController extends Controller
 
     public function sync(KnowledgeSource $source): RedirectResponse
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Kelola);
 
         $source->forceFill(['status' => KnowledgeSource::STATUS_QUEUED])->save();
         SyncKnowledgeSource::dispatch($source);
@@ -138,7 +140,7 @@ class KnowledgeSourceController extends Controller
 
     public function syncAll(): RedirectResponse
     {
-        $this->authorize('manageMaster', User::class);
+        $this->requireFeature(Feature::Pengetahuan, Level::Kelola);
 
         $sources = KnowledgeSource::query()->active()->where('kind', KnowledgeSource::KIND_SITE)->get();
         foreach ($sources as $source) {
@@ -151,7 +153,7 @@ class KnowledgeSourceController extends Controller
 
     public function destroy(KnowledgeSource $source): RedirectResponse
     {
-        $this->authorize('manageAdmins', User::class);
+        $this->requireFeature(Feature::TerbitkanPengetahuan, Level::Kelola);
 
         if (! $source->isSite()) {
             return back()->with('error', 'Berkas unggahan dihapus dari halaman dokumen resmi. Di sini cukup dinonaktifkan.');

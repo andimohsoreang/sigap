@@ -7,8 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Portal;
-use App\Models\Ticket;
 use App\Models\User;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Modules\ContactCenter\ChatService;
 use App\Modules\Referral\ReferralService;
 use App\Services\AuditService;
@@ -48,7 +49,7 @@ class ContactCenterController extends Controller
     /** POST /admin/chat/{conversation}/ambil — petugas mengambil alih (AI berhenti menjawab). */
     public function take(Request $request, ChatConversation $conversation): RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
 
         $this->chat->takeOver($conversation, $request->user()->id);
         $this->audit->safe('chat.taken', $conversation, "Percakapan #{$conversation->id} diambil {$request->user()->name}.");
@@ -59,7 +60,7 @@ class ContactCenterController extends Controller
     /** POST /admin/chat/{conversation}/tutup — tutup dengan hasil. */
     public function close(Request $request, ChatConversation $conversation): RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
 
         $data = $request->validate(['hasil' => ['required', Rule::in(self::CLOSABLE)]]);
 
@@ -90,7 +91,7 @@ class ContactCenterController extends Controller
      */
     public function refer(Request $request, ChatConversation $conversation): RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
 
         $data = $request->validate([
             'portal' => ['required', Rule::exists('portals', 'code')->where('is_active', true)->where('audience', Portal::AUDIENCE_PUBLIC)],
@@ -132,7 +133,7 @@ class ContactCenterController extends Controller
      */
     public function register(Request $request, ChatConversation $conversation): RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
 
         $request->merge([
             'nik' => preg_replace('/\D/', '', (string) $request->input('nik')),
@@ -181,7 +182,7 @@ class ContactCenterController extends Controller
      */
     public function recover(Request $request, ChatConversation $conversation): RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
 
         $request->merge([
             'nik' => preg_replace('/\D/', '', (string) $request->input('nik')),
@@ -249,7 +250,7 @@ class ContactCenterController extends Controller
     /** POST /admin/chat/{conversation}/akun/kirim-ulang — tautan baru bila warga belum memakai tautan sebelumnya. */
     public function resendActivation(Request $request, ChatConversation $conversation): RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
 
         $previous = $this->registrations->resendable($conversation);
         if (! $previous) {
@@ -282,7 +283,7 @@ class ContactCenterController extends Controller
      */
     public function requestConfirmation(Request $request, ChatConversation $conversation): RedirectResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
 
         $request->merge(['nik' => preg_replace('/\D/', '', (string) $request->input('nik')) ?: null]);
         $data = $request->validate([
@@ -316,7 +317,7 @@ class ContactCenterController extends Controller
     /** GET /admin/chat/lampiran/{message} — petugas melihat lampiran chat. */
     public function attachment(ChatMessage $message, ChatAttachmentService $files): BinaryFileResponse
     {
-        $this->authorize('viewAny', Ticket::class);
+        $this->requireFeature(Feature::PesanMasuk, Level::Lihat);
 
         return ChatController::serveAttachment($message, $files);
     }

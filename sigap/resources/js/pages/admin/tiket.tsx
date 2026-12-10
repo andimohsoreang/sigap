@@ -1,5 +1,5 @@
-import { type SharedData } from '@/types';
-import { Link, usePage } from '@inertiajs/react';
+import { useFeature } from '@/lib/fitur';
+import { Link } from '@inertiajs/react';
 import { AlertTriangle, ChevronRight, FilePenLine, X } from 'lucide-react';
 
 import { DataTable, type DataTableColumn } from '@/components/sigap/data-table';
@@ -42,10 +42,10 @@ interface Props {
 }
 
 /** Tab cepat: saringan yang paling sering dipakai petugas saat memilah antrean. */
-const TABS: { key: TabKey; label: string; params: Record<string, string>; superAdminOnly?: boolean }[] = [
+const TABS: { key: TabKey; label: string; params: Record<string, string>; disposisi?: boolean }[] = [
     { key: 'aktif', label: 'Aktif', params: { status: 'aktif' } },
     { key: 'ews', label: 'Lewat SLA', params: { ews: '1' } },
-    { key: 'belum_disposisi', label: 'Belum didisposisi', params: { status: 'aktif', unit: 'none' }, superAdminOnly: true },
+    { key: 'belum_disposisi', label: 'Belum didisposisi', params: { status: 'aktif', unit: 'none' }, disposisi: true },
     { key: 'belum', label: 'Belum ditugaskan', params: { status: 'aktif', petugas: 'none' } },
     { key: 'tinjau', label: 'Perlu tinjau ulang', params: { tinjau: '1' } },
     { key: 'selesai', label: 'Selesai', params: { status: 'selesai' } },
@@ -54,9 +54,8 @@ const TABS: { key: TabKey; label: string; params: Record<string, string>; superA
 const TAB_KEYS = ['status', 'ews', 'petugas', 'unit', 'tinjau'];
 
 export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_counts: counts }: Props) {
-    const { auth } = usePage<SharedData>().props;
-    const isSuper = auth?.user?.role === 'super_admin';
-    const tabs = TABS.filter((t) => !t.superAdminOnly || isSuper);
+    const can = useFeature();
+    const tabs = TABS.filter((t) => !t.disposisi || can('disposisi', 'kelola'));
     const url = (params: Record<string, string>) => {
         const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v));
         return `/admin/tiket${q.toString() ? `?${q}` : ''}`;
@@ -167,11 +166,13 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
             title="Manajemen Tiket"
             subtitle="Pengaduan masyarakat dari seluruh kanal. Mulai dari tab Lewat SLA dan Belum ditugaskan."
             actions={
-                <Button asChild className="h-10">
-                    <Link href="/admin/input-manual">
-                        <FilePenLine className="h-4 w-4" aria-hidden="true" /> Input manual
-                    </Link>
-                </Button>
+                can('input_manual', 'kelola') ? (
+                    <Button asChild className="h-10">
+                        <Link href="/admin/input-manual">
+                            <FilePenLine className="h-4 w-4" aria-hidden="true" /> Input manual
+                        </Link>
+                    </Button>
+                ) : undefined
             }
         >
             <nav aria-label="Tampilan tiket" className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1">
