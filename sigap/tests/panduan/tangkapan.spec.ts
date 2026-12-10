@@ -177,8 +177,6 @@ test('masyarakat', async ({ page }) => {
     await shot(page, 'w16-katalog');
     await page.goto('/peta');
     await shot(page, 'w17-peta');
-    await page.goto('/tentang');
-    await shot(page, 'w18-data');
     await page.goto('/masuk');
     await shot(page, 'w14-masuk');
     await page.goto('/daftar');

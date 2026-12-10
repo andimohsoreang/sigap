@@ -114,7 +114,7 @@ class MatriksTest extends TestCase
         }
 
         $this->actingAs($admin)
-            ->get('/admin/matriks')
+            ->get('/admin/matriks?sumbu=kategori')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/matriks')
@@ -249,10 +249,50 @@ class MatriksTest extends TestCase
                 ->where('rekap.matriks.rows.1.label', $admin->name)
                 ->where('rekap.matriks.rows.1.param', ['petugas' => (string) $admin->id]));
 
-        // Sumbu tak dikenal kembali ke kategori.
+        // Tampilan awal dan sumbu tak dikenal: rekap per kanal layanan.
         $this->actingAs($admin)
             ->get('/admin/matriks?sumbu=hapus')
-            ->assertInertia(fn (Assert $page) => $page->where('rekap.matriks.sumbu', 'kategori'));
+            ->assertInertia(fn (Assert $page) => $page->where('rekap.matriks.sumbu', 'kanal'));
+        $this->actingAs($admin)
+            ->get('/admin/matriks')
+            ->assertInertia(fn (Assert $page) => $page->where('rekap.matriks.sumbu', 'kanal'));
+    }
+
+    public function test_reporters_are_counted_once_per_person(): void
+    {
+        $admin = $this->superAdmin();
+        // Siti melapor dua kali lewat web (NIK sama); Budi sekali lewat call center (hanya telepon).
+        $this->ticket(['reporter_nik' => '6401010101010001', 'reporter_email' => null]);
+        $this->ticket(['reporter_nik' => '6401010101010001', 'reporter_email' => 'siti@contoh.id']);
+        $this->ticket(['reporter_nik' => null, 'reporter_email' => null, 'reporter_phone' => '081234', 'source' => 'call_center']);
+
+        $this->actingAs($admin)->get('/admin/matriks')->assertInertia(fn (Assert $page) => $page
+            ->where('rekap.total', 3)
+            ->where('rekap.pelapor', 2)
+            ->where('rekap.matriks.rows.0.key', 'web')
+            ->where('rekap.matriks.rows.0.total', 2)
+            ->where('rekap.matriks.rows.0.pelapor', 1)
+            ->where('rekap.matriks.total.pelapor', 2));
+    }
+
+    public function test_clicked_row_filters_the_whole_dashboard(): void
+    {
+        $admin = $this->superAdmin();
+        $this->seedTickets($admin);
+
+        // Klik kanal "Formulir web": semua rekap ikut tersaring, lalu lihat per kategori.
+        $this->actingAs($admin)->get('/admin/matriks?kanal=web&sumbu=kategori')->assertInertia(fn (Assert $page) => $page
+            ->where('rekap.total', 2)
+            ->where('rekap.matriks.total.total', 2)
+            ->where('rekap.kpi.berjalan', 2)
+            ->where('chips', fn ($chips) => collect($chips)->contains('label', 'Kanal: Formulir web')));
+
+        $this->actingAs($admin)->get('/admin/matriks?category_id='.$this->lahan->id)->assertInertia(fn (Assert $page) => $page
+            ->where('rekap.total', 2)
+            ->where('rekap.matriks.rows', fn ($rows) => collect($rows)->sum('total') === 2));
+
+        $this->actingAs($admin)->get('/admin/matriks?petugas='.$admin->id)->assertInertia(fn (Assert $page) => $page
+            ->where('rekap.total', 1));
     }
 
     public function test_empty_period_keeps_structure_with_zero_values(): void
@@ -273,8 +313,10 @@ class MatriksTest extends TestCase
                 ->where('rekap.kpi.sla_pct', null)
                 ->where('rekap.kpi.respons_jam', null)
                 ->where('rekap.kpi.penyelesaian_hari', null)
-                ->has('rekap.matriks.rows', 4)
+                // Rekap per kanal: 6 kanal utama tetap tampil walau kosong.
+                ->has('rekap.matriks.rows', 6)
                 ->where('rekap.matriks.rows.0.total', 0)
+                ->where('rekap.matriks.rows.0.pelapor', 0)
                 ->where('rekap.matriks.rows.0.sla_pct', null)
                 ->where('rekap.survei.indeks', null)
                 ->has('rekap.perlu_tindakan.items', 0));

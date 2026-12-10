@@ -38,7 +38,6 @@ import {
     Table2,
     Tag,
     Ticket,
-    Timer,
     UserRound,
     Users,
     UserX,
@@ -48,17 +47,7 @@ import {
 } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 
-import {
-    CHART_PALETTE,
-    ColumnChart,
-    DonutChart,
-    FunnelChart,
-    GaugeChart,
-    PieChart,
-    StackedBarChart,
-    TrendChart,
-    type TrendPoint,
-} from '@/components/sigap/charts';
+import { ColumnChart, DonutChart, FunnelChart, GaugeChart, PieChart, StackedBarChart, TrendChart, type TrendPoint } from '@/components/sigap/charts';
 import { DataTable, type DataTableColumn } from '@/components/sigap/data-table';
 import ProvinceMap, { TooltipRow } from '@/components/sigap/province-map';
 import { Button } from '@/components/ui/button';
@@ -90,6 +79,8 @@ type Sumbu = 'kategori' | 'kawasan' | 'kanal' | 'petugas';
 interface Metrics {
     counts: Record<StatusKey, number>;
     total: number;
+    /** Jumlah pelapor berbeda (akun, NIK, surel, atau telepon). */
+    pelapor: number;
     ews: number;
     selesai_sla: number;
     tepat: number;
@@ -116,8 +107,16 @@ interface OverdueItem {
     lewat_menit: number;
 }
 
+interface IkmTahunan {
+    tahun: { tahun: number; indeks: number | null; mutu: { huruf: string; mutu: string } | null; responden: number }[];
+    unsur_tahun: number | null;
+    unsur: { kode: string; aspek: string; rata: number | null }[];
+}
+
 interface Rekap {
     total: number;
+    pelapor: number;
+    ikm_tahunan: IkmTahunan;
     alur: {
         pintu: { key: string; label: string; total: number }[];
         tahap: Record<StatusKey, { jumlah: number; ews: number; tepat_waktu?: number }>;
@@ -234,11 +233,14 @@ const OPEN_STAGES: { key: StatusKey; desc: string; icon: LucideIcon }[] = [
 ];
 
 const SUMBU: { key: Sumbu; label: string; title: string; column: string }[] = [
-    { key: 'kategori', label: 'Kategori', title: 'Kategori aduan × tahap penanganan', column: 'Kategori' },
-    { key: 'kawasan', label: 'Provinsi', title: 'Provinsi asal × tahap penanganan', column: 'Provinsi' },
-    { key: 'kanal', label: 'Kanal', title: 'Kanal masuk × tahap penanganan', column: 'Kanal' },
-    { key: 'petugas', label: 'Petugas', title: 'Petugas × tahap penanganan', column: 'Petugas' },
+    { key: 'kanal', label: 'Kanal layanan', title: 'Rekap per kanal layanan', column: 'Kanal layanan' },
+    { key: 'kategori', label: 'Kategori', title: 'Rekap per kategori', column: 'Kategori' },
+    { key: 'kawasan', label: 'Provinsi', title: 'Rekap per provinsi asal', column: 'Provinsi' },
+    { key: 'petugas', label: 'Petugas', title: 'Rekap per petugas', column: 'Petugas' },
 ];
+
+/** Saringan yang bisa dipasang dengan klik dan berlaku untuk seluruh dashboard. */
+const DRILL_KEYS = ['kanal', 'category_id', 'provinsi', 'petugas'] as const;
 
 /** Ikon baris matriks: slug kategori, kunci kanal, atau jenis baris. */
 const ROW_ICON: Record<string, LucideIcon> = {
@@ -310,7 +312,16 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
     // Wilayah = provinsi asal pengaduan (dipilih warga), bukan kawasan tugas admin.
     const regionName = filters.provinsi || 'Semua provinsi';
 
-    const extraChips = chips.filter((c) => ['kanal', 'petugas', 'ews'].includes(c.key));
+    const extraChips = chips.filter((c) => c.key === 'ews');
+    const drillChips = chips.filter((c) => (DRILL_KEYS as readonly string[]).includes(c.key));
+
+    /** Klik baris rekap: pasang saringan, klik lagi untuk melepas. */
+    const isPicked = (param: Record<string, string> | null) => !!param && Object.entries(param).every(([k, v]) => filters[k] === v);
+    const pick = (param: Record<string, string> | null) => {
+        if (!param) return;
+        const off = Object.fromEntries(Object.keys(param).map((k) => [k, '']));
+        visit(isPicked(param) ? off : { ...param, ...(param.provinsi ? { region_id: '' } : {}) });
+    };
 
     const columns: DataTableColumn<TicketRow>[] = [
         {
@@ -387,7 +398,7 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
     return (
         <AdminLayout
             title="Matriks Rekapitulasi"
-            subtitle="Rekap tiket per tahap penanganan, kategori, tingkat dampak & SLA, kanal masuk, dan provinsi asal pengaduan — sesuai Pedoman Layanan Contact Center."
+            subtitle="Rekap pengaduan per periode. Klik nama kanal, kategori, provinsi, atau petugas untuk menyaring seluruh halaman."
             actions={
                 <div className="flex flex-wrap items-center gap-2 print:hidden">
                     <Select value={periode.value} onValueChange={(v) => visit({ periode: v })}>
@@ -435,6 +446,48 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                     Periode: <strong>{periode.label}</strong> · Provinsi: <strong>{regionName}</strong>
                 </p>
 
+                {drillChips.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--adm-border)] bg-[var(--adm-surface-2)] px-4 py-3 text-sm print:hidden">
+                        <span className="font-semibold text-[var(--adm-text)]">Disaring:</span>
+                        {drillChips.map((c) => (
+                            <button
+                                key={c.key}
+                                type="button"
+                                onClick={() => visit({ [c.key]: '', ...(c.key === 'provinsi' ? { region_id: '' } : {}) })}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--adm-border-strong)] bg-[var(--acd-surface,#fff)] px-3 py-1 text-xs font-medium hover:bg-[var(--adm-surface-2)]"
+                            >
+                                {c.label}
+                                <X className="h-3.5 w-3.5" aria-label="Lepas saringan" />
+                            </button>
+                        ))}
+                        <button
+                            type="button"
+                            onClick={() => visit({ kanal: '', category_id: '', provinsi: '', region_id: '', petugas: '' })}
+                            className="ml-auto text-xs font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline"
+                        >
+                            Lepas semua
+                        </button>
+                    </div>
+                )}
+
+                <KpiRow
+                    kpi={rekap.kpi}
+                    total={rekap.total}
+                    pelapor={rekap.pelapor}
+                    counts={rekap.matriks.total.counts}
+                    periodeSemua={periode.value === 'semua'}
+                    disaring={drillChips.length > 0}
+                />
+
+                <MatrixCard
+                    matriks={rekap.matriks}
+                    isEmpty={isEmpty}
+                    sumbuUrl={(s) => matriksUrl({ sumbu: s })}
+                    ticketUrl={ticketUrl}
+                    isPicked={isPicked}
+                    onPick={pick}
+                />
+
                 <FlowCard
                     rekap={rekap}
                     periode={periode}
@@ -442,26 +495,16 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                     stageUrl={(s) => matriksUrl({ status: s }, '#daftar-tiket')}
                 />
 
-                <KpiRow kpi={rekap.kpi} counts={rekap.matriks.total.counts} periodeSemua={periode.value === 'semua'} />
-
-                <ProvinceMapCard
-                    rows={rekap.provinsi}
-                    periode={periode.label}
-                    selected={filters.provinsi || null}
-                    onSelect={(p) => visit({ provinsi: p === filters.provinsi ? '' : p, region_id: '' })}
-                    onReset={() => visit({ provinsi: '' })}
-                />
-
                 {!isEmpty && (
                     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-[1.6fr_1fr_1fr]">
                         <Card className="p-5 md:p-6 lg:col-span-2 xl:col-span-1">
-                            <CardHeading eyebrow="Tren" title={`Tiket masuk vs selesai per ${rekap.tren.satuan}`} />
+                            <CardHeading eyebrow="Tren" title={`Masuk dan selesai per ${rekap.tren.satuan}`} />
                             <div className="mt-4">
                                 <TrendChart points={rekap.tren.titik} unit={rekap.tren.satuan} />
                             </div>
                         </Card>
                         <Card className="p-5 md:p-6">
-                            <CardHeading eyebrow="Komposisi" title="Status tiket" />
+                            <CardHeading eyebrow="Status" title="Komposisi status" />
                             <div className="mt-4">
                                 <DonutChart
                                     centerLabel="tiket"
@@ -475,30 +518,24 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                                 />
                             </div>
                         </Card>
-                        <Card className="p-5 md:p-6">
-                            <CardHeading eyebrow="Kategori" title="Tiket per kategori" />
-                            <div className="mt-4">
-                                <BarList rows={rekap.kategori} color="var(--adm-info)" icon={() => Tag} />
-                                <TotalLine total={rekap.total} />
-                            </div>
-                        </Card>
+                        <DampakPieCard rows={rekap.dampak} />
                     </div>
                 )}
 
-                {!isEmpty && (
-                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
-                        <KanalCard rows={rekap.kanal} />
-                        <DampakPieCard rows={rekap.dampak} />
-                        <KinerjaCard kpi={rekap.kpi} survei={rekap.survei} />
-                    </div>
-                )}
+                <ProvinceMapCard
+                    rows={rekap.provinsi}
+                    periode={periode.label}
+                    selected={filters.provinsi || null}
+                    onSelect={(p) => visit({ provinsi: p === filters.provinsi ? '' : p, region_id: '' })}
+                    onReset={() => visit({ provinsi: '' })}
+                />
+
+                <KepuasanCard survei={rekap.survei} tahunan={rekap.ikm_tahunan} periode={periode.label} />
 
                 <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
                     <LayananCard layanan={rekap.layanan} tanpa={rekap.alur.tanpa_tiket} periode={periode.label} />
                     {!isEmpty && <PetugasCard rows={rekap.petugas} ticketUrl={ticketUrl} />}
                 </div>
-
-                <MatrixCard matriks={rekap.matriks} isEmpty={isEmpty} sumbuUrl={(s) => matriksUrl({ sumbu: s })} ticketUrl={ticketUrl} />
 
                 {isEmpty ? (
                     <EmptyPanel rekap={rekap} />
@@ -508,7 +545,6 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                             <ImpactCard rows={rekap.dampak} />
                             <SlaDampakCard rows={rekap.dampak} />
                         </div>
-                        <ProvinsiStatusCard rows={rekap.provinsi} ticketUrl={ticketUrl} />
                         <OverdueCard
                             data={rekap.perlu_tindakan}
                             luarPeriode={rekap.kpi.ews_luar_periode}
@@ -617,7 +653,7 @@ function FlowCard({
     const frasa = periode.value === 'semua' ? 'sepanjang waktu' : periode.bulan_berjalan ? 'bulan ini' : `pada ${periode.label}`;
     const title =
         rekap.total > 0
-            ? `${nf(rekap.total)} tiket ${frasa} — dari pintu masuk sampai tuntas`
+            ? `${nf(rekap.total)} tiket ${frasa}`
             : periode.value === 'semua'
               ? 'Belum ada tiket tercatat'
               : `Belum ada tiket pada ${periode.label}`;
@@ -780,14 +816,30 @@ function TerminalStage({
     );
 }
 
-function KpiRow({ kpi, counts, periodeSemua }: { kpi: Rekap['kpi']; counts: Record<StatusKey, number>; periodeSemua: boolean }) {
+function KpiRow({
+    kpi,
+    total,
+    pelapor,
+    counts,
+    periodeSemua,
+    disaring,
+}: {
+    kpi: Rekap['kpi'];
+    total: number;
+    pelapor: number;
+    counts: Record<StatusKey, number>;
+    periodeSemua: boolean;
+    disaring: boolean;
+}) {
     const ewsHint =
         kpi.ews_luar_periode > 0 && !periodeSemua
-            ? `Tiket berjalan melewati tenggat SLA · +${nf(kpi.ews_luar_periode)} dari periode lain`
-            : 'Tiket berjalan yang melewati tenggat SLA';
+            ? `Belum selesai dan lewat tenggat. +${nf(kpi.ews_luar_periode)} dari periode lain`
+            : 'Belum selesai dan lewat tenggat';
 
     return (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+            <AdminStat label="Laporan masuk" value={nf(total)} unit="tiket" hint={disaring ? 'Sesuai saringan' : 'Dari semua kanal'} icon={Inbox} />
+            <AdminStat label="Jumlah pelapor" value={nf(pelapor)} unit="orang" hint="Satu orang dihitung sekali" icon={Users} />
             <AdminStat
                 label="Tiket berjalan"
                 value={nf(kpi.berjalan)}
@@ -795,27 +847,20 @@ function KpiRow({ kpi, counts, periodeSemua }: { kpi: Rekap['kpi']; counts: Reco
                 hint={`Menunggu ${nf(counts.baru)} · Diverifikasi ${nf(counts.verifikasi)} · Diproses ${nf(counts.diproses)}`}
                 icon={Ticket}
             />
-            <AdminStat label="Peringatan EWS" value={nf(kpi.ews)} unit="lewat tenggat" hint={ewsHint} tone="red" icon={Siren} />
+            <AdminStat label="Lewat tenggat" value={nf(kpi.ews)} unit="tiket" hint={ewsHint} tone="red" icon={Siren} />
             <AdminStat
-                label="SLA terpenuhi"
+                label="Selesai tepat waktu"
                 value={kpi.sla_pct === null ? '—' : `${dec(kpi.sla_pct)}%`}
-                unit={kpi.sla_pct === null ? 'belum ada tiket selesai' : `${nf(kpi.sla_tepat)} dari ${nf(kpi.sla_selesai)}`}
-                hint="Tiket selesai sebelum tenggat"
+                unit={kpi.sla_pct === null ? 'belum ada yang selesai' : `${nf(kpi.sla_tepat)} dari ${nf(kpi.sla_selesai)}`}
+                hint="Selesai sebelum tenggat SLA"
                 tone="green"
                 icon={CircleCheck}
             />
             <AdminStat
-                label="Rata-rata respons awal"
-                value={kpi.respons_jam === null ? '—' : dec(kpi.respons_jam)}
-                unit="jam"
-                hint="Target: 1×24 jam (Kritis) – 5 hari"
-                icon={Timer}
-            />
-            <AdminStat
-                label="Rata-rata penyelesaian"
+                label="Lama penyelesaian"
                 value={kpi.penyelesaian_hari === null ? '—' : dec(kpi.penyelesaian_hari)}
                 unit="hari"
-                hint="Hari kalender; target 3–14 hari kerja sesuai dampak"
+                hint={kpi.respons_jam === null ? 'Rata-rata, hari kalender' : `Rata-rata. Respons pertama ${dec(kpi.respons_jam)} jam`}
                 icon={CalendarCheck}
             />
         </div>
@@ -827,17 +872,21 @@ function MatrixCard({
     isEmpty,
     sumbuUrl,
     ticketUrl,
+    isPicked,
+    onPick,
 }: {
     matriks: Rekap['matriks'];
     isEmpty: boolean;
     sumbuUrl: (s: Sumbu) => string;
     ticketUrl: (param: Record<string, string> | null, status?: StatusKey) => string;
+    isPicked: (param: Record<string, string> | null) => boolean;
+    onPick: (param: Record<string, string> | null) => void;
 }) {
     const sumbu = SUMBU.find((s) => s.key === matriks.sumbu) ?? SUMBU[0];
     // Intensitas warna sel relatif terhadap jumlah terbesar pada kolom tahap yang sama.
     const max = Object.fromEntries(STATUSES.map((s) => [s, Math.max(0, ...matriks.rows.map((r) => r.counts[s]))])) as Record<StatusKey, number>;
     const total = matriks.total;
-    const [view, setView] = useState<'tabel' | 'grafik'>('grafik');
+    const [view, setView] = useState<'tabel' | 'grafik'>('tabel');
 
     return (
         <Card className="overflow-hidden">
@@ -911,11 +960,17 @@ function MatrixCard({
             )}
 
             <div className={cn('overflow-x-auto', view === 'grafik' && 'hidden print:block')}>
-                <table className="w-full min-w-[880px] border-t border-[var(--adm-border)] text-sm">
+                <table className="w-full min-w-[980px] border-t border-[var(--adm-border)] text-sm">
                     <thead className="bg-[var(--adm-surface-2)] text-[11px] font-semibold tracking-[0.06em] text-[var(--adm-text-3)] uppercase">
                         <tr>
                             <th scope="col" className="px-6 py-3 text-left font-semibold">
                                 {sumbu.column}
+                            </th>
+                            <th scope="col" className="px-2 py-3 text-center font-semibold">
+                                Pelapor
+                            </th>
+                            <th scope="col" className="px-2 py-3 text-center font-semibold">
+                                Laporan
                             </th>
                             {STATUSES.map((s) => (
                                 <th key={s} scope="col" className="px-2 py-3 text-center font-semibold">
@@ -923,10 +978,7 @@ function MatrixCard({
                                 </th>
                             ))}
                             <th scope="col" className="px-2 py-3 text-center font-semibold">
-                                Total
-                            </th>
-                            <th scope="col" className="px-2 py-3 text-center font-semibold">
-                                EWS
+                                Lewat tenggat
                             </th>
                             <th scope="col" className="px-6 py-3 text-center font-semibold">
                                 SLA
@@ -936,23 +988,44 @@ function MatrixCard({
                     <tbody className="divide-y divide-[var(--adm-border)]">
                         {matriks.rows.length === 0 && (
                             <tr>
-                                <td colSpan={9} className="px-6 py-8 text-center text-sm text-[var(--adm-text-3)]">
+                                <td colSpan={10} className="px-6 py-8 text-center text-sm text-[var(--adm-text-3)]">
                                     Belum ada tiket pada periode ini.
                                 </td>
                             </tr>
                         )}
                         {matriks.rows.map((row) => {
                             const Icon = ROW_ICON[row.ikon ?? ''] ?? Tag;
+                            const picked = isPicked(row.param);
+                            const name = (
+                                <>
+                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--adm-primary-soft)] text-[var(--acd-link,var(--adm-primary))]">
+                                        <Icon className="h-4 w-4" aria-hidden="true" />
+                                    </span>
+                                    <span className="truncate">{row.label}</span>
+                                </>
+                            );
                             return (
-                                <tr key={row.key || 'kosong'}>
+                                <tr key={row.key || 'kosong'} className={cn(picked && 'bg-[var(--adm-primary-soft)]')}>
                                     <th scope="row" className="px-6 py-2.5 text-left font-semibold text-[var(--adm-text)]">
-                                        <span className="flex items-center gap-3">
-                                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--adm-primary-soft)] text-[var(--acd-link,var(--adm-primary))]">
-                                                <Icon className="h-4 w-4" aria-hidden="true" />
-                                            </span>
-                                            <span className="truncate">{row.label}</span>
-                                        </span>
+                                        {row.param ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => onPick(row.param)}
+                                                aria-pressed={picked}
+                                                title={picked ? 'Lepas saringan' : `Saring dashboard: ${row.label}`}
+                                                className="flex max-w-full items-center gap-3 rounded-md text-left hover:text-[var(--acd-link,var(--adm-primary))] hover:underline"
+                                            >
+                                                {name}
+                                                {picked && <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                                            </button>
+                                        ) : (
+                                            <span className="flex items-center gap-3">{name}</span>
+                                        )}
                                     </th>
+                                    <td className="px-2 py-2.5 text-center font-semibold tabular-nums">{nf(row.pelapor)}</td>
+                                    <td className="px-2 py-2.5 text-center font-[family-name:var(--font-heading)] text-base font-bold tabular-nums">
+                                        {nf(row.total)}
+                                    </td>
                                     {STATUSES.map((s) => (
                                         <td key={s} className="px-2 py-2.5 text-center">
                                             <MatrixCell
@@ -964,9 +1037,6 @@ function MatrixCard({
                                             />
                                         </td>
                                     ))}
-                                    <td className="px-2 py-2.5 text-center font-[family-name:var(--font-heading)] text-base font-bold tabular-nums">
-                                        {nf(row.total)}
-                                    </td>
                                     <td className="px-2 py-2.5 text-center">
                                         {row.ews > 0 ? (
                                             <span className="inline-flex items-center gap-1 rounded-md bg-[var(--adm-danger-soft)] px-2 py-1 text-xs font-bold text-[var(--adm-danger)]">
@@ -988,6 +1058,10 @@ function MatrixCard({
                             <th scope="row" className="px-6 py-3 text-left text-[var(--adm-text)]">
                                 Total
                             </th>
+                            <td className="px-2 py-3 text-center tabular-nums">{nf(total.pelapor)}</td>
+                            <td className="px-2 py-3 text-center font-[family-name:var(--font-heading)] text-base font-bold tabular-nums">
+                                {nf(total.total)}
+                            </td>
                             {STATUSES.map((s) => (
                                 <td
                                     key={s}
@@ -997,9 +1071,6 @@ function MatrixCard({
                                     {nf(total.counts[s])}
                                 </td>
                             ))}
-                            <td className="px-2 py-3 text-center font-[family-name:var(--font-heading)] text-base font-bold tabular-nums">
-                                {nf(total.total)}
-                            </td>
                             <td
                                 className="px-2 py-3 text-center font-[family-name:var(--font-mono)] tabular-nums"
                                 style={{ color: total.ews > 0 ? 'var(--adm-danger)' : 'var(--adm-text-3)' }}
@@ -1017,8 +1088,8 @@ function MatrixCard({
                 <p className="flex items-center gap-2 border-t border-[var(--adm-border)] px-6 py-3 text-xs text-[var(--adm-text-3)]">
                     <MousePointerClick className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     {view === 'grafik'
-                        ? `Klik nama ${sumbu.label.toLowerCase()} untuk membuka tiketnya. Klik label status di atas grafik untuk menyembunyikan/menampilkan tahap.`
-                        : `Klik angka di sel untuk membuka daftar tiket dengan saringan ${sumbu.label.toLowerCase()} + status tersebut. Intensitas warna mengikuti jumlah tiket. SLA = tiket selesai sebelum tenggat.`}
+                        ? `Klik nama ${sumbu.label.toLowerCase()} untuk membuka tiketnya.`
+                        : `Klik nama ${sumbu.label.toLowerCase()} untuk menyaring seluruh halaman. Klik angka untuk membuka daftar tiketnya. SLA: selesai sebelum tenggat.`}
                 </p>
             )}
         </Card>
@@ -1067,7 +1138,7 @@ function SlaBar({ pct }: { pct: number | null }) {
 function ImpactCard({ rows }: { rows: Rekap['dampak'] }) {
     return (
         <Card className="flex flex-col p-5 md:p-6">
-            <CardHeading eyebrow="Tingkat dampak × SLA" title="Target Pedoman Layanan Contact Center" />
+            <CardHeading eyebrow="Tingkat dampak" title="Target SLA per tingkat dampak" />
             <div className="-mx-1 mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel target SLA per dampak">
                 <table className="w-full min-w-[480px] text-sm">
                     <thead className="bg-[var(--adm-surface-2)] text-[11px] font-semibold tracking-[0.06em] text-[var(--adm-text-3)] uppercase">
@@ -1118,68 +1189,6 @@ function ImpactCard({ rows }: { rows: Rekap['dampak'] }) {
     );
 }
 
-function BarList({
-    rows,
-    color,
-    icon,
-}: {
-    rows: { key: string; label: string; total: number; ews?: number }[];
-    color: string;
-    icon: (key: string) => LucideIcon;
-}) {
-    const max = Math.max(1, ...rows.map((r) => r.total));
-    return (
-        <ul className="space-y-3.5">
-            {rows.map((r) => {
-                const Icon = icon(r.key);
-                return (
-                    <li key={r.key}>
-                        <div className="flex items-center gap-2 text-[13px]">
-                            <Icon className="h-4 w-4 shrink-0 text-[var(--adm-text-2)]" aria-hidden="true" />
-                            <span className="min-w-0 flex-1 truncate text-[var(--adm-text)]">{r.label}</span>
-                            {r.ews !== undefined && r.ews > 0 && (
-                                <span
-                                    className="flex items-center gap-0.5 text-[11px] font-semibold text-[var(--adm-danger)]"
-                                    title={`${r.ews} lewat tenggat`}
-                                >
-                                    <Siren className="h-3 w-3" aria-hidden="true" /> {nf(r.ews)}
-                                </span>
-                            )}
-                            <span className="font-semibold tabular-nums">{nf(r.total)}</span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 rounded-full bg-[var(--acd-muted-2,#e6ebf0)]">
-                            <div className="h-full rounded-full" style={{ width: `${(r.total / max) * 100}%`, backgroundColor: color }} />
-                        </div>
-                    </li>
-                );
-            })}
-        </ul>
-    );
-}
-
-function TotalLine({ total }: { total: number }) {
-    return (
-        <div className="mt-4 flex justify-between border-t border-[var(--adm-border)] pt-3 text-sm font-semibold">
-            <span>Total</span>
-            <span className="tabular-nums">{nf(total)}</span>
-        </div>
-    );
-}
-
-function KanalCard({ rows }: { rows: Rekap['kanal'] }) {
-    return (
-        <Card className="p-5 md:p-6">
-            <CardHeading eyebrow="Kanal masuk" title="Dari mana tiket datang" />
-            <div className="mt-4">
-                <PieChart
-                    label="Tiket per kanal masuk"
-                    slices={rows.map((r, i) => ({ key: r.key, label: r.label, value: r.total, color: CHART_PALETTE[i % CHART_PALETTE.length] }))}
-                />
-            </div>
-        </Card>
-    );
-}
-
 /** Warna dampak mengikuti ImpactBadge (kritis merah, tinggi kuning, sedang biru, rendah netral). */
 const IMPACT_COLOR: Record<string, string> = {
     kritis: 'var(--adm-danger)',
@@ -1191,7 +1200,7 @@ const IMPACT_COLOR: Record<string, string> = {
 function DampakPieCard({ rows }: { rows: Rekap['dampak'] }) {
     return (
         <Card className="p-5 md:p-6">
-            <CardHeading eyebrow="Tingkat dampak" title="Komposisi dampak aduan" />
+            <CardHeading eyebrow="Dampak" title="Tingkat dampak aduan" />
             <div className="mt-4">
                 <PieChart
                     label="Tiket per tingkat dampak"
@@ -1202,73 +1211,117 @@ function DampakPieCard({ rows }: { rows: Rekap['dampak'] }) {
     );
 }
 
-function KinerjaCard({ kpi, survei }: { kpi: Rekap['kpi']; survei: Rekap['survei'] }) {
+/** Rentang mutu pelayanan Permenpan RB 14/2017. */
+const MUTU = [
+    { huruf: 'A', label: 'Sangat baik', rentang: '88,31–100' },
+    { huruf: 'B', label: 'Baik', rentang: '76,61–88,30' },
+    { huruf: 'C', label: 'Kurang baik', rentang: '65,00–76,60' },
+    { huruf: 'D', label: 'Tidak baik', rentang: '25,00–64,99' },
+];
+
+/**
+ * Survei kepuasan masyarakat (9 unsur SKM, Permenpan RB 14/2017): IKM periode
+ * terpilih, IKM per tahun, nilai per unsur, dan kepuasan chat tanpa tiket.
+ */
+function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; tahunan: IkmTahunan; periode: string }) {
     return (
-        <Card className="flex flex-col p-5 md:p-6 lg:col-span-2 xl:col-span-1">
-            <CardHeading eyebrow="Kinerja layanan" title="Kepatuhan SLA & kepuasan" />
-            <div className="mt-5 grid flex-1 grid-cols-2 content-center gap-4">
-                <GaugeChart
-                    value={kpi.sla_pct}
-                    display={kpi.sla_pct === null ? '—' : `${dec(kpi.sla_pct)}%`}
-                    label="SLA terpenuhi"
-                    caption={`${nf(kpi.sla_tepat)} dari ${nf(kpi.sla_selesai)} tiket selesai`}
-                    good={85}
-                    warn={60}
-                />
-                <GaugeChart
-                    value={survei.indeks}
-                    display={survei.indeks === null ? '—' : dec(survei.indeks)}
-                    label="Indeks kepuasan (IKM)"
-                    caption={
-                        survei.indeks === null || survei.mutu === null
-                            ? 'Belum ada survei'
-                            : `Mutu ${survei.mutu.huruf} · ${nf(survei.responden)} dari ${nf(survei.selesai)} tiket selesai`
-                    }
-                    good={88.31}
-                    warn={76.61}
-                />
-            </div>
-            {survei.responden > 0 && (
-                <ul
-                    className="mt-5 space-y-1.5 border-t border-[var(--adm-border)] pt-4 text-[13px]"
-                    aria-label="Rata-rata jawaban per unsur SKM, skala 1 sampai 4"
-                >
-                    {survei.aspek.map((a) => (
-                        <li key={a.kode} className="flex items-center justify-between gap-3">
-                            <span className="text-[var(--adm-text-2)]">
-                                <span className="mr-1.5 font-semibold tabular-nums">{a.kode}</span>
-                                {a.aspek}
-                            </span>
-                            <span
-                                className={cn(
-                                    'font-semibold tabular-nums',
-                                    a.rata !== null && a.rata < 2.6 ? 'text-[var(--adm-danger)]' : 'text-[var(--adm-text)]',
-                                )}
-                            >
-                                {a.rata === null ? '—' : dec(a.rata)}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-            )}
-            {(survei.chat.responden > 0 || survei.lama > 0) && (
-                <dl className="mt-4 space-y-1 border-t border-[var(--adm-border)] pt-3 text-[13px]">
-                    {survei.chat.responden > 0 && (
-                        <div className="flex items-center justify-between gap-3">
-                            <dt className="text-[var(--adm-text-2)]">Kepuasan chat tanpa tiket (tidak masuk IKM)</dt>
-                            <dd className="font-semibold text-[var(--adm-text)] tabular-nums">
-                                {survei.chat.persen === null ? '—' : `${dec(survei.chat.persen)}% puas`}
-                                <span className="ml-1 font-normal text-[var(--adm-text-3)]">({nf(survei.chat.responden)})</span>
-                            </dd>
+        <Card className="p-5 md:p-6">
+            <CardHeading eyebrow="Survei kepuasan masyarakat" title="Indeks Kepuasan Masyarakat (IKM)" />
+            <p className="mt-1 text-[13px] text-[var(--adm-text-3)]">9 unsur SKM sesuai Permenpan RB No. 14 Tahun 2017, skala 1 sampai 4.</p>
+            <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+                <div className="flex flex-col gap-4">
+                    <GaugeChart
+                        value={survei.indeks}
+                        display={survei.indeks === null ? '—' : dec(survei.indeks)}
+                        label={`IKM ${periode}`}
+                        caption={
+                            survei.indeks === null || survei.mutu === null
+                                ? 'Belum ada survei'
+                                : `Mutu ${survei.mutu.huruf} (${survei.mutu.mutu}) · ${nf(survei.responden)} dari ${nf(survei.selesai)} tiket selesai`
+                        }
+                        good={88.31}
+                        warn={76.61}
+                    />
+                    {tahunan.tahun.length > 0 && (
+                        <dl className="space-y-1.5 border-t border-[var(--adm-border)] pt-3 text-[13px]">
+                            {tahunan.tahun.map((y) => (
+                                <div key={y.tahun} className="flex items-center justify-between gap-3">
+                                    <dt className="text-[var(--adm-text-2)]">IKM tahun {y.tahun}</dt>
+                                    <dd className="font-semibold text-[var(--adm-text)] tabular-nums">
+                                        {y.indeks === null ? '—' : `${dec(y.indeks)}${y.mutu ? ` · ${y.mutu.huruf}` : ''}`}
+                                        <span className="ml-1 font-normal text-[var(--adm-text-3)]">({nf(y.responden)})</span>
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                    )}
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-[var(--adm-border)] pt-3 text-xs text-[var(--adm-text-3)]">
+                        {MUTU.map((m) => (
+                            <div key={m.huruf} className="flex gap-1.5">
+                                <dt className="font-bold text-[var(--adm-text)]">{m.huruf}</dt>
+                                <dd className="whitespace-nowrap tabular-nums">{m.rentang}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </div>
+                <div>
+                    <p className="text-[13px] font-semibold text-[var(--adm-text)]">Nilai per unsur · {periode}</p>
+                    {survei.responden === 0 ? (
+                        <p className="mt-3 text-sm text-[var(--adm-text-3)]">Belum ada survei pada periode ini.</p>
+                    ) : (
+                        <ul className="mt-3 space-y-2.5" aria-label="Rata-rata per unsur SKM, skala 1 sampai 4">
+                            {survei.aspek.map((a) => (
+                                <li key={a.kode} className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.75rem] items-center gap-3 text-[13px]">
+                                    <span className="font-semibold text-[var(--adm-text-3)] tabular-nums">{a.kode}</span>
+                                    <span className="min-w-0">
+                                        <span className="block truncate text-[var(--adm-text)]" title={a.aspek}>
+                                            {a.aspek}
+                                        </span>
+                                        <span
+                                            className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[var(--acd-muted-2,#e6ebf0)]"
+                                            aria-hidden="true"
+                                        >
+                                            <span
+                                                className="block h-full rounded-full"
+                                                style={{
+                                                    width: `${a.rata === null ? 0 : (a.rata / 4) * 100}%`,
+                                                    backgroundColor: a.rata !== null && a.rata < 2.6 ? 'var(--adm-danger)' : 'var(--adm-info)',
+                                                }}
+                                            />
+                                        </span>
+                                    </span>
+                                    <span
+                                        className={cn(
+                                            'text-right font-semibold tabular-nums',
+                                            a.rata !== null && a.rata < 2.6 ? 'text-[var(--adm-danger)]' : 'text-[var(--adm-text)]',
+                                        )}
+                                    >
+                                        {a.rata === null ? '—' : dec(a.rata)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {(survei.chat.responden > 0 || survei.lama > 0) && (
+                        <div className="mt-4 space-y-1 border-t border-[var(--adm-border)] pt-3 text-[13px]">
+                            {survei.chat.responden > 0 && (
+                                <p className="flex items-center justify-between gap-3">
+                                    <span className="text-[var(--adm-text-2)]">Kepuasan chat tanpa tiket (di luar IKM)</span>
+                                    <span className="font-semibold text-[var(--adm-text)] tabular-nums">
+                                        {survei.chat.persen === null ? '—' : `${dec(survei.chat.persen)}% puas`}
+                                        <span className="ml-1 font-normal text-[var(--adm-text-3)]">({nf(survei.chat.responden)})</span>
+                                    </span>
+                                </p>
+                            )}
+                            {survei.lama > 0 && (
+                                <p className="text-xs text-[var(--adm-text-3)]">
+                                    {nf(survei.lama)} survei dengan kuesioner lama tidak ikut dihitung.
+                                </p>
+                            )}
                         </div>
                     )}
-                    {survei.lama > 0 && (
-                        <p className="text-xs text-[var(--adm-text-3)]">
-                            {nf(survei.lama)} survei versi lama tidak dihitung karena unsurnya berbeda dari 9 unsur SKM resmi.
-                        </p>
-                    )}
-                </dl>
-            )}
+                </div>
+            </div>
         </Card>
     );
 }
@@ -1302,8 +1355,6 @@ function SlaDampakCard({ rows }: { rows: Rekap['dampak'] }) {
     );
 }
 
-const PROVINSI_TOP = 10;
-
 /** Warna corong layanan (terang & gelap): TARA hijau, petugas biru, hasil petugas dari palet grafik. */
 const LAYANAN_COLOR: Record<string, string> = {
     tara: 'var(--adm-success)',
@@ -1322,14 +1373,12 @@ function LayananCard({ layanan, tanpa, periode }: { layanan: Rekap['layanan']; t
 
     return (
         <Card className="p-5 md:p-6">
-            <CardHeading eyebrow="Layanan Contact Center" title="Corong layanan TARA">
+            <CardHeading eyebrow="Layanan Contact Center" title="Layanan chat TARA">
                 <Link href="/admin/chat" className="text-[13px] font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline print:hidden">
                     Buka Pesan Masuk
                 </Link>
             </CardHeading>
-            <p className="mt-1 text-[13px] text-[var(--adm-text-2)]">
-                Ke mana percakapan warga berakhir · {periode}. Semua percakapan, tidak dibatasi provinsi.
-            </p>
+            <p className="mt-1 text-[13px] text-[var(--adm-text-2)]">Hasil akhir percakapan warga · {periode}. Tidak ikut saringan di atas.</p>
             <div className="mt-5">
                 <FunnelChart
                     total={layanan.percakapan}
@@ -1430,47 +1479,6 @@ function PetugasCard({ rows, ticketUrl }: { rows: StaffRow[]; ticketUrl: (param:
     );
 }
 
-function ProvinsiStatusCard({ rows, ticketUrl }: { rows: ProvinceRow[]; ticketUrl: (param: Record<string, string> | null) => string }) {
-    const [all, setAll] = useState(false);
-    const sorted = [...rows].sort((a, b) => b.total - a.total);
-    const shown = all ? sorted : sorted.slice(0, PROVINSI_TOP);
-
-    return (
-        <Card className="p-5 md:p-6">
-            <CardHeading eyebrow="Wilayah asal pengaduan" title="Status penanganan per provinsi">
-                <Link
-                    href="/admin/kawasan"
-                    className="text-[13px] font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline print:hidden"
-                >
-                    Sebaran Wilayah lengkap
-                </Link>
-            </CardHeading>
-            <div className="mt-4">
-                <StackedBarChart
-                    label="Status penanganan per provinsi"
-                    series={STATUSES.map((st) => ({ key: st, label: STATUS_LABEL[st], color: TONE[st] }))}
-                    rows={shown.map((r) => ({
-                        key: r.provinsi,
-                        label: r.provinsi,
-                        values: r.counts,
-                        // Baris "Tanpa provinsi" (tiket internal / lama) tidak punya saringan provinsi.
-                        href: (PROVINCE_OPTIONS as readonly string[]).includes(r.provinsi) ? ticketUrl({ provinsi: r.provinsi }) : null,
-                    }))}
-                />
-                {sorted.length > PROVINSI_TOP && (
-                    <button
-                        type="button"
-                        onClick={() => setAll((v) => !v)}
-                        className="mt-4 text-[13px] font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline print:hidden"
-                    >
-                        {all ? `Tampilkan ${PROVINSI_TOP} teratas` : `Tampilkan semua ${sorted.length} provinsi`}
-                    </button>
-                )}
-            </div>
-        </Card>
-    );
-}
-
 /** Peta sebaran pengaduan per provinsi; klik provinsi menyaring seluruh dashboard. */
 function ProvinceMapCard({
     rows,
@@ -1489,11 +1497,11 @@ function ProvinceMapCard({
 
     return (
         <Card className="p-5 md:p-6">
-            <CardHeading eyebrow="Peta wilayah" title="Sebaran Pengaduan per Wilayah">
+            <CardHeading eyebrow="Peta wilayah" title="Sebaran per provinsi">
                 <p className="text-xs text-[var(--adm-text-2)]">{periode}</p>
             </CardHeading>
             <p className="mt-1 text-sm text-[var(--adm-text-2)]">
-                {onSelect ? 'Klik provinsi untuk memfilter dashboard.' : 'Sebaran pengaduan per provinsi asal.'}
+                {onSelect ? 'Klik provinsi untuk menyaring halaman.' : 'Sebaran pengaduan per provinsi asal.'}
             </p>
             <div className="mt-4 mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--adm-text)]">
                 <MapPin className="h-4 w-4 text-[var(--adm-accent)]" aria-hidden="true" />
@@ -1684,11 +1692,11 @@ function EmptyPanel({ rekap }: { rekap: Rekap }) {
                     <Inbox className="h-6 w-6" aria-hidden="true" />
                 </span>
                 <div>
-                    <h2 className="text-lg font-bold text-[var(--adm-text)]">Matriks akan terisi otomatis begitu tiket pertama tercatat</h2>
+                    <h2 className="text-lg font-bold text-[var(--adm-text)]">Belum ada tiket pada periode ini</h2>
                     <p className="mt-1 text-sm text-[var(--adm-text-2)]">
                         {tara > 0 || rujukan > 0
-                            ? `Belum ada aduan yang menjadi tiket pada periode ini. TARA sudah melayani ${nf(tara)} percakapan dan ${nf(rujukan)} rujukan ke portal instansi — itu tercatat di Pesan Masuk & Rujukan, bukan di matriks tiket.`
-                            : 'Belum ada aduan yang menjadi tiket pada periode ini, dan belum ada percakapan TARA maupun rujukan portal yang tercatat.'}
+                            ? `Belum ada aduan yang dijadikan tiket. TARA sudah melayani ${nf(tara)} percakapan dan ${nf(rujukan)} rujukan ke portal instansi. Angka itu ada di Pesan Masuk dan Rujukan.`
+                            : 'Belum ada tiket, percakapan TARA, atau rujukan pada periode ini.'}
                     </p>
                 </div>
             </div>

@@ -32,11 +32,17 @@ class MatrixService
 {
     /** Sumbu baris matriks yang didukung. */
     public const SUMBU = [
+        'kanal' => 'Kanal layanan',
         'kategori' => 'Kategori',
         'kawasan' => 'Provinsi',
-        'kanal' => 'Kanal',
         'petugas' => 'Petugas',
     ];
+
+    /**
+     * Kunci pelapor untuk menghitung orang, bukan tiket: akun warga, lalu NIK
+     * (hash), surel, telepon; tiket tanpa identitas dihitung satu pelapor.
+     */
+    private const PELAPOR_SQL = "COALESCE('u' || tickets.reporter_id, 'n' || tickets.reporter_nik_hash, 'e' || LOWER(tickets.reporter_email), 'p' || tickets.reporter_phone, 't' || tickets.id)";
 
     /** Batas baris kartu "Perlu tindakan". */
     public const OVERDUE_LIMIT = 8;
@@ -68,6 +74,7 @@ class MatrixService
 
         return [
             'total' => $all['total'],
+            'pelapor' => $all['pelapor'],
             'alur' => [
                 'pintu' => $this->pintu($byKanal),
                 'tahap' => $this->stages($period, $all, $now),
@@ -98,6 +105,8 @@ class MatrixService
             'kategori' => $this->categoryRows($this->aggregate($period, 'tickets.category_id', $now)),
             'tren' => $this->trend($scope, $range),
             'survei' => $this->survey($period, $counts['selesai'], $range),
+            // IKM per tahun (seluruh tiket publik), dulu tampil di halaman Data.
+            'ikm_tahunan' => SurveyQuestionnaire::publicSummary(),
             'perlu_tindakan' => [
                 'total' => $all['ews'],
                 'items' => $this->overdueItems($period, $now),
@@ -152,6 +161,7 @@ class MatrixService
         $columns[] = "SUM(CASE WHEN tickets.status = '{$done}' AND tickets.sla_due_at IS NOT NULL THEN 1 ELSE 0 END) as finished";
         $columns[] = "SUM(CASE WHEN tickets.status = '{$done}' AND tickets.sla_due_at IS NOT NULL AND tickets.resolved_at IS NOT NULL AND tickets.resolved_at <= tickets.sla_due_at THEN 1 ELSE 0 END) as met";
         $columns[] = 'COUNT(*) as total';
+        $columns[] = 'COUNT(DISTINCT '.self::PELAPOR_SQL.') as pelapor';
 
         $select = implode(', ', $columns);
         $base = (clone $query)->reorder()->toBase();
@@ -179,6 +189,7 @@ class MatrixService
         return [
             'counts' => $counts,
             'total' => (int) ($row->total ?? 0),
+            'pelapor' => (int) ($row->pelapor ?? 0),
             'ews' => (int) ($row->ews ?? 0),
             'selesai_sla' => $finished,
             'tepat' => $met,

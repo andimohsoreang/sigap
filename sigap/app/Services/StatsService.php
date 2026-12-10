@@ -6,7 +6,6 @@ use App\Enums\TicketStatus;
 use App\Models\Category;
 use App\Models\Channel;
 use App\Models\Ticket;
-use App\Support\SurveyQuestionnaire;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -78,8 +77,6 @@ class StatsService
             'by_category' => $byCategory,
             'by_channel' => $byChannel,
             'sla_pct' => $this->slaPercentage($public),
-            // Wajib diumumkan (Permenpan RB 14/2017): IKM 9 unsur per tahun.
-            'ikm' => SurveyQuestionnaire::publicSummary(),
             'ews' => $this->overdueCount($public),
             'kanal_count' => Channel::query()->count(),
         ];

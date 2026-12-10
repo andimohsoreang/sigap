@@ -11,13 +11,11 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Modules\Assistant\TicketLookup;
 use App\Modules\ContactCenter\ChatService;
-use App\Services\StatsService;
 use App\Services\TicketService;
 use App\Support\ChatSatisfaction;
 use App\Support\SurveyQuestionnaire;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -72,12 +70,16 @@ class SurveiKepuasanSkmTest extends TestCase
         $this->assertSame('Kemudahan menyampaikan', $described['aspek'][0]['aspek']);
         $this->assertSame('Tidak mudah', $described['aspek'][0]['jawaban']);
 
-        Cache::forget(StatsService::PUBLIC_CACHE_KEY);
-        $this->get('/tentang')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('stats.ikm.tahun.0.indeks', 100)
-            ->where('stats.ikm.tahun.0.responden', 1)
-            ->where('stats.ikm.tahun.0.mutu.huruf', 'A')
-            ->where('stats.ikm.unsur.3', ['kode' => 'U4', 'aspek' => 'Biaya/tarif', 'rata' => 4]));
+        // IKM per tahun kini ada di dashboard admin (halaman Data publik dihapus).
+        $this->get('/tentang')->assertRedirect('/');
+        $this->actingAs(User::factory()->admin(UserRole::SuperAdmin)->create())->get('/admin/matriks?periode=semua')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rekap.ikm_tahunan.tahun.0.indeks', 100)
+                ->where('rekap.ikm_tahunan.tahun.0.responden', 1)
+                ->where('rekap.ikm_tahunan.tahun.0.mutu.huruf', 'A')
+                ->where('rekap.ikm_tahunan.unsur.3', ['kode' => 'U4', 'aspek' => 'Biaya/tarif', 'rata' => 4])
+                ->where('rekap.survei.responden', 1)
+                ->where('rekap.survei.lama', 1));
     }
 
     public function test_closing_a_chat_without_ticket_asks_satisfaction_once(): void

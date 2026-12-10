@@ -35,7 +35,6 @@ class PublicPagesTest extends TestCase
     public function test_public_static_pages_render(): void
     {
         foreach ([
-            '/tentang' => 'public/tentang',
             '/katalog' => 'public/katalog',
             '/peta' => 'public/peta',
             '/lacak' => 'public/lacak',

@@ -7,14 +7,13 @@ import { cn } from '@/lib/utils';
 
 /** Header beranda baru & halaman Chat TARA (desain pen.dev). */
 
-export type TaraNav = 'beranda' | 'chat' | 'lacak' | 'katalog' | 'peta' | 'data' | 'panduan';
+export type TaraNav = 'beranda' | 'chat' | 'lacak' | 'katalog' | 'peta' | 'panduan';
 
 const NAV: { key: TaraNav; label: string; href: string }[] = [
     { key: 'beranda', label: 'Beranda', href: '/' },
     { key: 'lacak', label: 'Lacak Tiket', href: '/lacak' },
     { key: 'katalog', label: 'Katalog Pengaduan', href: '/katalog' },
     { key: 'peta', label: 'Peta Wilayah', href: '/peta' },
-    { key: 'data', label: 'Data', href: '/tentang' },
     { key: 'panduan', label: 'Panduan', href: '/panduan' },
 ];
 

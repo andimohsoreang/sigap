@@ -226,18 +226,13 @@ const FITUR_WARGA: Feature[] = [
     {
         id: 'w-peta-data',
         icon: MapPin,
-        title: 'Peta Wilayah & Data Terbuka',
+        title: 'Peta Wilayah',
         desc: (
             <>
-                <strong>Peta Wilayah</strong> menampilkan sebaran pengaduan per provinsi asal; klik provinsi untuk melihat rinciannya.{' '}
-                <strong>Data</strong> menyajikan angka layanan yang diperbarui otomatis (laporan masuk hari ini, sedang diproses, selesai, dan total)
-                tanpa data pribadi pelapor.
+                <strong>Peta Wilayah</strong> menampilkan sebaran pengaduan per provinsi asal. Klik provinsi untuk melihat rinciannya.
             </>
         ),
-        shots: [
-            s('w17-peta', 'Peta sebaran pengaduan', 'Peta Wilayah: sebaran pengaduan per provinsi asal.'),
-            s('w18-data', 'Data terbuka Contact Center', 'Data Terbuka: angka layanan pengaduan yang diperbarui otomatis.'),
-        ],
+        shots: [s('w17-peta', 'Peta sebaran pengaduan', 'Peta Wilayah: sebaran pengaduan per provinsi asal.')],
     },
 ];
 

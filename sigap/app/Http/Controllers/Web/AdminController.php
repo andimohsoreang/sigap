@@ -44,6 +44,7 @@ use App\Support\ChatSatisfaction;
 use App\Support\Search;
 use App\Support\SurveyQuestionnaire;
 use App\Support\TicketFilters;
+use App\Support\TicketIntake;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -90,7 +91,7 @@ class AdminController extends Controller
         $periode = TicketFilters::periode($request, defaultCurrentMonth: true);
         $sumbu = array_key_exists($request->string('sumbu')->toString(), MatrixService::SUMBU)
             ? $request->string('sumbu')->toString()
-            : 'kategori';
+            : 'kanal';
 
         // Daftar tiket: cakupan peran + periode + seluruh saringan tabel.
         $query = $this->scopedTickets(Ticket::query())
@@ -104,11 +105,17 @@ class AdminController extends Controller
         }
         $paginator = $query->paginate($perPage)->withQueryString();
 
-        // Rekap: cakupan peran + saringan provinsi saja (periode diterapkan MatrixService).
+        // Rekap: cakupan peran + saringan klik (provinsi, kanal, kategori, petugas).
+        // Periode diterapkan MatrixService; status hanya menyaring daftar tiket.
         $province = $request->filled('provinsi') ? $request->string('provinsi')->toString() : null;
         $scope = $this->scopedTickets(Ticket::query())
             ->when($request->filled('region_id'), fn ($q) => $q->where('region_id', $request->integer('region_id')))
-            ->when($province, fn ($q) => TicketFilters::applyProvince($q, $province));
+            ->when($province, fn ($q) => TicketFilters::applyProvince($q, $province))
+            ->when($request->filled('kanal'), fn ($q) => TicketIntake::applyKanal($q, $request->string('kanal')->toString()))
+            ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
+            ->when($request->filled('petugas'), fn ($q) => $request->string('petugas')->toString() === 'none'
+                ? $q->whereNull('assignee_id')
+                : $q->where('assignee_id', $request->integer('petugas')));
 
         $range = TicketFilters::range($periode);
 

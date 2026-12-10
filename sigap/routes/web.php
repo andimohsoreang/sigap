@@ -39,7 +39,8 @@ Route::redirect('/beranda-standar', '/', 301);
 Route::redirect('/beranda-absol', '/', 301);
 // Panduan lengkap pengaduan & penanganan tiket.
 Route::get('/panduan', [PublicController::class, 'guide'])->name('panduan');
-Route::get('/tentang', [PublicController::class, 'about'])->name('tentang');
+// Halaman Data dipindah ke dashboard admin; tautan lama diarahkan ke Beranda.
+Route::redirect('/tentang', '/', 301);
 Route::get('/katalog', [PublicController::class, 'catalog'])->name('katalog');
 // Halaman Kantor & Balai kini menjadi isi Katalog Pengaduan.
 Route::redirect('/katalog/kantor-balai', '/katalog', 301);

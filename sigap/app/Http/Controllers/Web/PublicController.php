@@ -9,7 +9,6 @@ use App\Http\Resources\V1\TicketResource;
 use App\Models\Ticket;
 use App\Services\OfficialNews;
 use App\Services\PublicChannels;
-use App\Services\StatsService;
 use App\Services\SurveyService;
 use App\Services\TicketService;
 use App\Support\SurveyQuestionnaire;
@@ -27,7 +26,6 @@ use Inertia\Response;
 class PublicController extends Controller
 {
     public function __construct(
-        private readonly StatsService $stats,
         private readonly TicketService $tickets,
         private readonly SurveyService $surveys,
     ) {}
@@ -54,13 +52,6 @@ class PublicController extends Controller
     }
 
     /** Data Terbuka Contact Center (tentang). */
-    public function about(): Response
-    {
-        return Inertia::render('public/tentang', [
-            'stats' => $this->stats->publicOverview(),
-        ]);
-    }
-
     /**
      * Katalog Pengaduan: kanal resmi serta Kantor Pusat & balai transmigrasi
      * (desain Wonder "SIGAP Kantor dan Balai Accordion").

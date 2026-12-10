@@ -16,4 +16,4 @@ masalah teratasi, pakai lagi, saran) tidak masuk IKM.
 | 8 | Petugas | Tutup chat dengan hasil "Tiket" | Kartu kepuasan chat tidak muncul (warga disurvei lewat tiketnya). | | |
 | 9 | Admin | Buka Matriks | Kartu IKM menampilkan U1–U9, kepuasan chat tanpa tiket (tidak masuk IKM), dan jumlah survei versi lama yang tidak dihitung. | | |
 | 10 | Admin | Buka detail tiket yang disurvei dengan kuesioner lama | Tertulis "Kuesioner versi lama …, tidak dihitung dalam IKM." | | |
-| 11 | Publik | Buka halaman Data | Ada bagian "Indeks Kepuasan Masyarakat (IKM)": nilai tahun berjalan, mutu (A–D), jumlah responden, dan nilai per unsur. | | |
+| 11 | Admin | Buka Matriks Rekapitulasi | Ada kartu "Indeks Kepuasan Masyarakat (IKM)": IKM periode, IKM per tahun, mutu (A–D), jumlah responden, dan nilai per unsur. | | |

@@ -98,7 +98,6 @@ class WilayahPengaduanTest extends TestCase
 
         $this->get('/peta')->assertOk()->assertDontSee('Sukamaju')->assertInertia(fn (Assert $page) => $page
             ->where('provinsi.0', ['provinsi' => 'Jawa Timur', 'total' => 1, 'selesai' => 0, 'berjalan' => 1]));
-        $this->get('/tentang')->assertOk()->assertDontSee('Sukamaju');
 
         $this->actingAs($admin)->get('/admin/kawasan')->assertInertia(fn (Assert $page) => $page
             ->component('admin/sebaran-wilayah')
