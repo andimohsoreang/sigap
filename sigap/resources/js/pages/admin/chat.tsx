@@ -98,6 +98,7 @@ interface Active {
     referensi?: string | null;
     kontak?: string | null;
     petugas?: string | null;
+    petugas_id?: number | null;
     milik_saya?: boolean;
     hasil?: string | null;
     ditutup_at?: string | null;
@@ -293,7 +294,8 @@ export default function Chat({
     const canAct = can('pesan_masuk', 'kelola');
     // Menerbitkan tiket dari chat memakai formulir Input Manual.
     const canIssue = can('input_manual', 'kelola');
-    const take = () => active && router.post(`/admin/chat/${active.id}/ambil`, {}, { preserveScroll: true });
+    // `dari`: petugas yang terlihat sekarang; server menolak bila sudah diambil orang lain sejak itu.
+    const take = () => active && router.post(`/admin/chat/${active.id}/ambil`, { dari: active.petugas_id ?? null }, { preserveScroll: true });
     const close = (hasil: string) => active && router.post(`/admin/chat/${active.id}/tutup`, { hasil }, { preserveScroll: true });
     const refer = (portal: string) =>
         active && router.post(`/admin/chat/${active.id}/rujuk`, { portal }, { preserveScroll: true, onSuccess: () => setReferOpen(false) });

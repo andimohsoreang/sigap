@@ -8,6 +8,7 @@ use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Ticket;
 use App\Support\Provinces;
+use Closure;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -91,6 +92,52 @@ class ChatService
             'handoff_at' => $fromAi ? ($conversation->handoff_at ?? now()) : $conversation->handoff_at,
             'handoff_reason' => $fromAi ? ($conversation->handoff_reason ?? 'diambil_petugas') : $conversation->handoff_reason,
         ])->save();
+    }
+
+    /**
+     * Jalankan $fn dengan baris percakapan terkunci (SELECT … FOR UPDATE) dan
+     * data terbaru. Dua petugas yang menekan tombol bersamaan diproses
+     * bergiliran, dan yang kedua melihat hasil yang pertama.
+     *
+     * @template T
+     *
+     * @param  Closure(ChatConversation): T  $fn
+     * @return T
+     */
+    public function locked(ChatConversation $conversation, Closure $fn): mixed
+    {
+        return DB::transaction(function () use ($conversation, $fn) {
+            $fresh = ChatConversation::query()->whereKey($conversation->getKey())->lockForUpdate()->firstOrFail();
+            $conversation->setRawAttributes($fresh->getAttributes(), true);
+
+            return $fn($conversation);
+        });
+    }
+
+    /**
+     * Ambil percakapan hanya bila penanggung jawabnya masih seperti yang
+     * dilihat petugas ($expected, null = belum ada). Mencegah dua petugas
+     * mengambil bersamaan tanpa tahu. Mengembalikan alasan penolakan, atau
+     * null bila berhasil.
+     */
+    public function takeOverIf(ChatConversation $conversation, int $userId, ?int $expected): ?string
+    {
+        return $this->locked($conversation, function (ChatConversation $c) use ($userId, $expected): ?string {
+            if ($c->isClosed()) {
+                return 'Percakapan sudah ditutup.';
+            }
+            if ($c->assigned_to === $userId) {
+                return null;
+            }
+            if ($c->assigned_to !== $expected) {
+                $name = $c->assignee()->value('name') ?? 'petugas lain';
+
+                return "Percakapan ini baru saja diambil {$name}.";
+            }
+            $this->takeOver($c, $userId);
+
+            return null;
+        });
     }
 
     /** Tutup percakapan dengan satu hasil (lihat ChatConversation::OUTCOMES). */

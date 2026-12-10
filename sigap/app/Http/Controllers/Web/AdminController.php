@@ -396,16 +396,29 @@ class AdminController extends Controller
     {
         $this->authorize('create', Ticket::class);
 
-        // A-11: admin kawasan dipaksa ke kawasannya; lampiran & sumber disimpan.
-        $ticket = $this->tickets->create($request->ticketData($request->user()));
+        $conversationId = $request->validated('percakapan_id');
+        if (! $conversationId) {
+            // A-11: admin kawasan dipaksa ke kawasannya; lampiran & sumber disimpan.
+            $ticket = $this->tickets->create($request->ticketData($request->user()));
+            $this->audit->safe('ticket.created_manual', $ticket, "Tiket {$ticket->ticket_no} dibuat lewat input manual.");
 
-        $this->audit->safe('ticket.created_manual', $ticket, "Tiket {$ticket->ticket_no} dibuat lewat input manual.");
+            return redirect()
+                ->route('admin.matriks')
+                ->with('success', "Tiket {$ticket->ticket_no} berhasil diterbitkan dari input manual.");
+        }
 
-        $conversation = $request->validated('percakapan_id')
-            ? ChatConversation::query()->whereNull('ticket_id')->find($request->validated('percakapan_id'))
-            : null;
+        // Dari chat: percakapan dikunci dulu, baru tiket dibuat. Dua petugas
+        // yang menekan "Terbitkan tiket" bersamaan (atau dari halaman lama)
+        // tidak menghasilkan tiket ganda untuk satu aduan.
+        $conversation = ChatConversation::query()->findOrFail($conversationId);
+        $ticket = $this->chat->locked($conversation, function (ChatConversation $conversation) use ($request): ?Ticket {
+            if ($conversation->ticket_id !== null) {
+                return null;
+            }
 
-        if ($conversation) {
+            $ticket = $this->tickets->create($request->ticketData($request->user()));
+            $this->audit->safe('ticket.created_manual', $ticket, "Tiket {$ticket->ticket_no} dibuat lewat input manual.");
+
             // Penanya yang sudah punya akun (login, atau didaftarkan petugas
             // dari percakapan ini) tercatat sebagai pelapor tiket.
             if ($account = $this->registrations->accountFor($conversation)) {
@@ -419,14 +432,20 @@ class AdminController extends Controller
             ]);
             $this->chat->close($conversation, 'tiket', $request->user()->id, $ticket);
 
+            return $ticket;
+        });
+
+        if ($ticket === null) {
+            $existing = Ticket::query()->whereKey($conversation->ticket_id)->value('ticket_no');
+
             return redirect()
                 ->route('admin.chat', ['conversation' => $conversation->id])
-                ->with('success', "Tiket {$ticket->ticket_no} diterbitkan dan dikirim ke percakapan.");
+                ->with('error', "Percakapan ini sudah jadi tiket {$existing}; tiket tidak diterbitkan dua kali.");
         }
 
         return redirect()
-            ->route('admin.matriks')
-            ->with('success', "Tiket {$ticket->ticket_no} berhasil diterbitkan dari input manual.");
+            ->route('admin.chat', ['conversation' => $conversation->id])
+            ->with('success', "Tiket {$ticket->ticket_no} diterbitkan dan dikirim ke percakapan.");
     }
 
     /** @return array<string, mixed> */
@@ -614,8 +633,10 @@ class AdminController extends Controller
         $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
 
         // Membalas percakapan yang masih dijawab AI = mengambil alih (AI berhenti).
+        // Atomik: bila petugas lain baru saja mengambilnya, balasan tetap
+        // terkirim tetapi penanggung jawab tidak direbut.
         if ($conversation->isWithAssistant() || $conversation->assigned_to === null) {
-            $this->chat->takeOver($conversation, $request->user()->id);
+            $this->chat->takeOverIf($conversation, $request->user()->id, $conversation->assigned_to);
         }
 
         $this->chat->send($conversation, $data['body'], 'admin', $request->user()->id);
@@ -1419,6 +1440,8 @@ class AdminController extends Controller
             'data_diverifikasi_at' => $conversation->data_verified_at?->toIso8601String(),
             'kontak' => $conversation->contact,
             'petugas' => $conversation->assignee?->name,
+            // Dikirim balik saat menekan Ambil, untuk mendeteksi bila petugas lain baru saja mengambilnya.
+            'petugas_id' => $conversation->assigned_to,
             'milik_saya' => $conversation->assigned_to === request()->user()->id,
             'hasil' => $conversation->outcome ? ChatConversation::OUTCOMES[$conversation->outcome] ?? $conversation->outcome : null,
             'ditutup_at' => $conversation->closed_at?->toIso8601String(),

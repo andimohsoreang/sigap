@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Portal;
+use App\Models\Referral;
 use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\Level;
@@ -51,7 +52,11 @@ class ContactCenterController extends Controller
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
 
-        $this->chat->takeOver($conversation, $request->user()->id);
+        // `dari` = penanggung jawab yang terlihat di layar petugas saat menekan Ambil.
+        $seen = $request->validate(['dari' => ['nullable', 'integer']])['dari'] ?? null;
+        if ($error = $this->chat->takeOverIf($conversation, $request->user()->id, $seen)) {
+            return back()->with('error', $error);
+        }
         $this->audit->safe('chat.taken', $conversation, "Percakapan #{$conversation->id} diambil {$request->user()->name}.");
 
         return back()->with('success', 'Percakapan Anda tangani.');
@@ -64,21 +69,28 @@ class ContactCenterController extends Controller
 
         $data = $request->validate(['hasil' => ['required', Rule::in(self::CLOSABLE)]]);
 
-        if ($conversation->isClosed()) {
-            return back()->with('error', 'Percakapan sudah ditutup.');
-        }
-
         $notice = match ($data['hasil']) {
             'lapor' => 'Petugas menyarankan laporan Anda disampaikan melalui SP4N-LAPOR! (www.lapor.go.id) karena juga menyangkut instansi lain. Anda dapat memakai ringkasan percakapan ini saat melapor.',
             'wbs' => 'Untuk dugaan pungutan liar, penyalahgunaan wewenang, atau pelanggaran oleh pegawai Kementerian Transmigrasi, laporkan ke PPID (ppid.transmigrasi.go.id · ppid@transmigrasi.go.id · WhatsApp 0812-9001-9358). Laporan diteruskan ke Inspektorat Jenderal paling lambat 30 hari kerja. Anda juga dapat melapor lewat SP4N-LAPOR! dan memilih agar identitas dirahasiakan. Untuk gratifikasi, gunakan Gratifikasi Online KPK (gol.kpk.go.id).',
             'terjawab_petugas' => 'Percakapan ditutup oleh petugas. Tulis pesan baru bila masih ada yang ingin ditanyakan.',
             default => null,
         };
-        if ($notice !== null) {
-            $this->chat->send($conversation, $notice, 'system', null, ['kind' => 'ditutup', 'hasil' => $data['hasil']]);
-        }
+        // Dikunci: bila dua petugas menutup bersamaan, hanya yang pertama yang
+        // mengirim pemberitahuan ke warga dan mencatat hasilnya.
+        $closed = $this->chat->locked($conversation, function (ChatConversation $c) use ($notice, $data, $request): bool {
+            if ($c->isClosed()) {
+                return false;
+            }
+            if ($notice !== null) {
+                $this->chat->send($c, $notice, 'system', null, ['kind' => 'ditutup', 'hasil' => $data['hasil']]);
+            }
+            $this->chat->close($c, $data['hasil'], $request->user()->id);
 
-        $this->chat->close($conversation, $data['hasil'], $request->user()->id);
+            return true;
+        });
+        if (! $closed) {
+            return back()->with('error', self::alreadyClosed($conversation));
+        }
         $this->audit->safe('chat.closed', $conversation, "Percakapan #{$conversation->id} ditutup: ".ChatConversation::OUTCOMES[$data['hasil']].'.');
 
         return back()->with('success', 'Percakapan ditutup: '.ChatConversation::OUTCOMES[$data['hasil']].'.');
@@ -98,29 +110,36 @@ class ContactCenterController extends Controller
             'ringkasan' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        if ($conversation->isClosed()) {
-            return back()->with('error', 'Percakapan sudah ditutup.');
-        }
-
         $portal = Portal::query()->where('code', $data['portal'])->firstOrFail();
         $user = $request->user();
-        $summary = $data['ringkasan'] ?? $conversation->ai_summary;
 
-        $referral = $this->referrals->create($portal, $conversation, $summary, $user);
+        // Dikunci: dua petugas yang merujuk bersamaan tidak membuat dua rujukan.
+        $referral = $this->chat->locked($conversation, function (ChatConversation $conversation) use ($portal, $user, $data): ?Referral {
+            if ($conversation->isClosed()) {
+                return null;
+            }
+            $summary = $data['ringkasan'] ?? $conversation->ai_summary;
+            $referral = $this->referrals->create($portal, $conversation, $summary, $user);
 
-        $this->chat->send(
-            $conversation,
-            "Petugas merujuk Anda ke {$portal->name}. Buka pengantar di bawah untuk langkah, hal yang perlu disiapkan, dan ringkasan aduan Anda. "
-                .Str::before($user->name, ' ').' mendampingi Anda sampai berhasil.',
-            'system',
-            null,
-            [
-                'kind' => 'rujukan',
-                'portal' => $portal->card(),
-                'rujukan' => ['kode' => $referral->code, 'url' => $referral->publicUrl(), 'pendamping' => Str::before($user->name, ' ')],
-            ],
-        );
-        $this->chat->close($conversation, 'rujuk_portal', $user->id);
+            $this->chat->send(
+                $conversation,
+                "Petugas merujuk Anda ke {$portal->name}. Buka pengantar di bawah untuk langkah, hal yang perlu disiapkan, dan ringkasan aduan Anda. "
+                    .Str::before($user->name, ' ').' mendampingi Anda sampai berhasil.',
+                'system',
+                null,
+                [
+                    'kind' => 'rujukan',
+                    'portal' => $portal->card(),
+                    'rujukan' => ['kode' => $referral->code, 'url' => $referral->publicUrl(), 'pendamping' => Str::before($user->name, ' ')],
+                ],
+            );
+            $this->chat->close($conversation, 'rujuk_portal', $user->id);
+
+            return $referral;
+        });
+        if ($referral === null) {
+            return back()->with('error', self::alreadyClosed($conversation));
+        }
         $this->audit->safe('chat.referred', $conversation, "Percakapan #{$conversation->id} dirujuk ke {$portal->name} ({$referral->code}).");
 
         return back()->with('success', "Warga dirujuk ke {$portal->name}. Pantau di menu Rujukan sampai berhasil.");
@@ -326,5 +345,13 @@ class ContactCenterController extends Controller
     private static function maskNik(string $nik): string
     {
         return substr($nik, 0, 4).' •••• •••• '.substr($nik, -4);
+    }
+
+    /** Pesan untuk petugas yang kalah cepat menutup/merujuk percakapan. */
+    private static function alreadyClosed(ChatConversation $conversation): string
+    {
+        $by = $conversation->closed_by ? User::query()->whereKey($conversation->closed_by)->value('name') : null;
+
+        return 'Percakapan sudah ditutup'.($by ? " oleh {$by}" : '').'.';
     }
 }
