@@ -1,5 +1,7 @@
 import { ClipboardList, Expand, Gauge, TicketCheck, type LucideIcon } from 'lucide-react';
-import { type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
+
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
 /**
  * Maklumat Pelayanan di beranda, tepat sebelum bagian "Cepat, tapi tetap
@@ -35,15 +37,18 @@ const NILAI: { icon: LucideIcon; title: string; desc: string }[] = [
 const delay = (s: number) => ({ '--d': `${s}s` }) as CSSProperties;
 
 export default function MaklumatPelayanan() {
+    const [open, setOpen] = useState(false);
+
     return (
         <section aria-labelledby="maklumat-pelayanan" className="bg-[var(--tcd-surface,#fff)] py-14 sm:py-24">
             <div className="mx-auto grid max-w-[1312px] items-center gap-12 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16 lg:px-16">
                 <figure data-reveal className="mx-auto w-full max-w-[640px] lg:max-w-none">
-                    <a
-                        href={GAMBAR.src}
-                        target="_blank"
-                        rel="noopener"
-                        className="group relative block overflow-hidden rounded-[20px] border border-[var(--tcd-border,#dfe6ec)] bg-white shadow-[0_24px_60px_-28px_rgba(2,43,74,0.35)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tcd-link,var(--t-navy))]"
+                    <button
+                        type="button"
+                        onClick={() => setOpen(true)}
+                        aria-haspopup="dialog"
+                        aria-label="Lihat Maklumat Pelayanan ukuran penuh"
+                        className="group relative block w-full cursor-zoom-in overflow-hidden rounded-[20px] border border-[var(--tcd-border,#dfe6ec)] bg-white shadow-[0_24px_60px_-28px_rgba(2,43,74,0.35)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tcd-link,var(--t-navy))]"
                     >
                         <img
                             src={GAMBAR.src}
@@ -54,12 +59,26 @@ export default function MaklumatPelayanan() {
                             decoding="async"
                             className="block h-auto w-full"
                         />
-                        <span className="absolute right-3 bottom-5 flex items-center gap-1.5 rounded-full bg-[var(--t-deep)]/85 px-3 py-1.5 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                        <span className="absolute right-3 bottom-5 flex items-center gap-1.5 rounded-full bg-[var(--t-deep)]/85 px-3 py-1.5 text-xs font-semibold text-white transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100">
                             <Expand className="h-3.5 w-3.5" aria-hidden="true" />
                             Lihat ukuran penuh
                         </span>
-                    </a>
+                    </button>
                 </figure>
+
+                <Dialog open={open} onOpenChange={setOpen}>
+                    <DialogContent className="transi-page z-[120] w-[calc(100vw-32px)] max-w-[calc(100vw-32px)] gap-0 overflow-hidden rounded-[20px] border-0 bg-white p-0 sm:w-[min(1100px,calc(100vw-64px))] sm:max-w-[min(1100px,calc(100%-64px))] [&>button:last-child]:top-3 [&>button:last-child]:right-3 [&>button:last-child]:rounded-full [&>button:last-child]:bg-[var(--t-deep)] [&>button:last-child]:p-2 [&>button:last-child]:text-white [&>button:last-child]:opacity-100 [&>button:last-child]:hover:bg-[var(--t-navy)]">
+                        <DialogTitle className="sr-only">Maklumat Pelayanan</DialogTitle>
+                        <DialogDescription className="sr-only">Naskah Maklumat Pelayanan Contact Center Kementerian Transmigrasi.</DialogDescription>
+                        <img
+                            src={GAMBAR.src}
+                            alt="Naskah Maklumat Pelayanan Contact Center Kementerian Transmigrasi"
+                            width={GAMBAR.width}
+                            height={GAMBAR.height}
+                            className="block h-auto max-h-[calc(100dvh-64px)] w-full object-contain"
+                        />
+                    </DialogContent>
+                </Dialog>
 
                 <div className="flex flex-col gap-8">
                     <div className="flex flex-col gap-4">
