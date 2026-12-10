@@ -11,7 +11,7 @@ import { type CSSProperties } from 'react';
  * ukurannya di sini).
  */
 
-const GAMBAR = { src: '/images/maklumat/maklumat-pelayanan.svg', width: 600, height: 820 };
+const GAMBAR = { src: '/images/maklumat/maklumat-pelayanan.svg', width: 1262, height: 994 };
 
 const NILAI: { icon: LucideIcon; title: string; desc: string }[] = [
     {
@@ -36,8 +36,8 @@ const delay = (s: number) => ({ '--d': `${s}s` }) as CSSProperties;
 export default function MaklumatPelayanan() {
     return (
         <section aria-labelledby="maklumat-pelayanan" className="bg-[var(--tcd-surface,#fff)] py-14 sm:py-24">
-            <div className="mx-auto grid max-w-[1312px] items-center gap-12 px-4 sm:px-6 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)] lg:gap-16 lg:px-16">
-                <figure data-reveal className="mx-auto w-full max-w-[520px]">
+            <div className="mx-auto grid max-w-[1312px] items-center gap-12 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16 lg:px-16">
+                <figure data-reveal className="mx-auto w-full max-w-[640px] lg:max-w-none">
                     <a
                         href={GAMBAR.src}
                         target="_blank"
