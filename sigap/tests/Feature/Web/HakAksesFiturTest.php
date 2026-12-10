@@ -311,7 +311,7 @@ class HakAksesFiturTest extends TestCase
             // Beranda mengarahkan ke fitur pertama; profil sendiri selalu boleh.
             'AdminController@matriks', 'AdminController@pengaturan', 'AdminController@updateOwnProfile',
         ];
-        $checks = '/requireFeature\(|authorize\(\'(view|update|reply|viewInternal|create|updateRegion)\'|authorizeOwner\(/';
+        $checks = '/requireFeature\(|authorize\(\'(view|update|reply|viewInternal|create|updateRegion|respondDisposition)\'|authorizeOwner\(/';
 
         $unchecked = collect(Route::getRoutes()->getRoutes())
             ->filter(fn (RouteDefinition $r) => (str_starts_with($r->uri(), 'admin') || str_starts_with($r->uri(), 'api/v1/admin'))

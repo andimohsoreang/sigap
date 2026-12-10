@@ -56,6 +56,7 @@ class UnitController extends Controller
                     'blokir_hapus' => $blockers[$unit->id] ?? null,
                     // Fitur bawaan admin di unit ini; null = mengikuti akses bawaan peran.
                     'fitur' => $unit->fitur === null ? null : (object) FeatureAccess::normalize($unit->fitur),
+                    'cakupan_tiket' => $unit->cakupan_tiket ?? FeatureAccess::SCOPE_ALL,
                 ];
                 $walk($unit->id, $depth + 1);
             }
@@ -109,11 +110,13 @@ class UnitController extends Controller
         $data = $request->validate([
             'mode' => ['required', Rule::in(['bawaan', 'atur'])],
             'fitur' => FeatureAccess::checklistRules(),
+            'cakupan_tiket' => ['nullable', Rule::in([FeatureAccess::SCOPE_ALL, FeatureAccess::SCOPE_UNIT])],
         ]);
         $fitur = $data['mode'] === 'atur' ? FeatureAccess::normalize($data['fitur'] ?? []) : null;
+        $cakupan = $data['cakupan_tiket'] ?? FeatureAccess::SCOPE_ALL;
 
-        $unit->forceFill(['fitur' => $fitur])->save();
-        $this->audit->safe('unit.access_updated', null, "Fitur bawaan unit {$unit->name} diubah: ".($fitur === null ? 'mengikuti akses bawaan peran.' : 'diatur.'), ['code' => $unit->code, 'fitur' => $fitur]);
+        $unit->forceFill(['fitur' => $fitur, 'cakupan_tiket' => $cakupan])->save();
+        $this->audit->safe('unit.access_updated', null, "Fitur bawaan unit {$unit->name} diubah: ".($fitur === null ? 'mengikuti akses bawaan peran' : 'diatur').'; cakupan tiket: '.($cakupan === FeatureAccess::SCOPE_UNIT ? 'tiket unit ini saja.' : 'semua tiket.'), ['code' => $unit->code, 'fitur' => $fitur, 'cakupan_tiket' => $cakupan]);
 
         return back()->with('success', $fitur === null ? "Unit {$unit->displayName()} kini memakai akses bawaan peran." : "Fitur bawaan unit {$unit->displayName()} disimpan.");
     }

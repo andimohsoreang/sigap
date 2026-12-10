@@ -2,7 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { Building2, CornerDownRight, KeyRound, Network, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 
-import { AccessSheet, type CatalogItem, type Grants, summarize } from '@/components/sigap/feature-access';
+import { AccessSheet, type CatalogItem, type Grants, summarize, type TicketScope } from '@/components/sigap/feature-access';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -29,6 +29,8 @@ interface Unit {
     blokir_hapus: string | null;
     /** Fitur bawaan admin di unit ini; null = mengikuti akses bawaan peran. */
     fitur: Grants | null;
+    /** Cakupan tiket admin di unit ini. */
+    cakupan_tiket: TicketScope;
 }
 
 interface Props {
@@ -137,12 +139,12 @@ export default function UnitKerja({ units, levels, katalog, bawaan_peran: bawaan
         setAksesFor(u);
     };
 
-    const saveAkses = (mode: string, fitur: Grants) => {
+    const saveAkses = (mode: string, fitur: Grants, cakupan: TicketScope) => {
         if (!aksesFor) return;
         setAksesBusy(true);
         router.put(
             `/admin/unit-kerja/${aksesFor.id}/akses`,
-            { mode, fitur },
+            { mode, fitur, cakupan_tiket: cakupan },
             {
                 preserveScroll: true,
                 onSuccess: () => setAksesFor(null),
@@ -163,7 +165,7 @@ export default function UnitKerja({ units, levels, katalog, bawaan_peran: bawaan
     return (
         <AdminLayout
             title="Unit Kerja"
-            subtitle="Struktur unit Kementerian Transmigrasi. Pengaduan nanti didisposisikan ke unit ini, dan petugas unit hanya melihat tiket unitnya."
+            subtitle="Struktur unit Kementerian Transmigrasi. Pengaduan didisposisikan ke unit ini; unit bercakupan “Hanya tiket unitnya” hanya melihat tiket yang didisposisikan kepadanya."
             actions={
                 <Button className="h-10" onClick={() => openNew()}>
                     <Plus className="h-4 w-4" aria-hidden="true" /> Unit baru
@@ -224,13 +226,14 @@ export default function UnitKerja({ units, levels, katalog, bawaan_peran: bawaan
                 open={aksesFor !== null}
                 onOpenChange={(v) => !v && setAksesFor(null)}
                 title={aksesFor ? `Fitur bawaan ${aksesFor.short_name ?? aksesFor.name}` : 'Fitur bawaan'}
-                description={`Berlaku untuk Admin Kawasan di unit ini${aksesFor ? ` (${aksesFor.petugas} petugas)` : ''} yang hak aksesnya “Ikuti unit kerja”. Admin yang diatur khusus dan Super Admin tidak terpengaruh. Sub-unit tidak ikut berubah.`}
+                description={`Berlaku untuk Admin Kawasan di unit ini${aksesFor ? ` (${aksesFor.petugas} petugas)` : ''} yang hak aksesnya “Ikuti unit kerja”. Admin yang diatur khusus dan Super Admin tidak terpengaruh. Sub-unit tidak ikut berubah; tiket sub-unit tetap terlihat oleh unit induknya.`}
                 catalog={katalog}
                 follow={{ value: 'bawaan', label: 'Bawaan peran', hint: 'Sama dengan akses Admin Kawasan sebelum ada checklist.' }}
                 custom={{ value: 'atur', label: 'Atur untuk unit ini', hint: 'Checklist di bawah menjadi fitur bawaan admin di unit ini.' }}
                 inherited={bawaanPeran}
                 initialMode={aksesFor?.fitur ? 'atur' : 'bawaan'}
                 initialCustom={aksesFor?.fitur ?? null}
+                scope={{ inherited: aksesFor?.cakupan_tiket ?? 'semua', initial: aksesFor?.cakupan_tiket ?? 'semua', alwaysEditable: true }}
                 processing={aksesBusy}
                 error={aksesError}
                 onSave={saveAkses}
@@ -428,9 +431,13 @@ function UnitRow({
                     className="h-8 px-2.5 text-xs"
                     onClick={() => onAccess(unit)}
                     aria-label={`Fitur bawaan ${unit.name}`}
-                    title={unit.fitur ? `Fitur bawaan diatur: ${summarize(unit.fitur)}` : 'Fitur bawaan: mengikuti bawaan peran'}
+                    title={
+                        (unit.fitur ? `Fitur bawaan diatur: ${summarize(unit.fitur)}` : 'Fitur bawaan: mengikuti bawaan peran') +
+                        (unit.cakupan_tiket === 'unit' ? ' · hanya tiket unitnya' : ' · semua tiket')
+                    }
                 >
                     <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                    {unit.cakupan_tiket === 'unit' && 'Tiket unit · '}
                     {unit.fitur ? summarize(unit.fitur) : 'Fitur bawaan'}
                 </Button>
                 <Button

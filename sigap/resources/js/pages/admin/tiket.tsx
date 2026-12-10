@@ -26,7 +26,7 @@ interface TicketRow {
     overdue: boolean;
 }
 
-type TabKey = 'semua' | 'aktif' | 'ews' | 'belum' | 'belum_disposisi' | 'tinjau' | 'selesai';
+type TabKey = 'semua' | 'aktif' | 'ews' | 'belum' | 'belum_disposisi' | 'dikembalikan' | 'perlu_diterima' | 'tinjau' | 'selesai';
 
 interface Props {
     tickets: {
@@ -39,23 +39,36 @@ interface Props {
     statuses: Record<string, string>;
     impacts: Record<string, string>;
     tab_counts: Record<TabKey, number>;
+    /** "unit" = petugas bidang yang hanya melihat tiket unitnya. */
+    cakupan: 'semua' | 'unit';
 }
 
 /** Tab cepat: saringan yang paling sering dipakai petugas saat memilah antrean. */
-const TABS: { key: TabKey; label: string; params: Record<string, string>; disposisi?: boolean }[] = [
+/** disposisi = hanya pemilah (akses Disposisi); unit = hanya petugas bidang; pemilah = bukan petugas bidang. */
+const TABS: { key: TabKey; label: string; params: Record<string, string>; disposisi?: boolean; unit?: boolean; pemilah?: boolean }[] = [
+    { key: 'perlu_diterima', label: 'Perlu diterima', params: { status: 'aktif', unit: 'menunggu' }, unit: true },
     { key: 'aktif', label: 'Aktif', params: { status: 'aktif' } },
     { key: 'ews', label: 'Lewat SLA', params: { ews: '1' } },
     { key: 'belum_disposisi', label: 'Belum didisposisi', params: { status: 'aktif', unit: 'none' }, disposisi: true },
-    { key: 'belum', label: 'Belum ditugaskan', params: { status: 'aktif', petugas: 'none' } },
+    { key: 'dikembalikan', label: 'Dikembalikan unit', params: { status: 'aktif', unit: 'kembali' }, disposisi: true },
+    { key: 'belum', label: 'Belum ditugaskan', params: { status: 'aktif', petugas: 'none' }, pemilah: true },
     { key: 'tinjau', label: 'Perlu tinjau ulang', params: { tinjau: '1' } },
     { key: 'selesai', label: 'Selesai', params: { status: 'selesai' } },
     { key: 'semua', label: 'Semua', params: {} },
 ];
 const TAB_KEYS = ['status', 'ews', 'petugas', 'unit', 'tinjau'];
 
-export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_counts: counts }: Props) {
+export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_counts: counts, cakupan }: Props) {
     const can = useFeature();
-    const tabs = TABS.filter((t) => !t.disposisi || can('disposisi', 'kelola'));
+    const bidang = cakupan === 'unit';
+    const tabs = TABS.filter(
+        (t) =>
+            (!t.disposisi || can('disposisi', 'kelola')) &&
+            (!t.unit || bidang) &&
+            (!t.pemilah || !bidang) &&
+            // Tab "Dikembalikan" hanya muncul saat ada isinya.
+            (t.key !== 'dikembalikan' || counts.dikembalikan > 0 || filters.unit === 'kembali'),
+    );
     const url = (params: Record<string, string>) => {
         const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v));
         return `/admin/tiket${q.toString() ? `?${q}` : ''}`;
@@ -164,7 +177,11 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
     return (
         <AdminLayout
             title="Manajemen Tiket"
-            subtitle="Pengaduan masyarakat dari seluruh kanal. Mulai dari tab Lewat SLA dan Belum ditugaskan."
+            subtitle={
+                bidang
+                    ? 'Tiket yang didisposisikan ke unit Anda. Mulai dari tab Perlu diterima, lalu Lewat SLA.'
+                    : 'Pengaduan masyarakat dari seluruh kanal. Mulai dari tab Lewat SLA dan Belum ditugaskan.'
+            }
             actions={
                 can('input_manual', 'kelola') ? (
                     <Button asChild className="h-10">

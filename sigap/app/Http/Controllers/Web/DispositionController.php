@@ -15,6 +15,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Disposisi tiket ke Unit Kerja (PRD-UNIT-KERJA F2) — Super Admin saja (K2).
+ * Terima/kembalikan (F3) oleh petugas bercakupan unit pada tiket unitnya.
  */
 class DispositionController extends Controller
 {
@@ -60,5 +61,32 @@ class DispositionController extends Controller
         $this->dispositions->withdraw($ticket, $request->user(), $data['alasan'] ?? null);
 
         return back()->with('success', 'Disposisi ditarik. Tiket kembali ke antrean belum didisposisi.');
+    }
+
+    /** POST /admin/tiket/{ticket}/disposisi/terima — petugas unit menerima tiket. */
+    public function accept(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $this->authorize('respondDisposition', $ticket);
+
+        $this->dispositions->accept($ticket, $request->user());
+
+        return back()->with('success', 'Tiket diterima. Anda kini penanggung jawabnya; silakan tanggapi pelapor.');
+    }
+
+    /** POST /admin/tiket/{ticket}/disposisi/kembalikan — bukan kewenangan unit. */
+    public function giveBack(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $this->authorize('respondDisposition', $ticket);
+
+        $data = $request->validate(
+            ['alasan' => ['required', 'string', 'min:5', 'max:2000']],
+            ['alasan.required' => 'Tulis alasan pengembalian agar pemilah bisa meneruskan ke unit yang tepat.', 'alasan.min' => 'Alasan terlalu singkat.'],
+        );
+        $this->dispositions->giveBack($ticket, $request->user(), $data['alasan']);
+
+        // Setelah dikembalikan, tiket keluar dari cakupan petugas unit.
+        return $request->user()->can('view', $ticket->refresh())
+            ? back()->with('success', 'Tiket dikembalikan ke antrean pemilah.')
+            : redirect()->route('admin.tiket')->with('success', "Tiket {$ticket->ticket_no} dikembalikan ke antrean pemilah.");
     }
 }

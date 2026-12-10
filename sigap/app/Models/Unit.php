@@ -35,12 +35,14 @@ class Unit extends Model
         'email',
         'is_active',
         'sort',
+        'cakupan_tiket',
     ];
 
     protected $attributes = [
         'level' => self::LEVEL_OTHER,
         'is_active' => true,
         'sort' => 0,
+        'cakupan_tiket' => 'semua',
     ];
 
     protected function casts(): array

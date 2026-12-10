@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Modules\Access\Feature;
+use App\Modules\Access\FeatureAccess;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -83,7 +84,9 @@ class NotificationService
             ->with('workUnit')
             ->get()
             // Hanya admin yang boleh membuka tiket ini (fitur Manajemen Tiket / Tiket Internal).
-            ->filter(fn (User $u) => $u->canFeature($ticket->is_internal ? Feature::TiketInternal : Feature::Tiket))
+            ->filter(fn (User $u) => $u->canFeature($ticket->is_internal ? Feature::TiketInternal : Feature::Tiket)
+                // Petugas bercakupan unit hanya diberi tahu tiket unitnya.
+                && FeatureAccess::coversTicket($u, $ticket))
             ->values();
     }
 

@@ -1,5 +1,5 @@
 import { DataTable, type DataTableColumn } from '@/components/sigap/data-table';
-import { AccessSheet, type CatalogItem, type Grants, summarize } from '@/components/sigap/feature-access';
+import { AccessSheet, type CatalogItem, type Grants, summarize, type TicketScope } from '@/components/sigap/feature-access';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -33,6 +33,10 @@ interface Admin {
         fitur: Grants;
         khusus: Grants | null;
         unit: Grants | null;
+        /** Cakupan tiket yang berlaku, pilihan khususnya, dan bawaan unitnya. */
+        cakupan: TicketScope;
+        cakupan_khusus: TicketScope | null;
+        cakupan_unit: TicketScope;
     };
 }
 
@@ -152,7 +156,10 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
                         <span className="block text-sm font-medium text-[var(--adm-text)] group-hover:text-[var(--acd-link,var(--adm-primary))] group-hover:underline">
                             {SOURCE_LABEL[a.akses.sumber ?? ''] ?? '—'}
                         </span>
-                        <span className="block text-xs text-[var(--adm-text-3)]">{summarize(a.akses.fitur)}</span>
+                        <span className="block text-xs text-[var(--adm-text-3)]">
+                            {a.akses.cakupan === 'unit' && 'Tiket unitnya · '}
+                            {summarize(a.akses.fitur)}
+                        </span>
                     </button>
                 );
             },
@@ -205,12 +212,12 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
         setAksesFor(a);
     };
 
-    const saveAkses = (mode: string, fitur: Grants) => {
+    const saveAkses = (mode: string, fitur: Grants, cakupan: TicketScope) => {
         if (!aksesFor) return;
         setBusy(true);
         router.put(
             `/admin/petugas/${aksesFor.id}/akses`,
-            { mode, fitur },
+            { mode, fitur, cakupan_tiket: cakupan },
             {
                 preserveScroll: true,
                 onSuccess: () => setAksesFor(null),
@@ -358,6 +365,10 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
                 inherited={inherited}
                 initialMode={aksesFor?.akses.sumber === 'khusus' ? 'khusus' : 'unit'}
                 initialCustom={aksesFor?.akses.khusus ?? null}
+                scope={{
+                    inherited: aksesFor?.akses.cakupan_unit ?? 'semua',
+                    initial: aksesFor?.akses.cakupan_khusus ?? aksesFor?.akses.cakupan_unit ?? 'semua',
+                }}
                 processing={busy}
                 error={aksesError}
                 onSave={saveAkses}

@@ -65,6 +65,13 @@ interface DisposisiItem {
 
 interface Disposisi {
     boleh_ubah: boolean;
+    /** Petugas unit: tombol Terima (disposisi menunggu). */
+    boleh_terima: boolean;
+    /** Petugas unit: tombol Kembalikan (selama disposisi aktif). */
+    boleh_kembalikan: boolean;
+    /** Petugas unit belum menerima, jadi belum bisa menanggapi. */
+    perlu_terima: boolean;
+    diterima_oleh: string | null;
     unit_options: { id: number; name: string; depth: number }[];
     riwayat: DisposisiItem[];
 }
@@ -365,7 +372,9 @@ export default function TiketDetail({ ticket, statuses, boleh_kelola: bolehKelol
                     <Panel title="Tindak lanjut">
                         {!bolehKelola ? (
                             <p className="text-sm text-[var(--adm-text-2)]">
-                                Anda hanya dapat melihat tiket ini. Menanggapi dan mengubah status butuh akses Kelola dari Super Admin.
+                                {disposisi.perlu_terima
+                                    ? 'Terima disposisi di atas dulu. Setelah diterima, Anda bisa menanggapi pelapor dan mengubah status.'
+                                    : 'Anda hanya dapat melihat tiket ini. Menanggapi dan mengubah status butuh akses Kelola dari Super Admin.'}
                             </p>
                         ) : transisi.length === 0 ? (
                             <p className="text-sm text-[var(--adm-text-2)]">Tidak ada perubahan status yang diizinkan dari status saat ini.</p>
@@ -445,7 +454,8 @@ function toLocalInput(iso: string | null): string {
 /**
  * Disposisi ke Unit Kerja (PRD-UNIT-KERJA F2). Satu langkah berikutnya:
  * belum didisposisi → formulir; sudah → unit aktif + Alihkan / Tarik.
- * Hanya Super Admin yang mengubah; peran lain melihat unitnya saja.
+ * Hanya Super Admin yang mengubah. Petugas unit menerima atau mengembalikan
+ * disposisi ke unitnya; peran lain melihat unitnya saja.
  */
 function DisposisiPanel({
     nomor,
@@ -460,9 +470,25 @@ function DisposisiPanel({
 }) {
     const aktif = disposisi.riwayat.find((d) => d.aktif) ?? null;
     const lampau = disposisi.riwayat.filter((d) => !d.aktif);
-    const [mode, setMode] = useState<'lihat' | 'alihkan' | 'tarik'>('lihat');
+    const [mode, setMode] = useState<'lihat' | 'alihkan' | 'tarik' | 'kembalikan'>('lihat');
     const form = useForm({ unit_id: '', catatan: '', tenggat: toLocalInput(tenggatSla) });
     const tarik = useForm({ alasan: '' });
+    const terima = useForm({});
+    const kembali = useForm({ alasan: '' });
+    // Tiket kembali ke pemilah: tampilkan alasan unit agar bisa didisposisikan ulang.
+    const terakhir = disposisi.riwayat[disposisi.riwayat.length - 1];
+    const dikembalikan = aktif === null && terakhir?.status === 'dikembalikan' ? terakhir : null;
+
+    const submitKembali = (e: FormEvent) => {
+        e.preventDefault();
+        kembali.post(`/admin/tiket/${nomor}/disposisi/kembalikan`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                kembali.reset();
+                setMode('lihat');
+            },
+        });
+    };
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -510,7 +536,26 @@ function DisposisiPanel({
                     )}
                     <p className="text-xs text-[var(--adm-text-3)]">
                         Oleh {aktif.oleh ?? '—'} · {formatDateTime(aktif.pada)}
+                        {disposisi.diterima_oleh && <> · diterima {disposisi.diterima_oleh}</>}
                     </p>
+                    {disposisi.boleh_kembalikan && terbuka && mode === 'lihat' && (
+                        <div className="flex gap-2 pt-1">
+                            {disposisi.boleh_terima && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    className="h-9 flex-1"
+                                    disabled={terima.processing}
+                                    onClick={() => terima.post(`/admin/tiket/${nomor}/disposisi/terima`, { preserveScroll: true })}
+                                >
+                                    Terima
+                                </Button>
+                            )}
+                            <Button type="button" variant="outline" size="sm" className="h-9 flex-1" onClick={() => setMode('kembalikan')}>
+                                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Kembalikan
+                            </Button>
+                        </div>
+                    )}
                     {disposisi.boleh_ubah && terbuka && mode === 'lihat' && (
                         <div className="flex gap-2 pt-1">
                             <Button type="button" variant="outline" size="sm" className="h-9 flex-1" onClick={() => setMode('alihkan')}>
@@ -523,11 +568,53 @@ function DisposisiPanel({
                     )}
                 </div>
             ) : (
-                !showForm && (
-                    <p className="text-sm text-[var(--adm-text-2)]">
-                        {terbuka ? 'Belum didisposisikan ke unit kerja.' : 'Tiket tidak didisposisikan ke unit kerja.'}
-                    </p>
-                )
+                <>
+                    {dikembalikan && terbuka && (
+                        <div className="mb-4 rounded-lg border border-[var(--adm-warning)]/40 bg-[var(--adm-warning)]/10 px-3 py-2 text-sm text-[var(--adm-text)]">
+                            <p className="font-semibold">Dikembalikan {dikembalikan.unit}</p>
+                            {dikembalikan.alasan && <p className="mt-0.5 whitespace-pre-line">{dikembalikan.alasan}</p>}
+                            <p className="mt-1 text-xs text-[var(--adm-text-3)]">
+                                {dikembalikan.ditutup_oleh ?? '—'} · {formatDateTime(dikembalikan.ditutup_pada)}
+                            </p>
+                        </div>
+                    )}
+                    {!showForm && (
+                        <p className="text-sm text-[var(--adm-text-2)]">
+                            {terbuka ? 'Belum didisposisikan ke unit kerja.' : 'Tiket tidak didisposisikan ke unit kerja.'}
+                        </p>
+                    )}
+                </>
+            )}
+
+            {mode === 'kembalikan' && aktif && (
+                <form onSubmit={submitKembali} className="mt-4 space-y-3 border-t border-[var(--adm-border)] pt-4">
+                    <div className="space-y-1.5">
+                        <Label htmlFor="alasan-kembali" className="text-[13px] font-semibold text-[var(--adm-text)]">
+                            Alasan mengembalikan
+                        </Label>
+                        <Textarea
+                            id="alasan-kembali"
+                            rows={3}
+                            value={kembali.data.alasan}
+                            onChange={(e) => kembali.setData('alasan', e.target.value)}
+                            placeholder="Mis. bukan kewenangan unit kami; seharusnya ke Direktorat Penataan Persebaran"
+                            aria-invalid={Boolean(kembali.errors.alasan)}
+                        />
+                        {kembali.errors.alasan ? (
+                            <p className="text-xs font-semibold text-[var(--adm-danger)]">{kembali.errors.alasan}</p>
+                        ) : (
+                            <p className="text-xs text-[var(--adm-text-3)]">Tiket kembali ke antrean pemilah untuk didisposisikan ulang.</p>
+                        )}
+                    </div>
+                    <div className="flex gap-2">
+                        <Button type="button" variant="outline" className="flex-1" onClick={() => setMode('lihat')}>
+                            Batal
+                        </Button>
+                        <Button type="submit" className="flex-1" disabled={kembali.processing || kembali.data.alasan.trim() === ''}>
+                            Kembalikan
+                        </Button>
+                    </div>
+                </form>
             )}
 
             {mode === 'tarik' && aktif && (

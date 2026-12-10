@@ -85,9 +85,14 @@ final class TicketFilters
                 : $query->where('assignee_id', $request->integer('petugas'));
         }
         if ($request->filled('unit')) {
-            $request->string('unit')->toString() === 'none'
-                ? $query->whereNull('unit_id')
-                : $query->where('unit_id', $request->integer('unit'));
+            match ($request->string('unit')->toString()) {
+                'none' => $query->whereNull('unit_id'),
+                // Dikembalikan unit, menunggu didisposisikan ulang.
+                'kembali' => $query->returnedByUnit(),
+                // Didisposisikan, belum diterima unit.
+                'menunggu' => $query->awaitingAcceptance(),
+                default => $query->where('unit_id', $request->integer('unit')),
+            };
         }
         if ($request->boolean('ews')) {
             $query->whereIn('status', self::openStatuses())
@@ -162,9 +167,12 @@ final class TicketFilters
             $chips[] = ['key' => 'petugas', 'label' => 'Petugas: '.$name];
         }
         if ($request->filled('unit')) {
-            $chips[] = ['key' => 'unit', 'label' => $request->string('unit')->toString() === 'none'
-                ? 'Belum didisposisi'
-                : 'Unit: '.(Unit::query()->whereKey($request->integer('unit'))->value('name') ?? '—')];
+            $chips[] = ['key' => 'unit', 'label' => match ($request->string('unit')->toString()) {
+                'none' => 'Belum didisposisi',
+                'kembali' => 'Dikembalikan unit',
+                'menunggu' => 'Menunggu diterima unit',
+                default => 'Unit: '.(Unit::query()->whereKey($request->integer('unit'))->value('name') ?? '—'),
+            }];
         }
         if ($request->boolean('ews')) {
             $chips[] = ['key' => 'ews', 'label' => 'Lewat tenggat SLA'];

@@ -54,6 +54,24 @@
 | 16 | Super Admin | Log Aktivitas | Ada catatan: ubah hak akses admin, ubah fitur bawaan unit, nonaktifkan, aktifkan, dan hapus admin. | | |
 | 17 | Semua | Ulangi skenario 3 dan 9 di HP (atau mode ponsel) | Panel hak akses penuh selebar layar; pilihan Tidak/Lihat/Kelola mudah ditekan dan tidak terpotong. | | |
 
+### 3b. Cakupan tiket per unit dan dua petugas di chat yang sama
+
+Siapkan: satu unit bidang (mis. sebuah direktorat) dan satu admin uji di unit itu, ditambah satu tiket aktif yang belum didisposisi.
+
+| # | Sebagai | Langkah | Hasil yang diharapkan | Lulus? | Catatan |
+|---|---|---|---|---|---|
+| 18 | Super Admin | Unit Kerja → unit bidang → **Fitur bawaan** → Cakupan tiket **Hanya tiket unitnya** → Simpan | Tombol unit menampilkan "Tiket unit · …". Unit lain yang tidak diubah tetap **Semua tiket**. | | |
+| 19 | Admin bidang | Buka Manajemen Tiket | Daftar kosong (belum ada disposisi). Tab yang tampil: Perlu diterima, Aktif, Lewat SLA, Perlu tinjau ulang, Selesai, Semua. Membuka nomor tiket lain lewat alamat langsung ditolak (403). | | |
+| 20 | Super Admin | Buka tiket uji → Disposisi ke unit bidang | Admin bidang mendapat notifikasi lonceng; admin unit bidang lain tidak. | | |
+| 21 | Admin bidang | Buka tiket dari tab **Perlu diterima** | Panel Disposisi berisi tombol **Terima** dan **Kembalikan**. Tindak lanjut: "Terima disposisi di atas dulu…". | | |
+| 22 | Admin bidang | Tekan **Terima** | Petugas tiket = admin bidang; formulir tanggapan dan status terbuka. | | |
+| 23 | Admin bidang kedua (unit sama) | Tekan Terima pada tiket yang sama dari halaman lama | Ditolak: "Disposisi ini sudah diterima oleh …". | | |
+| 24 | Admin bidang | **Kembalikan** → isi alasan → Kembalikan | Tiket hilang dari daftar admin bidang. Di akun Super Admin muncul tab **Dikembalikan unit**; tiketnya menampilkan kotak alasan pengembalian. | | |
+| 25 | Admin di unit Eselon I (induk unit bidang), cakupan unit | Buka Manajemen Tiket | Terlihat tiket unitnya **dan** tiket sub-unitnya. | | |
+| 26 | Dua petugas, dua browser | Buka chat yang sama; petugas A tekan **Ambil**, lalu petugas B tekan Ambil tanpa memuat ulang | B mendapat "Percakapan ini baru saja diambil A." | | |
+| 27 | Dua petugas | A dan B sama-sama **Terbitkan tiket** dari chat yang sama | Hanya satu tiket terbit; yang kedua mendapat "Percakapan ini sudah jadi tiket …". | | |
+| 28 | Dua petugas | A menutup chat; B menutup atau merujuk chat yang sama dari halaman lama | B mendapat "Percakapan sudah ditutup oleh A."; warga hanya menerima satu pemberitahuan. | | |
+
 ## 4. Keputusan pemilik proyek
 
 - [ ] **Lulus**: boleh deploy.

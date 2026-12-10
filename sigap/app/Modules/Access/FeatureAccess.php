@@ -3,6 +3,7 @@
 namespace App\Modules\Access;
 
 use App\Enums\UserRole;
+use App\Models\Ticket;
 use App\Models\User;
 
 /**
@@ -52,6 +53,57 @@ final class FeatureAccess
             self::SOURCE_ROLE => self::normalize(self::ADMIN_KAWASAN_DEFAULT),
             default => [],
         };
+    }
+
+    /** Cakupan tiket: semua tiket. */
+    public const SCOPE_ALL = 'semua';
+
+    /** Cakupan tiket: hanya tiket yang didisposisikan ke unitnya (+ sub-unit). */
+    public const SCOPE_UNIT = 'unit';
+
+    /** @var \WeakMap<User, list<int>|null>|null cache id unit per objek pengguna (satu permintaan) */
+    private static ?\WeakMap $unitIdsCache = null;
+
+    /**
+     * Cakupan tiket admin. Super Admin selalu semua. Admin "Atur khusus"
+     * memakai pilihannya sendiri; selain itu mengikuti unit kerjanya.
+     */
+    public static function ticketScope(User $user): string
+    {
+        if (! $user->isAdmin() || $user->isSuperAdmin()) {
+            return self::SCOPE_ALL;
+        }
+        $scope = $user->fitur !== null ? $user->cakupan_tiket : $user->workUnit?->cakupan_tiket;
+
+        return $scope === self::SCOPE_UNIT ? self::SCOPE_UNIT : self::SCOPE_ALL;
+    }
+
+    /**
+     * Unit yang tiketnya boleh dilihat admin: null = semua tiket; daftar id =
+     * hanya tiket berdisposisi ke unit itu (unit sendiri + sub-unitnya).
+     * Admin bercakupan unit tanpa unit kerja tidak melihat tiket apa pun.
+     *
+     * @return list<int>|null
+     */
+    public static function ticketUnitIds(User $user): ?array
+    {
+        if (self::ticketScope($user) === self::SCOPE_ALL) {
+            return null;
+        }
+        self::$unitIdsCache ??= new \WeakMap;
+        if (! isset(self::$unitIdsCache[$user])) {
+            self::$unitIdsCache[$user] = $user->workUnit?->selfAndDescendantIds() ?? [];
+        }
+
+        return self::$unitIdsCache[$user];
+    }
+
+    /** Apakah tiket ini masuk cakupan tiket admin (unit penangannya). */
+    public static function coversTicket(User $user, Ticket $ticket): bool
+    {
+        $ids = self::ticketUnitIds($user);
+
+        return $ids === null || ($ticket->unit_id !== null && in_array($ticket->unit_id, $ids, true));
     }
 
     /** Asal hak akses admin; null untuk pengguna non-admin. */

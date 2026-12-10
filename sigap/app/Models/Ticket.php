@@ -7,6 +7,7 @@ use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
 use App\Enums\TicketVisibility;
 use App\Modules\Access\Feature;
+use App\Modules\Access\FeatureAccess;
 use App\Support\Nik;
 use App\Support\Provinces;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -257,6 +258,12 @@ class Ticket extends Model
     }
 
     /** Riwayat disposisi, terbaru di atas. */
+    /** Disposisi yang sedang berjalan (menunggu/diterima), paling banyak satu. */
+    public function activeDisposition(): ?TicketDisposition
+    {
+        return $this->dispositions()->active()->latest('id')->first();
+    }
+
     public function dispositions(): HasMany
     {
         return $this->hasMany(TicketDisposition::class)->latest('id');
@@ -331,6 +338,23 @@ class Ticket extends Model
      * A-05: admin kawasan TANPA region_id tidak melihat tiket apa pun
      * (sebelumnya `where region_id = null` tidak terduga perilakunya).
      */
+    /** Tiket yang disposisi terakhirnya dikembalikan unit dan belum didisposisikan ulang. */
+    public function scopeReturnedByUnit($query)
+    {
+        return $query->whereNull('unit_id')->whereExists(fn ($q) => $q->from('ticket_dispositions as d')
+            ->whereColumn('d.ticket_id', 'tickets.id')
+            ->where('d.status', TicketDisposition::STATUS_RETURNED)
+            ->whereRaw('d.id = (select max(d2.id) from ticket_dispositions d2 where d2.ticket_id = tickets.id)'));
+    }
+
+    /** Tiket yang disposisinya masih menunggu diterima unit. */
+    public function scopeAwaitingAcceptance($query)
+    {
+        return $query->whereExists(fn ($q) => $q->from('ticket_dispositions as d')
+            ->whereColumn('d.ticket_id', 'tickets.id')
+            ->where('d.status', TicketDisposition::STATUS_WAITING));
+    }
+
     public function scopeVisibleTo($query, User $user)
     {
         // Admin: tiket publik menurut fitur "Manajemen Tiket", tiket internal
@@ -340,12 +364,18 @@ class Ticket extends Model
             $public = $user->canFeature(Feature::Tiket);
             $internal = $user->canFeature(Feature::TiketInternal);
 
-            return match (true) {
+            $query = match (true) {
                 $public && $internal => $query,
                 $public => $query->where('is_internal', false),
                 $internal => $query->where('is_internal', true),
                 default => $query->whereRaw('1 = 0'),
             };
+
+            // Cakupan "unit": hanya tiket yang didisposisikan ke unitnya
+            // (+ sub-unit). Tiket belum didisposisi tetap di antrean pemilah.
+            $unitIds = FeatureAccess::ticketUnitIds($user);
+
+            return $unitIds === null ? $query : $query->whereIn('unit_id', $unitIds);
         }
 
         return $query->where('reporter_id', $user->id);

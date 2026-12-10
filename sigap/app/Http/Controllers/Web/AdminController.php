@@ -164,6 +164,8 @@ class AdminController extends Controller
             'impacts' => collect(TicketImpact::cases())->mapWithKeys(fn (TicketImpact $i) => [$i->value => $i->label()]),
             // Jumlah per tab cepat (cakupan peran, tanpa saringan lain).
             'tab_counts' => $this->ticketTabCounts(),
+            // Cakupan tiket admin: "unit" = petugas bidang (tab Perlu diterima).
+            'cakupan' => FeatureAccess::ticketScope($request->user()),
         ]);
     }
 
@@ -179,6 +181,8 @@ class AdminController extends Controller
             'ews' => $base()->whereIn('status', $open)->whereNotNull('sla_due_at')->where('sla_due_at', '<', now())->count(),
             'belum' => $base()->whereIn('status', $open)->whereNull('assignee_id')->count(),
             'belum_disposisi' => $base()->whereIn('status', $open)->whereNull('unit_id')->count(),
+            'dikembalikan' => $base()->whereIn('status', $open)->returnedByUnit()->count(),
+            'perlu_diterima' => $base()->whereIn('status', $open)->awaitingAcceptance()->count(),
             'selesai' => $base()->where('status', TicketStatus::Selesai->value)->count(),
             'tinjau' => $base()->needsReview()->count(),
         ];
@@ -188,8 +192,10 @@ class AdminController extends Controller
     {
         $this->authorize('view', $ticket);
 
-        $ticket->load(['category', 'region', 'channel', 'assignee', 'unit', 'histories.actor', 'replies.author', 'dispositions.unit', 'dispositions.assigner', 'dispositions.closer', 'survey', 'reviewer']);
+        $ticket->load(['category', 'region', 'channel', 'assignee', 'unit', 'histories.actor', 'replies.author', 'dispositions.unit', 'dispositions.assigner', 'dispositions.closer', 'dispositions.acceptor', 'survey', 'reviewer']);
         $canDispose = request()->user()->canFeature(Feature::Disposisi, Level::Kelola);
+        $aktif = $ticket->dispositions->first(fn (TicketDisposition $d) => $d->isActive());
+        $canRespond = $aktif !== null && request()->user()->can('respondDisposition', $ticket);
 
         return Inertia::render('admin/tiket-detail', [
             'ticket' => $this->ticketDetail($ticket),
@@ -199,6 +205,13 @@ class AdminController extends Controller
             // Disposisi ke Unit Kerja: butuh fitur Disposisi (Kelola).
             'disposisi' => [
                 'boleh_ubah' => $canDispose,
+                // Petugas unit: Terima (bila menunggu) / Kembalikan (selama aktif).
+                'boleh_terima' => $canRespond && $aktif->status === TicketDisposition::STATUS_WAITING,
+                'boleh_kembalikan' => $canRespond,
+                // Petugas unit baru bisa menanggapi setelah menerima.
+                'perlu_terima' => ! $canDispose && FeatureAccess::ticketScope(request()->user()) === FeatureAccess::SCOPE_UNIT
+                    && $aktif?->status === TicketDisposition::STATUS_WAITING,
+                'diterima_oleh' => $aktif?->acceptor?->name,
                 'unit_options' => $canDispose ? Unit::activeTree() : [],
                 'riwayat' => $ticket->dispositions->map(fn (TicketDisposition $d) => [
                     'id' => $d->id,
@@ -680,6 +693,9 @@ class AdminController extends Controller
                         'fitur' => (object) FeatureAccess::grants($u),
                         'khusus' => $u->fitur === null ? null : (object) FeatureAccess::normalize($u->fitur),
                         'unit' => $u->workUnit?->fitur === null ? null : (object) FeatureAccess::normalize($u->workUnit->fitur),
+                        'cakupan' => FeatureAccess::ticketScope($u),
+                        'cakupan_khusus' => $u->cakupan_tiket,
+                        'cakupan_unit' => $u->workUnit?->cakupan_tiket ?? FeatureAccess::SCOPE_ALL,
                     ],
                 ]),
             'katalog' => FeatureAccess::catalog(),
@@ -819,10 +835,12 @@ class AdminController extends Controller
         $data = $request->validate([
             'mode' => ['required', Rule::in(['unit', 'khusus'])],
             'fitur' => FeatureAccess::checklistRules(),
+            'cakupan_tiket' => ['nullable', Rule::in([FeatureAccess::SCOPE_ALL, FeatureAccess::SCOPE_UNIT])],
         ]);
         $fitur = $data['mode'] === 'khusus' ? FeatureAccess::normalize($data['fitur'] ?? []) : null;
+        $cakupan = $fitur === null ? null : ($data['cakupan_tiket'] ?? FeatureAccess::SCOPE_ALL);
 
-        $petugas->forceFill(['fitur' => $fitur])->save();
+        $petugas->forceFill(['fitur' => $fitur, 'cakupan_tiket' => $cakupan])->save();
         $this->audit->safe('admin.access_updated', $petugas, "Hak akses {$petugas->name} ({$petugas->username}) diubah: ".($fitur === null ? 'mengikuti unit kerja.' : 'diatur khusus.'), ['fitur' => $fitur]);
 
         return back()->with('success', $fitur === null ? "Hak akses {$petugas->name} kini mengikuti unit kerjanya." : "Hak akses khusus {$petugas->name} disimpan.");
@@ -1425,7 +1443,7 @@ class AdminController extends Controller
             'username' => $user?->username,
             'jumlah_tiket' => $user ? Ticket::query()->where('reporter_id', $user->id)->count() : null,
             // Riwayat tiket warga terdaftar (tamu belum dapat dikenali).
-            'riwayat_tiket' => $user ? Ticket::query()->where('reporter_id', $user->id)->latest('id')->limit(3)->get(['ticket_no', 'title', 'status'])
+            'riwayat_tiket' => $user ? $this->scopedTickets(Ticket::query())->where('reporter_id', $user->id)->latest('id')->limit(3)->get(['ticket_no', 'title', 'status'])
                 ->map(fn (Ticket $t) => ['nomor' => $t->ticket_no, 'judul' => $t->title, 'status' => $t->status?->label(), 'url' => '/admin/tiket/'.$t->ticket_no])
                 ->all() : [],
             'rujukan' => Referral::query()->with('portal:id,name')->where('conversation_id', $conversation->id)->latest('id')->limit(3)->get()

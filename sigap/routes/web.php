@@ -235,6 +235,8 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     // Disposisi tiket ke unit (PRD-UNIT-KERJA F2).
     Route::post('/tiket/{ticket:ticket_no}/disposisi', [DispositionController::class, 'store'])->name('admin.tiket.disposisi');
     Route::delete('/tiket/{ticket:ticket_no}/disposisi', [DispositionController::class, 'destroy'])->name('admin.tiket.disposisi.tarik');
+    Route::post('/tiket/{ticket:ticket_no}/disposisi/terima', [DispositionController::class, 'accept'])->name('admin.tiket.disposisi.terima');
+    Route::post('/tiket/{ticket:ticket_no}/disposisi/kembalikan', [DispositionController::class, 'giveBack'])->name('admin.tiket.disposisi.kembalikan');
     Route::get('/log-aktivitas', [AdminController::class, 'activityLog'])->name('admin.log');
     Route::get('/kesehatan-ai', AiHealthController::class)->name('admin.kesehatan-ai');
 

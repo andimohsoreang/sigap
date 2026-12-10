@@ -163,6 +163,26 @@ function LevelTag({ level }: { level: '' | FeatureLevel }) {
     );
 }
 
+export type TicketScope = 'semua' | 'unit';
+
+/** Cakupan tiket di panel hak akses (PRD-UNIT-KERJA F3). */
+export interface ScopeSetting {
+    /** Cakupan yang berlaku bila mode "ikuti". */
+    inherited: TicketScope;
+    initial: TicketScope;
+    /** true: selalu bisa diubah (unit); false: hanya saat mode "atur sendiri" (admin). */
+    alwaysEditable?: boolean;
+}
+
+const SCOPE_OPTIONS: { value: TicketScope; label: string; hint: string }[] = [
+    { value: 'semua', label: 'Semua tiket', hint: 'Untuk pemilah, mis. petugas Contact Center. Melihat tiket yang belum didisposisi.' },
+    {
+        value: 'unit',
+        label: 'Hanya tiket unitnya',
+        hint: 'Untuk bidang teknis. Hanya tiket yang didisposisikan ke unitnya atau sub-unitnya; menanggapi setelah menekan Terima.',
+    },
+];
+
 export interface AccessMode {
     /** Nilai `mode` yang dikirim ke server. */
     value: string;
@@ -188,6 +208,7 @@ export function AccessSheet({
     processing,
     error,
     onSave,
+    scope,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -202,10 +223,12 @@ export function AccessSheet({
     initialCustom: Grants | null;
     processing: boolean;
     error?: string;
-    onSave: (mode: string, fitur: Grants) => void;
+    onSave: (mode: string, fitur: Grants, cakupan: TicketScope) => void;
+    scope?: ScopeSetting;
 }) {
     const [mode, setMode] = useState(initialMode);
     const [draft, setDraft] = useState<Grants>(initialCustom ?? inherited);
+    const [cakupan, setCakupan] = useState<TicketScope>(scope?.initial ?? 'semua');
     const uid = useId();
 
     // Muat ulang isian setiap panel dibuka untuk orang/unit lain.
@@ -213,11 +236,14 @@ export function AccessSheet({
         if (!open) return;
         setMode(initialMode);
         setDraft(initialCustom ?? inherited);
+        setCakupan(scope?.initial ?? 'semua');
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, title]);
 
     const isCustom = mode === custom.value;
     const shown = isCustom ? draft : inherited;
+    const scopeEditable = Boolean(scope?.alwaysEditable || isCustom);
+    const scopeShown = scopeEditable ? cakupan : (scope?.inherited ?? 'semua');
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
@@ -230,7 +256,7 @@ export function AccessSheet({
                     className="flex min-h-0 flex-1 flex-col"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        onSave(mode, isCustom ? draft : {});
+                        onSave(mode, isCustom ? draft : {}, scopeShown);
                     }}
                 >
                     <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
@@ -262,6 +288,42 @@ export function AccessSheet({
                                 </label>
                             ))}
                         </fieldset>
+
+                        {scope && (
+                            <fieldset className="grid gap-2 sm:grid-cols-2" disabled={!scopeEditable}>
+                                <legend className="mb-2 text-[13px] font-semibold text-[var(--adm-text)]">
+                                    Cakupan tiket
+                                    {!scopeEditable && <span className="ml-2 font-normal text-[var(--adm-text-3)]">mengikuti “{follow.label}”</span>}
+                                </legend>
+                                {SCOPE_OPTIONS.map((o) => (
+                                    <label
+                                        key={o.value}
+                                        className={cn(
+                                            'flex gap-3 rounded-lg border p-3 text-sm transition-colors',
+                                            'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--adm-primary)]/40',
+                                            scopeEditable ? 'cursor-pointer' : 'cursor-default opacity-80',
+                                            scopeShown === o.value
+                                                ? 'border-[var(--adm-primary)] bg-[var(--adm-primary-soft)]'
+                                                : 'border-[var(--adm-border)]',
+                                            scopeEditable && scopeShown !== o.value && 'hover:border-[var(--adm-border-strong)]',
+                                        )}
+                                    >
+                                        <input
+                                            type="radio"
+                                            name={`${uid}-cakupan`}
+                                            value={o.value}
+                                            checked={scopeShown === o.value}
+                                            onChange={() => setCakupan(o.value)}
+                                            className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--adm-primary)]"
+                                        />
+                                        <span>
+                                            <span className="block font-semibold text-[var(--adm-text)]">{o.label}</span>
+                                            <span className="mt-0.5 block text-xs text-[var(--adm-text-2)]">{o.hint}</span>
+                                        </span>
+                                    </label>
+                                ))}
+                            </fieldset>
+                        )}
 
                         <div>
                             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
