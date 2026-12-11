@@ -36,7 +36,62 @@ const NILAI: { icon: LucideIcon; title: string; desc: string }[] = [
 
 const delay = (s: number) => ({ '--d': `${s}s` }) as CSSProperties;
 
-export default function MaklumatPelayanan() {
+/** Ringkasan IKM dari SurveyQuestionnaire::publicSummary(). */
+export interface IkmPublik {
+    tahun: { tahun: number; indeks: number | null; mutu: { huruf: string; mutu: string } | null; responden: number }[];
+    unsur_tahun: number | null;
+    unsur: { kode: string; aspek: string; rata: number | null }[];
+}
+
+const dec = (n: number) => n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Hasil IKM tahun berjalan (dan tahun lalu bila ada), wajib diumumkan ke publik. */
+function HasilIkm({ ikm }: { ikm: IkmPublik }) {
+    const [now, ...prev] = ikm.tahun;
+    if (!now) return null;
+
+    return (
+        <div
+            data-reveal
+            style={delay(0.36)}
+            aria-labelledby="hasil-ikm"
+            role="group"
+            className="rounded-2xl border border-[var(--tcd-border,#dfe6ec)] bg-[var(--tcd-muted,#f2f5f8)] p-5"
+        >
+            <p id="hasil-ikm" className="text-sm font-semibold text-[var(--tcd-text-2,#4a5a68)]">
+                Indeks Kepuasan Masyarakat {now.tahun}
+            </p>
+            {now.indeks === null ? (
+                <p className="mt-1.5 text-[15px] text-[var(--tcd-text-2,#4a5a68)]">Belum ada survei yang masuk tahun ini.</p>
+            ) : (
+                <>
+                    <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <span className="font-heading text-4xl font-bold text-[var(--tcd-heading,var(--t-deep))] tabular-nums">
+                            {dec(now.indeks)}
+                        </span>
+                        {now.mutu && (
+                            <span className="text-base font-semibold text-[var(--tcd-success,#0d7a5f)]">
+                                Mutu {now.mutu.huruf}, {now.mutu.mutu.toLowerCase()}
+                            </span>
+                        )}
+                    </p>
+                    <p className="mt-1 text-sm text-[var(--tcd-text-2,#4a5a68)]">
+                        Dari {now.responden.toLocaleString('id-ID')} responden, skala 0 sampai 100.
+                    </p>
+                </>
+            )}
+            {prev.map((y) => (
+                <p key={y.tahun} className="mt-3 border-t border-[var(--tcd-border,#dfe6ec)] pt-3 text-sm text-[var(--tcd-text-2,#4a5a68)]">
+                    Tahun {y.tahun}:{' '}
+                    <strong className="text-[var(--tcd-heading,var(--t-deep))] tabular-nums">{y.indeks === null ? '-' : dec(y.indeks)}</strong>
+                    {y.mutu && <>, mutu {y.mutu.huruf}</>} ({y.responden.toLocaleString('id-ID')} responden)
+                </p>
+            ))}
+        </div>
+    );
+}
+
+export default function MaklumatPelayanan({ ikm }: { ikm?: IkmPublik }) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -123,6 +178,8 @@ export default function MaklumatPelayanan() {
                             </li>
                         ))}
                     </ol>
+
+                    {ikm && <HasilIkm ikm={ikm} />}
                 </div>
             </div>
         </section>

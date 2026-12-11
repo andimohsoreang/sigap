@@ -42,6 +42,8 @@ class PublicController extends Controller
             'kantor' => PublicChannels::offices(),
             'berita' => Inertia::defer(fn () => $news->latest()),
             'beritaSemua' => OfficialNews::ALL_URL,
+            // Hasil IKM wajib diumumkan ke publik (Permenpan RB 14/2017).
+            'ikm' => SurveyQuestionnaire::publicSummary(),
         ]);
     }
 
@@ -51,7 +53,6 @@ class PublicController extends Controller
         return Inertia::render('public/panduan');
     }
 
-    /** Data Terbuka Contact Center (tentang). */
     /**
      * Katalog Pengaduan: kanal resmi serta Kantor Pusat & balai transmigrasi
      * (desain Wonder "SIGAP Kantor dan Balai Accordion").

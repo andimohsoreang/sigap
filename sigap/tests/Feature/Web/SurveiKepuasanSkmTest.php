@@ -70,8 +70,12 @@ class SurveiKepuasanSkmTest extends TestCase
         $this->assertSame('Kemudahan menyampaikan', $described['aspek'][0]['aspek']);
         $this->assertSame('Tidak mudah', $described['aspek'][0]['jawaban']);
 
-        // IKM per tahun kini ada di dashboard admin (halaman Data publik dihapus).
+        // Halaman Data dihapus; IKM diumumkan di Beranda dan dirinci di dashboard admin.
         $this->get('/tentang')->assertRedirect('/');
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->where('ikm.tahun.0.indeks', 100)
+            ->where('ikm.tahun.0.responden', 1)
+            ->where('ikm.tahun.0.mutu.huruf', 'A'));
         $this->actingAs(User::factory()->admin(UserRole::SuperAdmin)->create())->get('/admin/matriks?periode=semua')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('rekap.ikm_tahunan.tahun.0.indeks', 100)

@@ -31,7 +31,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 
 import KanalResmi, { type KanalPublik } from '@/components/sigap/kanal-resmi';
 import { type Kantor } from '@/components/sigap/kantor-direktori';
-import MaklumatPelayanan from '@/components/sigap/maklumat-pelayanan';
+import MaklumatPelayanan, { type IkmPublik } from '@/components/sigap/maklumat-pelayanan';
 import Program5T from '@/components/sigap/program-5t';
 import { FlashNotice } from '@/components/sigap/tara-form';
 import { TaraFooter, TaraLauncher } from '@/components/sigap/tara-shell';
@@ -211,7 +211,17 @@ const delay = (s: number) => ({ '--d': `${s}s` }) as CSSProperties;
 
 type BeritaResmi = { judul: string; ringkasan: string; lokasi: string | null; tanggal: string; gambar: string | null; url: string };
 
-export default function BerandaTransi({ kanal, kantor, beritaSemua }: { kanal: KanalPublik; kantor: Kantor[]; beritaSemua: string }) {
+export default function BerandaTransi({
+    kanal,
+    kantor,
+    beritaSemua,
+    ikm,
+}: {
+    kanal: KanalPublik;
+    kantor: Kantor[];
+    beritaSemua: string;
+    ikm?: IkmPublik;
+}) {
     const { auth, assistant } = usePage<SharedData>().props;
     const aiEnabled = Boolean(assistant?.enabled);
     const pageRef = useRef<HTMLDivElement>(null);
@@ -240,7 +250,7 @@ export default function BerandaTransi({ kanal, kantor, beritaSemua }: { kanal: K
                     <JustType />
                     <Journey />
                     <Program5T />
-                    <MaklumatPelayanan />
+                    <MaklumatPelayanan ikm={ikm} />
                     <Trust />
                     <Berita all={beritaSemua} />
                     <KanalResmi kanal={kanal} kantor={kantor} />
