@@ -23,7 +23,10 @@ interface Unit {
     is_active: boolean;
     sort: number;
     depth: number;
+    /** Semua akun petugas yang terhubung, termasuk yang nonaktif (aturan yang sama dengan penghalang hapus). */
     petugas: number;
+    /** Bagian dari `petugas` yang akunnya aktif. */
+    petugas_aktif: number;
     anak: number;
     /** Alasan unit tidak boleh dihapus; null bila belum dirujuk apa pun. */
     blokir_hapus: string | null;
@@ -172,12 +175,16 @@ export default function UnitKerja({ units, levels, katalog, bawaan_peran: bawaan
                 </Button>
             }
         >
-            <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="mb-2 grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <AdminStat label="Unit Eselon I" value={stats.eselon1} icon={Building2} />
                 <AdminStat label="Unit aktif" value={stats.total} tone="indigo" icon={Network} />
                 <AdminStat label="Petugas terhubung" value={stats.petugas} tone="green" icon={Users} />
                 <AdminStat label="Unit tanpa petugas" value={stats.kosong} tone={stats.kosong > 0 ? 'orange' : 'brand'} icon={Users} />
             </div>
+            <p className="mb-6 text-xs text-[var(--adm-text-3)]">
+                Jumlah petugas menghitung semua akun yang terhubung ke unit, termasuk akun nonaktif. Unit yang masih punya petugas tidak bisa dihapus;
+                pindahkan petugasnya lebih dulu di Daftar Admin.
+            </p>
 
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="relative w-full sm:max-w-sm">
@@ -226,7 +233,7 @@ export default function UnitKerja({ units, levels, katalog, bawaan_peran: bawaan
                 open={aksesFor !== null}
                 onOpenChange={(v) => !v && setAksesFor(null)}
                 title={aksesFor ? `Fitur bawaan ${aksesFor.short_name ?? aksesFor.name}` : 'Fitur bawaan'}
-                description={`Berlaku untuk Admin Kawasan di unit ini${aksesFor ? ` (${aksesFor.petugas} petugas)` : ''} yang hak aksesnya “Ikuti unit kerja”. Admin yang diatur khusus dan Super Admin tidak terpengaruh. Sub-unit tidak ikut berubah; tiket sub-unit tetap terlihat oleh unit induknya.`}
+                description={`Berlaku untuk Admin Kawasan di unit ini${aksesFor ? ` (${aksesFor.petugas_aktif} petugas aktif)` : ''} yang hak aksesnya “Ikuti unit kerja”. Admin yang diatur khusus dan Super Admin tidak terpengaruh. Sub-unit tidak ikut berubah; tiket sub-unit tetap terlihat oleh unit induknya.`}
                 catalog={katalog}
                 follow={{ value: 'bawaan', label: 'Bawaan peran', hint: 'Sama dengan akses Admin Kawasan sebelum ada checklist.' }}
                 custom={{ value: 'atur', label: 'Atur untuk unit ini', hint: 'Checklist di bawah menjadi fitur bawaan admin di unit ini.' }}
@@ -344,6 +351,16 @@ export default function UnitKerja({ units, levels, katalog, bawaan_peran: bawaan
                                     </span>
                                 </span>
                             </label>
+                            {editing?.is_active && !form.data.is_active && editing.petugas_aktif > 0 && (
+                                <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 sm:col-span-2">
+                                    {editing.petugas_aktif} petugas aktif masih terhubung ke unit ini. Setelah unit dinonaktifkan, mereka tetap
+                                    memakai fitur bawaan dan cakupan tiket unit ini. Pindahkan mereka ke unit lain di{' '}
+                                    <a href="/admin/petugas" className="font-semibold underline">
+                                        Daftar Admin
+                                    </a>{' '}
+                                    bila aksesnya perlu berubah.
+                                </p>
+                            )}
                         </div>
                         <div className="flex justify-end gap-2 border-t border-[var(--adm-border)] px-6 py-4">
                             <Button type="button" variant="outline" onClick={close}>
@@ -407,13 +424,12 @@ function UnitRow({
                 </div>
             </div>
             <div className="flex items-center gap-2">
-                {unit.is_active ? (
-                    <span className="text-xs whitespace-nowrap text-[var(--adm-text-2)] tabular-nums">
-                        {unit.petugas > 0 ? `${unit.petugas} petugas` : 'Belum ada petugas'}
-                    </span>
-                ) : (
-                    <Pill tone="neutral">Nonaktif</Pill>
-                )}
+                {!unit.is_active && <Pill tone="neutral">Nonaktif</Pill>}
+                <span className="text-xs whitespace-nowrap text-[var(--adm-text-2)] tabular-nums">
+                    {unit.petugas === 0
+                        ? 'Belum ada petugas'
+                        : `${unit.petugas} petugas${unit.petugas > unit.petugas_aktif ? ` (${unit.petugas - unit.petugas_aktif} nonaktif)` : ''}`}
+                </span>
                 {unit.is_active && (
                     <Button
                         size="sm"

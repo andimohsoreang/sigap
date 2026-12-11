@@ -26,7 +26,7 @@ interface TicketRow {
     overdue: boolean;
 }
 
-type TabKey = 'semua' | 'aktif' | 'ews' | 'belum' | 'belum_disposisi' | 'dikembalikan' | 'perlu_diterima' | 'tinjau' | 'selesai';
+type TabKey = 'semua' | 'aktif' | 'ews' | 'belum' | 'belum_disposisi' | 'dikembalikan' | 'disposisi_lewat' | 'perlu_diterima' | 'tinjau' | 'selesai';
 
 interface Props {
     tickets: {
@@ -51,12 +51,15 @@ const TABS: { key: TabKey; label: string; params: Record<string, string>; dispos
     { key: 'ews', label: 'Lewat SLA', params: { ews: '1' } },
     { key: 'belum_disposisi', label: 'Belum didisposisi', params: { status: 'aktif', unit: 'none' }, disposisi: true },
     { key: 'dikembalikan', label: 'Dikembalikan unit', params: { status: 'aktif', unit: 'kembali' }, disposisi: true },
+    { key: 'disposisi_lewat', label: 'Disposisi lewat tenggat', params: { disposisi: 'lewat' }, disposisi: true },
     { key: 'belum', label: 'Belum ditugaskan', params: { status: 'aktif', petugas: 'none' }, pemilah: true },
     { key: 'tinjau', label: 'Perlu tinjau ulang', params: { tinjau: '1' } },
     { key: 'selesai', label: 'Selesai', params: { status: 'selesai' } },
     { key: 'semua', label: 'Semua', params: {} },
 ];
-const TAB_KEYS = ['status', 'ews', 'petugas', 'unit', 'tinjau'];
+const TAB_KEYS = ['status', 'ews', 'petugas', 'unit', 'tinjau', 'disposisi'];
+/** Tab peringatan: jumlahnya diberi warna bahaya bila ada isinya. */
+const ALERT_TABS: TabKey[] = ['ews', 'disposisi_lewat'];
 
 export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_counts: counts, cakupan }: Props) {
     const can = useFeature();
@@ -215,7 +218,7 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
                                     'rounded-full px-1.5 text-xs font-semibold tabular-nums',
                                     active
                                         ? 'bg-black/25 text-white'
-                                        : t.key === 'ews' && n > 0
+                                        : ALERT_TABS.includes(t.key) && n > 0
                                           ? 'bg-[var(--adm-danger-soft)] text-[var(--adm-danger)]'
                                           : 'bg-[var(--adm-surface-2)] text-[var(--adm-text-3)]',
                                 )}

@@ -20,10 +20,10 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Dokumen resmi (PDF/DOCX):
- * - isinya langsung menjadi kutipan Sumber Resmi yang dirujuk asisten AI
- *   (dapat dinonaktifkan di halaman Sumber Resmi);
+ * - isinya menjadi kutipan Sumber Resmi yang dirujuk asisten AI setelah
+ *   disetujui peninjau (pemegang fitur Terbitkan Pengetahuan);
  * - AI mengusulkan tanya-jawab dengan rujukan halaman → petugas memilih →
- *   tersimpan sebagai DRAF yang baru dipakai setelah diterbitkan Super Admin.
+ *   tersimpan sebagai DRAF yang baru dipakai setelah diterbitkan peninjau.
  */
 class KnowledgeDocumentController extends Controller
 {
@@ -36,9 +36,9 @@ class KnowledgeDocumentController extends Controller
     {
         $this->requireFeature(Feature::Pengetahuan, Level::Lihat);
 
-        $documents = KnowledgeDocument::query()->with('uploader:id,name')->latest('id')->limit(20)->get();
+        $documents = KnowledgeDocument::query()->with(['uploader:id,name', 'source:id,knowledge_document_id,approved_at,is_active'])->latest('id')->limit(20)->get();
         $selected = $request->integer('dokumen')
-            ? $documents->firstWhere('id', $request->integer('dokumen')) ?? KnowledgeDocument::query()->find($request->integer('dokumen'))
+            ? $documents->firstWhere('id', $request->integer('dokumen')) ?? KnowledgeDocument::query()->with('source')->find($request->integer('dokumen'))
             : $documents->first();
 
         return Inertia::render('admin/pengetahuan-dokumen', [
@@ -61,8 +61,15 @@ class KnowledgeDocumentController extends Controller
                 'ukuran' => $selected->size,
                 'berkas_url' => "/admin/pengetahuan/dokumen/{$selected->id}/berkas",
                 'usulan' => $selected->proposals ?? [],
+                // Kutipan berkas ini: dipakai asisten setelah disetujui di Sumber Resmi.
+                'sumber' => $selected->source ? [
+                    'id' => $selected->source->id,
+                    'disetujui' => $selected->source->isApproved(),
+                    'aktif' => $selected->source->is_active,
+                ] : null,
             ] : null,
             'can_delete' => $request->user()->canFeature(Feature::TerbitkanPengetahuan, Level::Kelola),
+            'can_approve' => $request->user()->canFeature(Feature::TerbitkanPengetahuan, Level::Kelola),
             'can_edit' => $request->user()->canFeature(Feature::Pengetahuan, Level::Kelola),
         ]);
     }
@@ -92,7 +99,7 @@ class KnowledgeDocumentController extends Controller
         $this->audit->safe('knowledge.document_uploaded', $document, "Dokumen \"{$document->original_name}\" diunggah untuk Basis Pengetahuan.");
 
         return redirect("/admin/pengetahuan/dokumen?dokumen={$document->id}")
-            ->with('success', 'Dokumen diunggah. Isinya sedang dibaca untuk kutipan asisten dan usulan artikel.');
+            ->with('success', 'Dokumen diunggah dan sedang dibaca. Kutipannya dipakai asisten setelah disetujui peninjau.');
     }
 
     public function saveDrafts(Request $request, KnowledgeDocument $document): RedirectResponse

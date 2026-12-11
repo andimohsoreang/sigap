@@ -18,7 +18,8 @@ class UpdateTicketStatusRequest extends FormRequest
     {
         return [
             'status' => ['required', Rule::in(TicketStatus::values())],
-            'note' => ['nullable', 'string', 'max:1000'],
+            // Alasan penolakan wajib: dikirim ke pelapor sebagai tanggapan.
+            'note' => ['nullable', 'required_if:status,ditolak', 'string', 'max:1000'],
         ];
     }
 
@@ -27,6 +28,7 @@ class UpdateTicketStatusRequest extends FormRequest
     {
         return [
             'status.in' => 'Status tidak valid. Pilihan: baru, verifikasi, diproses, selesai, ditolak',
+            'note.required_if' => 'Tulis alasan penolakan. Alasan ini dikirim ke pelapor.',
         ];
     }
 }

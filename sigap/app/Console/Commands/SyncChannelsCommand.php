@@ -43,7 +43,10 @@ class SyncChannelsCommand extends Command
                     ->where('name', 'like', '%'.($key === 'wbs' ? 'Whistle' : 'SP4N').'%')
                     ->update(['last_synced_at' => now()]);
 
-                $this->info(sprintf('%-5s %s (%d tiket)', $key, $result->status, $result->pulledCount));
+                // Adapter stub hanya mengembalikan angka contoh, bukan tiket yang ditarik.
+                $this->info($result->stub
+                    ? sprintf('%-5s uji coba (data contoh, tidak ada tiket ditarik)', $key)
+                    : sprintf('%-5s %s (%d tiket)', $key, $result->status, $result->pulledCount));
             } catch (\Throwable $e) {
                 $exitCode = self::FAILURE;
                 $this->error("{$key}: {$e->getMessage()}");

@@ -6,6 +6,7 @@ use App\Models\ChatConversation;
 use App\Models\Referral;
 use App\Modules\Access\Feature;
 use App\Modules\Access\FeatureAccess;
+use App\Services\Notifications\AdminNotifications;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -19,6 +20,9 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    /** Jumlah antrean "Menunggu petugas" yang ditampilkan di sidebar. */
+    public const WAITING_SHOWN = 5;
 
     public function version(Request $request): ?string
     {
@@ -52,12 +56,19 @@ class HandleInertiaRequests extends Middleware
                     'is_admin' => $user->isAdmin(),
                     // Hak akses fitur panel (fitur => lihat|kelola) untuk menu & tombol.
                     'fitur' => $user->isAdmin() ? (object) FeatureAccess::grants($user) : null,
+                    // Cakupan tiket (semua|unit) & unit kerja: label peran, penanda
+                    // "Nasional", dan peringatan akun unit tanpa unit kerja.
+                    'cakupan_tiket' => $user->isAdmin() ? FeatureAccess::ticketScope($user) : null,
+                    'unit' => $user->isAdmin() && $user->workUnit ? $user->workUnit->displayName() : null,
                 ] : null,
             ],
             // Badge merah "Kotak Masuk" di sidebar admin (diperbarui live via Reverb).
             'chat_unread' => fn () => $user?->canFeature(Feature::PesanMasuk) ? ChatConversation::unreadForAdmins() : null,
             // Daftar "Menunggu petugas" di sidebar admin (paling lama menunggu dulu).
-            'chat_waiting' => fn () => $user?->canFeature(Feature::PesanMasuk) ? ChatConversation::waitingForStaff() : null,
+            // Satu baris lebih dari yang ditampilkan: tanda "5+" saat antrean lebih panjang.
+            'chat_waiting' => fn () => $user?->canFeature(Feature::PesanMasuk) ? ChatConversation::waitingForStaff(self::WAITING_SHOWN + 1) : null,
+            // Riwayat lonceng notifikasi (tersimpan, bertahan saat pindah halaman).
+            'notifikasi' => fn () => $user?->isAdmin() ? AdminNotifications::summary($user) : null,
             // Rujukan milik admin ini yang perlu tindakan (badge menu Rujukan).
             'rujukan_perlu' => fn () => $user?->canFeature(Feature::Rujukan) ? Referral::query()->needsAction()->where('assigned_to', $user->id)->count() : null,
             // reCAPTCHA v3 (SEC-10): hanya site key publik; kosong = lewati (lokal).

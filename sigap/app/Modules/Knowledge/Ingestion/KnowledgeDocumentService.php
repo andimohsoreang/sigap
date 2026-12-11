@@ -18,8 +18,9 @@ use Illuminate\Support\Str;
 /**
  * Dokumen resmi → kutipan Sumber Resmi + usulan artikel Basis Pengetahuan.
  *
- * - Teksnya langsung dipotong menjadi kutipan yang dapat dirujuk asisten
- *   (nama berkas + halaman), tanpa menunggu AI.
+ * - Teksnya langsung dipotong menjadi kutipan (nama berkas + halaman), tanpa
+ *   menunggu AI. Kutipan baru dirujuk asisten setelah sumbernya disetujui
+ *   pemegang fitur Terbitkan Pengetahuan di halaman Sumber Resmi.
  * - AI hanya MENGUSULKAN tanya-jawab beserta halaman sumbernya. Usulan baru
  *   menjadi artikel setelah dipilih petugas, dan selalu berstatus draf.
  */
@@ -54,7 +55,7 @@ class KnowledgeDocumentService
             return;
         }
 
-        // Kutipan dulu: berkas sudah bisa dirujuk asisten walau AI gagal mengusulkan artikel.
+        // Kutipan dulu: siap disetujui walau AI gagal mengusulkan artikel.
         $source = KnowledgeSource::query()->firstOrCreate(
             ['knowledge_document_id' => $document->id],
             [
@@ -78,7 +79,7 @@ class KnowledgeDocumentService
             $document->forceFill([
                 'pages' => count($pages),
                 'status' => KnowledgeDocument::STATUS_READY,
-                'error' => 'Isi berkas sudah dapat dikutip asisten. Usulan artikel belum dapat dibuat karena asisten AI tidak dapat dihubungi; coba proses ulang beberapa saat lagi.',
+                'error' => 'Usulan artikel belum dapat dibuat karena asisten AI tidak dapat dihubungi. Coba proses ulang beberapa saat lagi.',
                 'proposals' => [],
             ])->save();
 

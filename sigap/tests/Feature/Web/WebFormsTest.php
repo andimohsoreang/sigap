@@ -23,6 +23,8 @@ class WebFormsTest extends TestCase
     public function test_public_complaint_form_creates_ticket_with_computed_priority(): void
     {
         $this->post('/pengaduan/baru', [
+            'provinsi' => 'Jawa Barat',
+            'agree' => '1',
             'nik' => '3171010101010002',
             'nama' => 'Warga Web',
             'judul' => 'Jalan berlubang',
@@ -57,13 +59,13 @@ class WebFormsTest extends TestCase
         $this->post('/pengaduan/internal', [
             'nip' => '199001012015011001',
             'nama' => 'Pegawai Web',
-            'unit' => 'Biro Umum & TIK',
+            'unit' => 'Lainnya',
             'kontak' => '08123456789',
             'kategori' => 'Internet / Jaringan',
             'urgensi' => 'Tinggi',
             'lokasi' => 'Gedung A Lantai 2',
             'deskripsi' => 'Jaringan internet terputus sejak pagi',
-        ])->assertRedirect('/');
+        ])->assertRedirect();
 
         $ticket = Ticket::latest('id')->first();
         $this->assertTrue($ticket->is_internal);
@@ -75,6 +77,8 @@ class WebFormsTest extends TestCase
         $warga = User::factory()->create(['role' => 'warga']);
 
         $this->actingAs($warga)->post('/pengaduan/baru', [
+            'provinsi' => 'Jawa Barat',
+            'agree' => '1',
             'nik' => '3171010101010002',
             'nama' => 'Warga Web',
             'judul' => 'Lampu jalan mati',

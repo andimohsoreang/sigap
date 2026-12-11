@@ -27,6 +27,8 @@ import { cn } from '@/lib/utils';
 interface Props {
     units: string[];
     categories: string[];
+    /** Kanal internal ditutup di Pengaturan: formulir tidak ditampilkan. */
+    tutup?: boolean;
 }
 
 const URGENSI = ['Rendah', 'Sedang', 'Tinggi', 'Kritis'];
@@ -45,7 +47,57 @@ const FIELD_ORDER: [string, string][] = [
 ];
 
 /** Formulir pengaduan internal pegawai (gangguan sarana & TIK kantor) bergaya TARA. */
-export default function FormulirInternal({ units, categories }: Props) {
+export default function FormulirInternal({ units, categories, tutup = false }: Props) {
+    if (tutup) return <InternalClosed />;
+
+    return <InternalForm units={units} categories={categories} />;
+}
+
+const PAGE = {
+    title: 'Pengaduan Internal Pegawai',
+    description: 'Laporkan gangguan sarana dan TIK kantor, khusus pegawai Kementerian Transmigrasi.',
+    breadcrumb: [{ label: 'Beranda', href: '/' }, { label: 'Katalog Pengaduan', href: '/katalog' }, { label: 'Pengaduan Internal Pegawai' }],
+    eyebrow: 'Khusus Pegawai Kementerian',
+    heading: 'Pengaduan Internal Pegawai',
+};
+
+/** Kanal internal sedang ditutup admin. */
+function InternalClosed() {
+    return (
+        <TaraPage
+            {...PAGE}
+            active="katalog"
+            subtitle="Formulir pengaduan internal sedang tidak dibuka."
+            pose="tablet"
+            poseAlt="TARA memegang tablet"
+            compact
+        >
+            <div className="mx-auto max-w-[820px] px-4 py-10 sm:px-6 lg:py-14">
+                <section className={cn(cardClass, 'flex flex-col gap-4 p-6 sm:p-8')}>
+                    <h2 className="font-heading flex items-center gap-2.5 text-xl font-bold text-[var(--tcd-heading,var(--t-deep))]">
+                        <Info className="h-5 w-5 shrink-0 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
+                        Formulir internal sedang ditutup
+                    </h2>
+                    <p className="text-[15px] leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
+                        Untuk sementara, laporan gangguan sarana dan TIK kantor tidak diterima lewat halaman ini. Sampaikan gangguan melalui bagian
+                        umum atau TIK di unit Anda. Laporan yang sudah terkirim tetap bisa dipantau di Lacak Tiket dengan nomor tiket dan kode
+                        aksesnya.
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                        <Link href="/lacak" className={outlineButtonClass}>
+                            Lacak Tiket
+                        </Link>
+                        <Link href="/katalog" className={outlineButtonClass}>
+                            Katalog Pengaduan
+                        </Link>
+                    </div>
+                </section>
+            </div>
+        </TaraPage>
+    );
+}
+
+function InternalForm({ units, categories }: Pick<Props, 'units' | 'categories'>) {
     const { data, setData, post, transform, processing, errors, progress, setError, clearErrors } = useForm({
         nip: '',
         nama: '',
@@ -84,13 +136,9 @@ export default function FormulirInternal({ units, categories }: Props) {
 
     return (
         <TaraPage
-            title="Pengaduan Internal Pegawai"
-            description="Laporkan gangguan sarana dan TIK kantor, khusus pegawai Kementerian Transmigrasi."
+            {...PAGE}
             active="katalog"
-            breadcrumb={[{ label: 'Beranda', href: '/' }, { label: 'Katalog Pengaduan', href: '/katalog' }, { label: 'Pengaduan Internal Pegawai' }]}
-            eyebrow="Khusus Pegawai Kementerian"
-            heading="Pengaduan Internal Pegawai"
-            subtitle="Gangguan sarana & TIK kantor — khusus pegawai Kementerian Transmigrasi."
+            subtitle="Gangguan sarana & TIK kantor, khusus pegawai Kementerian Transmigrasi."
             pose="tablet"
             poseAlt="TARA memegang tablet untuk mencatat laporan gangguan"
             compact
@@ -260,7 +308,8 @@ export default function FormulirInternal({ units, categories }: Props) {
                             Siapa yang menangani?
                         </h2>
                         <p className="mt-3 text-sm leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
-                            Laporan internal diterima dan hanya dapat dibuka Super Admin Contact Center. Nomor tiket terbit setelah laporan terkirim.
+                            Laporan internal ditangani petugas Contact Center yang diberi akses tiket internal. Setelah terkirim, Anda menerima nomor
+                            tiket dan kode akses untuk memantau status di Lacak Tiket.
                         </p>
                     </section>
 

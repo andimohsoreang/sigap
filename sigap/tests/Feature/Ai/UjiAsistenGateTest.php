@@ -76,6 +76,7 @@ class UjiAsistenGateTest extends TestCase
     private function oldAgeSource(array $basis = []): void
     {
         $source = KnowledgeSource::create($basis + ['kind' => 'situs', 'name' => 'Persyaratan lama', 'url' => 'https://www.transmigrasi.go.id/layanan/persyaratan-transmigrasi', 'status' => 'siap']);
+        $source->forceFill(['approved_at' => now()])->save();
         $source->passages()->create(['url' => $source->url, 'title' => 'Persyaratan Transmigrasi', 'heading' => 'Syarat Mendaftar', 'body' => 'Berusia produktif, yaitu usia antara 19 s/d 49 tahun, batas umur maksimal ikut transmigrasi.', 'position' => 0]);
         Cache::flush();
     }

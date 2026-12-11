@@ -220,7 +220,7 @@ class AiGatewayTest extends TestCase
         $this->driver([new AiException('kunci salah', 'http_401')]);
         $this->gateway()->run(AiTask::Jawab, ['pertanyaan' => 'Halo']); // membuka sirkuit
 
-        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Bagaimana cara daftar program transmigrasi?'])
             ->assertCreated()
             ->assertJsonPath('balasan.0.body', 'Maaf, asisten sedang tidak dapat menjawab. Pesan Anda kami teruskan ke petugas.')
@@ -303,7 +303,7 @@ class AiGatewayTest extends TestCase
         }
         $this->assertCount(0, $driver->calls, 'Anggaran habis: penyedia tidak dipanggil.');
 
-        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Bagaimana cara daftar program transmigrasi?'])
             ->assertJsonPath('balasan.0.body', 'Maaf, asisten sedang tidak dapat menjawab. Pesan Anda kami teruskan ke petugas.')
             ->assertJsonPath('asisten.mode', 'petugas');
@@ -381,7 +381,7 @@ class AiGatewayTest extends TestCase
             'status' => KnowledgeArticle::STATUS_PUBLISHED,
         ]);
 
-        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Bagaimana cara daftar program transmigrasi?'])->assertJsonPath('balasan.0.jenis', 'jawaban');
 
         $this->assertSame(ChatConversation::query()->sole()->id, AiCall::query()->sole()->conversation_id);

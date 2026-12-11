@@ -23,7 +23,7 @@ class RecaptchaTest extends TestCase
         return array_merge([
             'nip' => '199001012015011001',
             'nama' => 'Pegawai',
-            'unit' => 'Biro Umum & TIK',
+            'unit' => 'Lainnya',
             'kontak' => '08123',
             'kategori' => 'Internet / Jaringan',
             'urgensi' => 'Tinggi',

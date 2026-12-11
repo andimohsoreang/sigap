@@ -1,9 +1,10 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { Clock, Download, FilePlus2, FileText, LogOut, Phone, Save, Search, Trash2, UserRound } from 'lucide-react';
+import { Clock, Download, FilePlus2, FileText, Link2, LogOut, MailCheck, MessageCircle, Phone, Save, Search, Trash2, UserRound } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 
 import { cardClass, Field, fieldA11y, FlashNotice, inputClass, outlineButtonClass, SubmitButton } from '@/components/sigap/tara-form';
 import TaraPage from '@/components/sigap/tara-shell';
+import { goToChat } from '@/lib/chat-transition';
 import { cn } from '@/lib/utils';
 
 interface Profile {
@@ -12,6 +13,8 @@ interface Profile {
     nik: string | null;
     nik_masked: string | null;
     email: string | null;
+    /** Email baru yang menunggu verifikasi; email lama tetap dipakai sampai itu. */
+    email_baru: string | null;
     telp: string | null;
     inisial: string;
 }
@@ -28,11 +31,14 @@ interface TicketRow {
     kawasan: string | null;
     jenis: string;
     jumlah_tanggapan: number;
+    ada_lampiran: boolean;
 }
 
 interface Props {
     profile: Profile;
     tickets: TicketRow[];
+    /** Laporan publik tanpa akun dengan NIK yang sama, siap disambungkan. */
+    laporan_belum_tersambung: number;
 }
 
 /** Sama dengan halaman Lacak Tiket. */
@@ -47,7 +53,7 @@ const STATUS_STYLE: Record<string, string> = {
 const iconButton =
     'flex h-10 w-10 items-center justify-center rounded-xl text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f1f4f7)]';
 
-export default function WargaPortal({ profile, tickets }: Props) {
+export default function WargaPortal({ profile, tickets, laporan_belum_tersambung }: Props) {
     const [filter, setFilter] = useState('');
     const filteredTickets = useMemo(() => {
         const q = filter.trim().toLowerCase();
@@ -87,6 +93,9 @@ export default function WargaPortal({ profile, tickets }: Props) {
                     >
                         <FilePlus2 className="h-5 w-5" aria-hidden="true" /> Buat pengaduan
                     </Link>
+                    <button type="button" className={outlineButtonClass} onClick={() => goToChat()}>
+                        <MessageCircle className="h-4 w-4" aria-hidden="true" /> Chat dengan TARA
+                    </button>
                     <button type="button" className={outlineButtonClass} onClick={() => router.post('/keluar')}>
                         <LogOut className="h-4 w-4" aria-hidden="true" /> Keluar
                     </button>
@@ -99,9 +108,12 @@ export default function WargaPortal({ profile, tickets }: Props) {
             <div className="mx-auto flex max-w-[1312px] flex-col gap-6 px-4 py-10 sm:px-6 lg:px-16 lg:py-14">
                 <FlashNotice />
 
+                {laporan_belum_tersambung > 0 && <SambungkanLaporan jumlah={laporan_belum_tersambung} />}
+
                 <div className="flex flex-col-reverse gap-6 lg:flex-row lg:items-start">
                     {/* PENGATURAN AKUN */}
-                    <AkunForm profile={profile} />
+                    {/* key: form diisi ulang saat email aktif / email baru berubah. */}
+                    <AkunForm key={`${profile.email ?? ''}|${profile.email_baru ?? ''}`} profile={profile} />
 
                     {/* RIWAYAT TIKET */}
                     <section aria-labelledby="riwayat-tiket" className={cn(cardClass, 'w-full min-w-0 overflow-hidden lg:w-2/3')}>
@@ -215,14 +227,16 @@ export default function WargaPortal({ profile, tickets }: Props) {
                                                         >
                                                             <FileText className="h-[18px] w-[18px]" aria-hidden="true" />
                                                         </Link>
-                                                        <a
-                                                            href={`/portal-warga/tiket/${t.nomor}/lampiran`}
-                                                            className={iconButton}
-                                                            title="Unduh lampiran"
-                                                            aria-label={`Unduh lampiran tiket ${t.nomor}`}
-                                                        >
-                                                            <Download className="h-[18px] w-[18px]" aria-hidden="true" />
-                                                        </a>
+                                                        {t.ada_lampiran && (
+                                                            <a
+                                                                href={`/portal-warga/tiket/${t.nomor}/lampiran`}
+                                                                className={iconButton}
+                                                                title="Unduh lampiran"
+                                                                aria-label={`Unduh lampiran tiket ${t.nomor}`}
+                                                            >
+                                                                <Download className="h-[18px] w-[18px]" aria-hidden="true" />
+                                                            </a>
+                                                        )}
                                                         {t.status === 'baru' && <HapusTombol nomor={t.nomor} />}
                                                     </div>
                                                 </td>
@@ -248,12 +262,17 @@ export default function WargaPortal({ profile, tickets }: Props) {
 
 function AkunForm({ profile }: { profile: Profile }) {
     const { data, setData, patch, processing, errors, reset } = useForm({
-        email: profile.email ?? '',
+        email: profile.email_baru ?? profile.email ?? '',
         telp: profile.telp ?? '',
         current_password: '',
         password: '',
         password_confirmation: '',
     });
+
+    // Email yang diketik berbeda dari email aktif dan dari email baru yang sedang menunggu.
+    const ketik = data.email.trim().toLowerCase();
+    const emailAkanDiganti =
+        Boolean(profile.email) && ketik !== '' && ketik !== (profile.email ?? '').toLowerCase() && ketik !== (profile.email_baru ?? '').toLowerCase();
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -282,7 +301,16 @@ function AkunForm({ profile }: { profile: Profile }) {
                         className={cn(inputClass, 'font-mono')}
                     />
                 </Field>
-                <Field label="Alamat Email" htmlFor="email" error={errors.email}>
+                <Field
+                    label="Alamat Email"
+                    htmlFor="email"
+                    error={errors.email}
+                    hint={
+                        emailAkanDiganti
+                            ? 'Email baru dipakai setelah Anda mengklik tautan verifikasi yang kami kirim ke alamat itu. Sampai saat itu, email lama tetap berlaku.'
+                            : undefined
+                    }
+                >
                     <input
                         id="email"
                         type="email"
@@ -290,9 +318,10 @@ function AkunForm({ profile }: { profile: Profile }) {
                         value={data.email}
                         onChange={(e) => setData('email', e.target.value)}
                         className={inputClass}
-                        {...fieldA11y('email', errors.email)}
+                        {...fieldA11y('email', errors.email, emailAkanDiganti)}
                     />
                 </Field>
+                {profile.email_baru && <EmailMenunggu emailBaru={profile.email_baru} emailLama={profile.email} />}
                 <Field label="No. Telp / WhatsApp" htmlFor="telp" error={errors.telp}>
                     <input
                         id="telp"
@@ -349,6 +378,100 @@ function AkunForm({ profile }: { profile: Profile }) {
                     Simpan Perubahan
                 </SubmitButton>
             </form>
+        </section>
+    );
+}
+
+/** Ganti email menunggu verifikasi: email lama tetap dipakai sampai tautan diklik. */
+function EmailMenunggu({ emailBaru, emailLama }: { emailBaru: string; emailLama: string | null }) {
+    const [busy, setBusy] = useState(false);
+    const opts = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) };
+
+    return (
+        <div
+            role="status"
+            className="flex flex-col gap-3 rounded-2xl border border-[var(--tcd-info-border,#bcd6ee)] bg-[var(--tcd-info-soft,#e8f1fa)] p-4 text-sm text-[var(--tcd-text,#0f2233)]"
+        >
+            <p className="flex gap-2.5">
+                <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tcd-info,#0b5fa5)]" aria-hidden="true" />
+                <span>
+                    Email baru <b className="break-all">{emailBaru}</b> menunggu verifikasi. Klik tautan di email itu untuk memakainya.
+                    {emailLama && (
+                        <>
+                            {' '}
+                            Sampai saat itu akun tetap memakai <b className="break-all">{emailLama}</b>.
+                        </>
+                    )}
+                </span>
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pl-6">
+                <button
+                    type="button"
+                    disabled={busy}
+                    className="font-semibold text-[var(--tcd-link,var(--t-navy))] hover:underline disabled:opacity-60"
+                    onClick={() => router.post('/verifikasi-email/kirim-ulang', {}, opts)}
+                >
+                    Kirim ulang tautan
+                </button>
+                {emailLama && (
+                    <button
+                        type="button"
+                        disabled={busy}
+                        className="font-semibold text-[var(--tcd-link,var(--t-navy))] hover:underline disabled:opacity-60"
+                        onClick={() => router.patch('/portal-warga/profil', { email: emailLama }, opts)}
+                    >
+                        Batalkan penggantian
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+}
+
+/** Laporan lama dengan NIK yang sama: disambungkan hanya setelah warga mengonfirmasi. */
+function SambungkanLaporan({ jumlah }: { jumlah: number }) {
+    const [confirming, setConfirming] = useState(false);
+    const [busy, setBusy] = useState(false);
+
+    const sambungkan = () =>
+        router.post('/portal-warga/tiket/sambungkan', {}, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) });
+
+    return (
+        <section
+            aria-labelledby="laporan-belum-tersambung"
+            className={cn(cardClass, 'flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6')}
+        >
+            <div className="flex gap-3">
+                <Link2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
+                <div>
+                    <h2 id="laporan-belum-tersambung" className="font-semibold text-[var(--tcd-heading,var(--t-deep))]">
+                        Ada {jumlah} laporan dengan NIK Anda yang belum tersambung
+                    </h2>
+                    <p className="mt-1 text-sm text-[var(--tcd-text-2,#4a5868)]">
+                        Laporan ini dikirim sebelum Anda masuk ke akun. Sambungkan agar tampil di riwayat tiket Anda.
+                    </p>
+                </div>
+            </div>
+            {confirming ? (
+                <div className="flex shrink-0 flex-wrap items-center gap-2" role="group" aria-label="Konfirmasi sambungkan laporan">
+                    <span className="text-sm text-[var(--tcd-text,#0f2233)]">Sambungkan {jumlah} laporan ke akun ini?</span>
+                    <button type="button" disabled={busy} className={cn(outlineButtonClass, 'h-10 px-4')} onClick={sambungkan}>
+                        Ya, sambungkan
+                    </button>
+                    <button
+                        type="button"
+                        disabled={busy}
+                        className="h-10 rounded-full px-4 text-sm font-semibold text-[var(--tcd-text-2,#4a5868)] hover:bg-[var(--tcd-muted,#f1f4f7)]"
+                        onClick={() => setConfirming(false)}
+                    >
+                        Batal
+                    </button>
+                </div>
+            ) : (
+                <button type="button" className={cn(outlineButtonClass, 'h-10 shrink-0 px-5')} onClick={() => setConfirming(true)}>
+                    <Link2 className="h-4 w-4" aria-hidden="true" /> Sambungkan laporan
+                </button>
+            )}
         </section>
     );
 }

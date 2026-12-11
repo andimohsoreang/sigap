@@ -23,7 +23,7 @@ class ChatAttachmentConfirmationTest extends TestCase
 
     private function startGuest(string $name = 'Siti Aminah'): ChatConversation
     {
-        $this->postJson('/chat/mulai', ['nama' => $name])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => $name, 'provinsi' => 'Papua'])->assertCreated();
 
         return ChatConversation::query()->latest('id')->firstOrFail();
     }

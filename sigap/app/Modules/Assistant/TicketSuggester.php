@@ -12,6 +12,7 @@ use App\Modules\Ai\AiTask;
 use App\Modules\Ai\PiiMasker;
 use App\Modules\Knowledge\Retrieval\IndonesianText;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -43,6 +44,40 @@ class TicketSuggester
         private readonly AiGateway $gateway,
         private readonly PiiMasker $masker,
     ) {}
+
+    /**
+     * Saran yang disimpan per percakapan agar membuka panel tiket berulang
+     * kali tidak memanggil model lagi. Kunci memuat pesan warga terakhir dan
+     * ringkasan, jadi saran dihitung ulang begitu warga menulis lagi. Hanya
+     * hasil model yang disimpan; saran kata kunci murah dan dicoba ulang ke
+     * model pada pembukaan berikutnya.
+     *
+     * @return array{judul: string, uraian: string, region_id: int|null, category_id: int|null, impact: string, alasan: string|null, sumber: string}
+     */
+    public function cached(ChatConversation $conversation): array
+    {
+        if (! Assistant::enabled()) {
+            return $this->suggest($conversation);
+        }
+
+        $lastCitizenMessage = $conversation->messages()->getQuery()
+            ->whereIn('sender_type', ['user', 'guest'])
+            ->reorder()
+            ->max('id');
+        $key = sprintf('saran-tiket:%d:%d:%s', $conversation->id, (int) $lastCitizenMessage, md5((string) $conversation->ai_summary));
+
+        $stored = Cache::get($key);
+        if (is_array($stored)) {
+            return $stored;
+        }
+
+        $suggestion = $this->suggest($conversation);
+        if ($suggestion['sumber'] === 'ai') {
+            Cache::put($key, $suggestion, now()->addDay());
+        }
+
+        return $suggestion;
+    }
 
     /**
      * @return array{judul: string, uraian: string, region_id: int|null, category_id: int|null, impact: string, alasan: string|null, sumber: string}

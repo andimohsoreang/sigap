@@ -3,7 +3,10 @@
 namespace App\Services;
 
 use App\Enums\UserRole;
+use App\Models\AccountActivation;
+use App\Models\Ticket;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -113,7 +116,16 @@ class AccountService
                     'password' => $password,
                     'remember_token' => Str::random(60),
                     'email_verified_at' => $user->email_verified_at ?? now(),
+                    // Akun dari petugas: kata sandi sudah dibuat sendiri, jadi
+                    // tidak lagi "menunggu aktivasi".
+                    'activated_at' => $user->activated_at ?? ($user->registered_by !== null ? now() : null),
                 ])->save();
+
+                // Tautan aktivasi/pemulihan dari chat yang belum dipakai tidak berlaku lagi.
+                AccountActivation::query()
+                    ->where('user_id', $user->id)
+                    ->whereNull('used_at')
+                    ->update(['used_at' => now()]);
 
                 $this->invalidateOtherSessions($user, $password, null);
                 $this->audit->safe('account.password_reset', $user, 'Kata sandi diatur ulang lewat tautan surel.');
@@ -125,23 +137,41 @@ class AccountService
      * Perbarui email/telepon/kata sandi. Bila kata sandi berubah, semua sesi
      * lain & token API lain milik pengguna dicabut.
      *
+     * Email baru warga yang sudah terverifikasi tidak langsung dipakai:
+     * alamat itu disimpan di `pending_email` dan baru menggantikan email lama
+     * setelah tautan verifikasi di alamat baru diklik ({@see confirmPendingEmail}).
+     * Mengisi kembali email lama membatalkan penggantian yang sedang menunggu.
+     *
      * @param  array<string, mixed>  $data  hasil validasi UpdateWargaProfileRequest
+     * @return array{fields: list<string>, pending_email: ?string, pending_cancelled: bool}
      */
-    public function updateProfile(User $user, array $data, ?string $currentSessionId = null): void
+    public function updateProfile(User $user, array $data, ?string $currentSessionId = null): array
     {
         $changed = [];
-        $emailChanged = false;
+        $pendingEmail = null;
+        $pendingCancelled = false;
+        $sendVerification = false;
+        $email = ! empty($data['email']) ? mb_strtolower(trim((string) $data['email'])) : null;
 
-        if (! empty($data['email']) && $data['email'] !== $user->email) {
-            $user->email = $data['email'];
-            $changed[] = 'email';
-            $emailChanged = true;
+        if ($email !== null && $email === $user->email && $user->pending_email !== null) {
+            $user->pending_email = null;
+            $pendingCancelled = true;
+        } elseif ($email !== null && $email !== $user->email && $email !== $user->pending_email) {
+            if ($user->role === UserRole::Warga && $user->hasVerifiedEmail()) {
+                $user->pending_email = $email;
+                $pendingEmail = $email;
+            } else {
+                $user->email = $email;
+                $user->pending_email = null;
+                $changed[] = 'email';
 
-            // Surel baru warga harus diverifikasi ulang sebelum dipakai untuk
-            // atur ulang sandi & notifikasi.
-            if ($user->role === UserRole::Warga) {
-                $user->email_verified_at = null;
+                // Surel baru warga harus diverifikasi sebelum dipakai untuk
+                // atur ulang sandi & notifikasi.
+                if ($user->role === UserRole::Warga) {
+                    $user->email_verified_at = null;
+                }
             }
+            $sendVerification = $user->role === UserRole::Warga;
         }
         if (! empty($data['telp']) && $data['telp'] !== $user->phone) {
             $user->phone = $data['telp'];
@@ -157,8 +187,15 @@ class AccountService
 
         $user->save();
 
-        if ($emailChanged && $user->role === UserRole::Warga) {
+        if ($sendVerification) {
             $this->sendVerification($user);
+        }
+
+        if ($pendingEmail !== null) {
+            $this->audit->safe('account.email_change_requested', $user, 'Penggantian email diminta, menunggu verifikasi alamat baru.');
+        }
+        if ($pendingCancelled) {
+            $this->audit->safe('account.email_change_cancelled', $user, 'Penggantian email dibatalkan.');
         }
 
         if ($passwordChanged) {
@@ -171,6 +208,99 @@ class AccountService
                 'fields' => array_values(array_diff($changed, ['password'])),
             ]);
         }
+
+        return ['fields' => $changed, 'pending_email' => $pendingEmail, 'pending_cancelled' => $pendingCancelled];
+    }
+
+    /**
+     * Tautan verifikasi alamat baru diklik: email baru menggantikan email
+     * lama. Mengembalikan false bila alamat itu sudah dipakai akun lain
+     * (penggantian dibatalkan, email lama tetap).
+     */
+    public function confirmPendingEmail(User $user): bool
+    {
+        $email = $user->pending_email;
+        if ($email === null) {
+            return false;
+        }
+
+        if (User::query()->where('email', $email)->whereKeyNot($user->id)->exists()) {
+            $user->forceFill(['pending_email' => null])->save();
+            $this->audit->safe('account.email_change_cancelled', $user, 'Penggantian email batal: alamat sudah dipakai akun lain.');
+
+            return false;
+        }
+
+        $user->forceFill([
+            'email' => $email,
+            'pending_email' => null,
+            'email_verified_at' => now(),
+        ])->save();
+
+        $this->audit->safe('account.profile_updated', $user, 'Email akun diganti setelah alamat baru diverifikasi.', ['fields' => ['email']]);
+
+        return true;
+    }
+
+    /**
+     * Tiket publik tanpa akun yang NIK pelapornya sama dengan NIK akun ini
+     * (mis. dikirim sebelum warga punya akun).
+     *
+     * NIK akun daftar mandiri hanya diketik sendiri, belum dicek siapa pun.
+     * Agar orang yang mendaftar dengan NIK orang lain tidak bisa mengambil
+     * laporan orang itu, tiket juga harus memuat email terverifikasi atau
+     * nomor telepon akun. Akun dari petugas (identitas dicek saat chat)
+     * cukup cocok NIK.
+     *
+     * @return Collection<int, Ticket>
+     */
+    public function unlinkedTicketsByNik(User $user): Collection
+    {
+        if ($user->role !== UserRole::Warga || empty($user->nik_hash) || ! $user->isVerifiedForPortal()) {
+            return new Collection;
+        }
+
+        $tickets = Ticket::query()
+            ->public()
+            ->whereNull('reporter_id')
+            ->where('reporter_nik_hash', $user->nik_hash)
+            ->get();
+
+        if ($user->registered_by !== null) {
+            return $tickets;
+        }
+
+        $email = $user->hasVerifiedEmail() && $user->email ? mb_strtolower($user->email) : null;
+        $phone = self::phoneDigits($user->phone);
+
+        return $tickets->filter(fn (Ticket $t) => ($email !== null && mb_strtolower((string) $t->reporter_email) === $email)
+            || ($phone !== null && self::phoneDigits($t->reporter_phone) === $phone))->values();
+    }
+
+    /** Sambungkan tiket hasil {@see unlinkedTicketsByNik} ke akun. Mengembalikan jumlah tiket. */
+    public function linkTicketsByNik(User $user): int
+    {
+        $ids = $this->unlinkedTicketsByNik($user)->modelKeys();
+        if ($ids === []) {
+            return 0;
+        }
+
+        $linked = Ticket::query()->whereKey($ids)->whereNull('reporter_id')->update(['reporter_id' => $user->id]);
+
+        $this->audit->safe('ticket.linked_by_nik', $user, "{$linked} laporan dengan NIK yang sama disambungkan ke akun.", ['ticket_ids' => $ids]);
+
+        return $linked;
+    }
+
+    /** Nomor telepon sebagai angka saja dengan awalan 0 (62xxx dan 0xxx dianggap sama). */
+    private static function phoneDigits(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone) ?? '';
+        if (str_starts_with($digits, '62')) {
+            $digits = '0'.substr($digits, 2);
+        }
+
+        return strlen($digits) >= 8 ? $digits : null;
     }
 
     /** Cabut sesi web lain, token "ingat saya" dan token API lain. */

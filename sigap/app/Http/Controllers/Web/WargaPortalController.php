@@ -49,6 +49,7 @@ class WargaPortalController extends Controller
                 'kawasan' => $t->wilayahLabel(),
                 'jenis' => $t->is_internal ? 'Internal' : 'Publik',
                 'jumlah_tanggapan' => $t->replies->where('is_public', true)->count(),
+                'ada_lampiran' => ! empty($t->attachment_path),
             ])
             ->values();
 
@@ -59,10 +60,13 @@ class WargaPortalController extends Controller
                 'nik' => $user->maskedNik(),
                 'nik_masked' => $user->maskedNik(),
                 'email' => $user->email,
+                // Email baru yang menunggu diklik tautan verifikasinya.
+                'email_baru' => $user->pending_email,
                 'telp' => $user->phone,
                 'inisial' => $this->initials($user->name),
             ],
             'tickets' => $tickets,
+            'laporan_belum_tersambung' => $this->accounts->unlinkedTicketsByNik($user)->count(),
             'statuses' => collect(TicketStatus::cases())->mapWithKeys(
                 fn (TicketStatus $s) => [$s->value => $s->label()]
             ),
@@ -72,13 +76,27 @@ class WargaPortalController extends Controller
     /** Ubah profil & kata sandi (A-09/A-10) — aturan sama dengan API. */
     public function updateProfile(UpdateWargaProfileRequest $request): RedirectResponse
     {
-        $this->accounts->updateProfile(
+        $result = $this->accounts->updateProfile(
             $request->user(),
             $request->validated(),
             $request->session()->getId(),
         );
 
-        return back()->with('success', 'Profil dan kata sandi berhasil diperbarui.');
+        return back()->with('success', $this->profileMessage($result));
+    }
+
+    /**
+     * Sambungkan laporan lama (dikirim sebelum punya akun) yang NIK-nya sama
+     * dengan NIK akun. Daftar tiket dihitung ulang di server, tidak diambil
+     * dari browser.
+     */
+    public function linkTickets(Request $request): RedirectResponse
+    {
+        $linked = $this->accounts->linkTicketsByNik($request->user());
+
+        return back()->with('success', $linked > 0
+            ? "{$linked} laporan tersambung ke akun Anda."
+            : 'Tidak ada laporan yang perlu disambungkan.');
     }
 
     /** Unduh lampiran tiket milik warga (SEC-09) — bukan URL publik. */
@@ -110,6 +128,35 @@ class WargaPortalController extends Controller
         $this->audit->safe('ticket.deleted_by_reporter', $ticket, "Tiket {$ticket->ticket_no} dihapus oleh pelapor.");
 
         return back()->with('success', "Tiket {$ticket->ticket_no} berhasil dihapus.");
+    }
+
+    /**
+     * Pesan simpan profil sesuai yang benar-benar berubah.
+     *
+     * @param  array{fields: list<string>, pending_email: ?string, pending_cancelled: bool}  $result
+     */
+    private function profileMessage(array $result): string
+    {
+        $labels = ['email' => 'email', 'telp' => 'nomor telepon', 'password' => 'kata sandi'];
+        $parts = array_values(array_map(fn (string $f) => $labels[$f], array_intersect(array_keys($labels), $result['fields'])));
+
+        $sentences = [];
+        if ($parts !== []) {
+            $last = array_pop($parts);
+            $list = $parts === [] ? $last : implode(', ', $parts).' dan '.$last;
+            $sentences[] = ucfirst($list).' berhasil diperbarui.';
+        }
+        if (in_array('email', $result['fields'], true)) {
+            $sentences[] = 'Tautan verifikasi sudah dikirim ke email baru Anda.';
+        }
+        if ($result['pending_email'] !== null) {
+            $sentences[] = "Tautan verifikasi sudah dikirim ke {$result['pending_email']}. Email lama tetap dipakai sampai tautan itu diklik.";
+        }
+        if ($result['pending_cancelled']) {
+            $sentences[] = 'Penggantian email dibatalkan. Akun tetap memakai email lama.';
+        }
+
+        return $sentences === [] ? 'Tidak ada perubahan yang disimpan.' : implode(' ', $sentences);
     }
 
     private function initials(string $name): string

@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\LupaSandiController;
 use App\Models\User;
 use App\Notifications\AturUlangSandi;
 use App\Notifications\VerifikasiEmail;
+use App\Notifications\VerifikasiEmailBaru;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -119,15 +120,20 @@ class AkunWargaTest extends TestCase
         $this->actingAs($admin)->get('/verifikasi-email')->assertRedirect('/admin');
     }
 
-    public function test_changing_email_in_portal_requires_reverification(): void
+    public function test_changing_email_in_portal_waits_for_verification_of_new_address(): void
     {
         Notification::fake();
         $warga = User::factory()->warga()->create(['email' => 'lama@example.com']);
 
         $this->actingAs($warga)->patch('/portal-warga/profil', ['email' => 'baru@example.com'])->assertRedirect();
 
-        $this->assertNull($warga->fresh()->email_verified_at);
-        Notification::assertSentTo($warga, VerifikasiEmail::class);
+        // Email lama tetap aktif & terverifikasi; portal tetap terbuka.
+        $warga->refresh();
+        $this->assertSame('lama@example.com', $warga->email);
+        $this->assertSame('baru@example.com', $warga->pending_email);
+        $this->assertNotNull($warga->email_verified_at);
+        $this->actingAs($warga)->get('/portal-warga')->assertOk();
+        Notification::assertSentTo($warga, VerifikasiEmailBaru::class);
     }
 
     public function test_forgot_password_by_nik_sends_link_and_message_is_generic(): void

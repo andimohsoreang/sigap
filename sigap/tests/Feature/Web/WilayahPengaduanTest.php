@@ -57,6 +57,7 @@ class WilayahPengaduanTest extends TestCase
     public function test_public_form_stores_province_and_location(): void
     {
         $this->post('/pengaduan/baru', [
+            'agree' => '1',
             'nik' => '3273010101900001',
             'nama' => 'Budi Santoso',
             'judul' => 'Jalan rusak',
@@ -86,7 +87,7 @@ class WilayahPengaduanTest extends TestCase
 
         $this->actingAs($admin)->post('/admin/input-manual', $base)->assertSessionHasErrors('provinsi');
         $this->actingAs($admin)->post('/admin/input-manual', $base + ['provinsi' => 'Sulawesi Selatan', 'lokasi' => 'Luwu Timur'])
-            ->assertRedirect('/admin/matriks');
+            ->assertRedirectContains('/admin/tiket/TKT-');
 
         $this->assertSame('Sulawesi Selatan', Ticket::query()->where('title', 'Sertifikat belum terbit')->value('province'));
     }

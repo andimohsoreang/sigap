@@ -36,8 +36,8 @@ class StartChatRequest extends FormRequest
             // Huruf (termasuk aksen), spasi, titik, koma, apostrof, tanda hubung.
             // Warga yang login memakai nama akunnya; tamu wajib mengisi nama.
             'nama' => [Rule::requiredIf(! $this->user()), 'nullable', 'string', 'min:2', 'max:100', "regex:/^[\\pL\\pM][\\pL\\pM .,'’-]*$/u"],
-            // Asal pengaduan: provinsi (wajib di kartu Kenalan) + kabupaten/kawasan/desa.
-            'provinsi' => ['nullable', 'string', Rule::in(Provinces::ALL)],
+            // Asal pengaduan: provinsi (wajib, sama dengan kartu Kenalan) + kabupaten/kawasan/desa.
+            'provinsi' => ['required', 'string', Rule::in(Provinces::ALL)],
             'lokasi' => ['nullable', 'string', 'max:150'],
             ...$this->recaptchaRules(),
         ];
@@ -51,6 +51,7 @@ class StartChatRequest extends FormRequest
             'nama.min' => 'Nama minimal 2 huruf.',
             'nama.max' => 'Nama maksimal 100 karakter.',
             'nama.regex' => 'Nama hanya boleh berisi huruf, spasi, titik, koma, apostrof, dan tanda hubung.',
+            'provinsi.required' => 'Pilih provinsi asal Anda.',
             'provinsi.in' => 'Pilih provinsi dari daftar.',
             'lokasi.max' => 'Lokasi maksimal 150 karakter.',
         ];

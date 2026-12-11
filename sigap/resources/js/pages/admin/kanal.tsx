@@ -27,6 +27,8 @@ interface Log {
     status: string;
     message: string | null;
     created_at: string | null;
+    /** Hasil adapter uji coba: angkanya data contoh, bukan tiket yang ditarik. */
+    contoh: boolean;
 }
 
 interface Props {
@@ -148,9 +150,14 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
         },
         {
             accessorKey: 'pulled_count',
-            header: 'Data ditarik',
-            meta: { label: 'Data ditarik', className: 'text-right' },
-            cell: ({ getValue }) => <span className="tabular-nums">{getValue<number>()} tiket</span>,
+            header: 'Tiket ditarik',
+            meta: { label: 'Tiket ditarik', className: 'text-right' },
+            cell: ({ row }) =>
+                row.original.contoh ? (
+                    <span className="text-[13px] text-[var(--adm-text-3)]">Data contoh</span>
+                ) : (
+                    <span className="tabular-nums">{row.original.pulled_count} tiket</span>
+                ),
         },
         {
             accessorKey: 'status',
@@ -158,9 +165,13 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
             meta: { label: 'Hasil', mobile: 'end' },
             cell: ({ row }) => (
                 <span title={row.original.message ?? undefined}>
-                    <Pill tone={row.original.status === 'berhasil' ? 'success' : 'danger'}>
-                        {row.original.status === 'berhasil' ? 'Berhasil' : 'Gagal'}
-                    </Pill>
+                    {row.original.contoh ? (
+                        <Pill tone="warning">Uji coba</Pill>
+                    ) : (
+                        <Pill tone={row.original.status === 'berhasil' ? 'success' : 'danger'}>
+                            {row.original.status === 'berhasil' ? 'Berhasil' : 'Gagal'}
+                        </Pill>
+                    )}
                 </span>
             ),
         },
@@ -169,7 +180,7 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
     return (
         <AdminLayout
             title="Manajemen Kanal"
-            subtitle={`${channels.length} kanal terdaftar · ${integrations.length} integrasi nasional${failed ? ` · ${failed} sinkronisasi gagal` : ''}.`}
+            subtitle={`${channels.length} kanal terdaftar · ${integrations.length} integrasi nasional (uji coba)${failed ? ` · ${failed} sinkronisasi gagal` : ''}.`}
             actions={
                 can_edit ? (
                     <Button className="h-10" onClick={() => setOpen(true)}>
@@ -288,8 +299,8 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
                     Integrasi kanal nasional
                 </h2>
                 <p className="mt-1 mb-4 max-w-2xl text-[13px] text-[var(--adm-text-2)]">
-                    Menarik pengaduan dari sistem nasional (Perpres No. 76 Tahun 2013). Adapter masih berupa uji coba (stub), jadi data yang ditarik
-                    belum berasal dari sistem sungguhan.
+                    Menarik pengaduan dari sistem nasional (Perpres No. 76 Tahun 2013). Integrasi ini masih uji coba dan belum tersambung ke sistem
+                    sungguhan: tombol Uji sinkron hanya mencatat uji coba dengan data contoh, tanpa menarik tiket.
                 </p>
 
                 <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -311,10 +322,11 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
                                     <p className="mt-1 text-[13px] text-[var(--adm-text-2)]">
                                         {lastLog ? (
                                             <>
-                                                Terakhir sinkron {formatDateTime(lastLog.created_at)} · {lastLog.pulled_count} tiket
+                                                {lastLog.contoh ? 'Uji coba terakhir' : 'Terakhir sinkron'} {formatDateTime(lastLog.created_at)} ·{' '}
+                                                {lastLog.contoh ? 'data contoh, tidak ada tiket ditarik' : `${lastLog.pulled_count} tiket`}
                                             </>
                                         ) : (
-                                            'Belum pernah disinkronkan'
+                                            'Belum pernah dijalankan'
                                         )}
                                     </p>
                                 </div>
@@ -325,7 +337,7 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
                                         className="h-9 shrink-0"
                                         onClick={() => router.post(`/admin/integrasi/${integ.key}`, {}, { preserveScroll: true })}
                                     >
-                                        <RefreshCw className="h-4 w-4" aria-hidden="true" /> Sinkron sekarang
+                                        <RefreshCw className="h-4 w-4" aria-hidden="true" /> Uji sinkron
                                     </Button>
                                 )}
                             </div>

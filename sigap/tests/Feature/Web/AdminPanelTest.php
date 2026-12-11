@@ -133,7 +133,7 @@ class AdminPanelTest extends TestCase
                 'category_id' => $category->id,
                 'impact' => 'sedang',
             ])
-            ->assertRedirect('/admin/matriks');
+            ->assertRedirectContains('/admin/tiket/TKT-');
 
         $this->assertDatabaseHas('tickets', ['title' => 'Aduan via IG', 'reporter_name' => 'warga_ig']);
     }

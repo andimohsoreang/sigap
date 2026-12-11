@@ -7,7 +7,20 @@ import AdminLayout, { ImpactBadge, StatusBadge } from '@/layouts/admin-layout';
 import { formatDateTime, OPEN_STATUSES, slaDeadline, SOURCE_LABEL } from '@/lib/admin-format';
 import { cn } from '@/lib/utils';
 import { Link, useForm } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, Check, Copy, Download, ExternalLink, Lock, MessageSquareText, Network, RotateCcw, Undo2 } from 'lucide-react';
+import {
+    AlertTriangle,
+    ArrowLeft,
+    Check,
+    Copy,
+    Download,
+    ExternalLink,
+    Lock,
+    MailWarning,
+    MessageSquareText,
+    Network,
+    RotateCcw,
+    Undo2,
+} from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 interface Detail {
@@ -27,6 +40,11 @@ interface Detail {
     email: string | null;
     telepon: string | null;
     petugas: string | null;
+    is_internal?: boolean;
+    /** Identitas pelapor Anonim/Rahasia disamarkan (akses Lihat saja). */
+    identitas_disamarkan?: boolean;
+    /** Waktu surel terakhir ke pelapor gagal terkirim. */
+    surel_pelapor_gagal?: string | null;
     /** Unit Kerja penangan hasil disposisi. */
     unit_penangan?: string | null;
     created_at: string | null;
@@ -56,6 +74,8 @@ interface DisposisiItem {
     aktif: boolean;
     catatan: string | null;
     tenggat: string | null;
+    /** Disposisi berjalan yang melewati tenggat unit. */
+    lewat_tenggat?: boolean;
     oleh: string | null;
     pada: string | null;
     ditutup_oleh: string | null;
@@ -116,6 +136,10 @@ interface Props {
     statuses: Record<string, string>;
     /** Boleh menanggapi & mengubah status (fitur tiket tingkat Kelola). */
     boleh_kelola: boolean;
+    /** Boleh menulis catatan internal (termasuk petugas unit pada tiket unitnya yang sudah ditutup). */
+    boleh_catat?: boolean;
+    /** Boleh menangani tinjau ulang (tandai ditinjau atau buka kembali). */
+    boleh_tinjau?: boolean;
     disposisi: Disposisi;
     survei: Survei | null;
     tinjau: Tinjau | null;
@@ -137,10 +161,22 @@ function isHttpUrl(value: string): boolean {
  * laporan, tanggapan & riwayat di kiri; tindak lanjut dan pelapor di panel
  * kanan yang menempel saat digulir (layar lebar).
  */
-export default function TiketDetail({ ticket, statuses, boleh_kelola: bolehKelola, disposisi, survei, tinjau }: Props) {
+export default function TiketDetail({
+    ticket,
+    statuses,
+    boleh_kelola: bolehKelola,
+    boleh_catat: bolehCatat = bolehKelola,
+    boleh_tinjau: bolehTinjau = bolehKelola,
+    disposisi,
+    survei,
+    tinjau,
+}: Props) {
     const transisi = ticket.transisi ?? [];
+    // Petugas unit pada tiket tertutup: hanya buka kembali untuk tinjau ulang.
+    const bolehStatus = bolehKelola || bolehTinjau;
     const statusForm = useForm({ status: '', note: '' });
-    const replyForm = useForm({ body: '', is_public: true as boolean });
+    const replyForm = useForm({ body: '', is_public: bolehKelola });
+    const menolak = statusForm.data.status === 'ditolak';
     const sla = slaDeadline(ticket.tenggat_sla, OPEN_STATUSES.includes(ticket.status));
 
     const submitStatus = (e: FormEvent) => {
@@ -162,7 +198,7 @@ export default function TiketDetail({ ticket, statuses, boleh_kelola: bolehKelol
             subtitle={ticket.judul}
             actions={
                 <Button asChild variant="outline" className="h-10">
-                    <Link href="/admin/tiket">
+                    <Link href={ticket.is_internal ? '/admin/tiket-internal' : '/admin/tiket'}>
                         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Semua tiket
                     </Link>
                 </Button>
@@ -203,7 +239,7 @@ export default function TiketDetail({ ticket, statuses, boleh_kelola: bolehKelol
                 </Summary>
             </dl>
 
-            {tinjau?.perlu && <TinjauBanner nomor={ticket.nomor} tinjau={tinjau} canEdit={bolehKelola} />}
+            {tinjau?.perlu && <TinjauBanner nomor={ticket.nomor} tinjau={tinjau} canEdit={bolehTinjau} />}
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
                 {/* Kiri: isi laporan + tanggapan */}
@@ -283,10 +319,10 @@ export default function TiketDetail({ ticket, statuses, boleh_kelola: bolehKelol
                             </ol>
                         )}
 
-                        {bolehKelola && (
+                        {bolehCatat && (
                             <form onSubmit={submitReply} className="mt-5 border-t border-[var(--adm-border)] pt-4">
                                 <div
-                                    className="mb-2 inline-flex rounded-lg border border-[var(--adm-border)] p-0.5"
+                                    className={cn('mb-2 inline-flex rounded-lg border border-[var(--adm-border)] p-0.5', !bolehKelola && 'hidden')}
                                     role="group"
                                     aria-label="Jenis tanggapan"
                                 >
@@ -330,7 +366,9 @@ export default function TiketDetail({ ticket, statuses, boleh_kelola: bolehKelol
                                     <p id="tanggapan-hint" className="text-xs text-[var(--adm-text-2)]">
                                         {replyForm.data.is_public
                                             ? 'Pelapor menerima tanggapan ini lewat email bila alamatnya tersedia.'
-                                            : 'Hanya terlihat oleh petugas. Tidak dikirim ke pelapor.'}
+                                            : bolehKelola
+                                              ? 'Hanya terlihat oleh petugas. Tidak dikirim ke pelapor.'
+                                              : 'Tiket sudah ditutup. Anda masih bisa menulis catatan internal untuk sesama petugas.'}
                                     </p>
                                     <Button type="submit" disabled={replyForm.processing || !replyForm.data.body.trim()} className="shrink-0">
                                         {replyForm.data.is_public ? 'Kirim tanggapan' : 'Simpan catatan'}
@@ -375,11 +413,15 @@ export default function TiketDetail({ ticket, statuses, boleh_kelola: bolehKelol
                     />
 
                     <Panel title="Tindak lanjut">
-                        {!bolehKelola ? (
+                        {!bolehStatus ? (
                             <p className="text-sm text-[var(--adm-text-2)]">
                                 {disposisi.perlu_terima
-                                    ? 'Terima disposisi di atas dulu. Setelah diterima, Anda bisa menanggapi pelapor dan mengubah status.'
-                                    : 'Anda hanya dapat melihat tiket ini. Menanggapi dan mengubah status butuh akses Kelola dari Super Admin.'}
+                                    ? disposisi.boleh_terima
+                                        ? 'Terima disposisi di atas dulu. Setelah diterima, Anda bisa menanggapi pelapor dan mengubah status.'
+                                        : 'Disposisi ini belum diterima unit Anda. Minta rekan di unit Anda yang punya akses Kelola untuk menerimanya.'
+                                    : bolehCatat
+                                      ? 'Tiket sudah ditutup. Anda masih bisa menulis catatan internal di bagian Tanggapan.'
+                                      : 'Anda hanya dapat melihat tiket ini. Menanggapi dan mengubah status butuh akses Kelola dari Super Admin.'}
                             </p>
                         ) : transisi.length === 0 ? (
                             <p className="text-sm text-[var(--adm-text-2)]">Tidak ada perubahan status yang diizinkan dari status saat ini.</p>
@@ -405,7 +447,8 @@ export default function TiketDetail({ ticket, statuses, boleh_kelola: bolehKelol
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="catatan-status" className="text-[13px] font-semibold text-[var(--adm-text)]">
-                                        Catatan (opsional)
+                                        {menolak ? 'Alasan penolakan' : 'Catatan internal (opsional)'}
+                                        {menolak && <span className="text-[var(--adm-danger)]"> *</span>}
                                     </Label>
                                     <Textarea
                                         id="catatan-status"
@@ -413,13 +456,30 @@ export default function TiketDetail({ ticket, statuses, boleh_kelola: bolehKelol
                                         value={statusForm.data.note}
                                         onChange={(e) => statusForm.setData('note', e.target.value)}
                                         rows={3}
-                                        placeholder={statusForm.data.status === 'ditolak' ? 'Jelaskan alasan penolakan' : undefined}
+                                        required={menolak}
+                                        aria-invalid={Boolean(statusForm.errors.note)}
+                                        aria-describedby="catatan-status-hint"
+                                        placeholder={
+                                            menolak
+                                                ? 'Mis. laporan ini di luar kewenangan Kementerian; silakan hubungi pemerintah kabupaten.'
+                                                : undefined
+                                        }
                                     />
-                                    {statusForm.errors.note && (
+                                    {statusForm.errors.note ? (
                                         <p className="text-xs font-semibold text-[var(--adm-danger)]">{statusForm.errors.note}</p>
+                                    ) : (
+                                        <p id="catatan-status-hint" className="text-xs text-[var(--adm-text-2)]">
+                                            {menolak
+                                                ? 'Alasan ini dikirim ke pelapor sebagai tanggapan dan tampil di halaman Lacak.'
+                                                : 'Hanya terlihat oleh petugas. Tidak dikirim ke pelapor.'}
+                                        </p>
                                     )}
                                 </div>
-                                <Button type="submit" disabled={statusForm.processing || !statusForm.data.status} className="w-full">
+                                <Button
+                                    type="submit"
+                                    disabled={statusForm.processing || !statusForm.data.status || (menolak && !statusForm.data.note.trim())}
+                                    className="w-full"
+                                >
                                     Simpan Status
                                 </Button>
                             </form>
@@ -427,6 +487,21 @@ export default function TiketDetail({ ticket, statuses, boleh_kelola: bolehKelol
                     </Panel>
 
                     <Panel title="Pelapor">
+                        {ticket.surel_pelapor_gagal && (
+                            <p className="mb-3 flex items-start gap-2 rounded-lg bg-[var(--adm-warning-soft)] px-3 py-2 text-xs text-[var(--adm-text)]">
+                                <MailWarning className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--adm-warning)]" aria-hidden="true" />
+                                <span>
+                                    Email ke pelapor tidak terkirim ({formatDateTime(ticket.surel_pelapor_gagal)}). Kabari pelapor lewat telepon atau
+                                    cara lain.
+                                </span>
+                            </p>
+                        )}
+                        {ticket.identitas_disamarkan && (
+                            <p className="mb-3 text-xs text-[var(--adm-text-2)]">
+                                Pelapor memilih {ticket.visibility === 'rahasia' ? 'Rahasia' : 'Anonim'}. Identitas lengkap hanya untuk petugas dengan
+                                akses Kelola.
+                            </p>
+                        )}
                         <dl className="space-y-3">
                             <Item label="Nama" value={ticket.pelapor ?? 'Tanpa nama'} />
                             {ticket.nik && <Item label="NIK" value={ticket.nik} mono />}
@@ -459,8 +534,8 @@ function toLocalInput(iso: string | null): string {
 /**
  * Disposisi ke Unit Kerja (PRD-UNIT-KERJA F2). Satu langkah berikutnya:
  * belum didisposisi → formulir; sudah → unit aktif + Alihkan / Tarik.
- * Hanya Super Admin yang mengubah. Petugas unit menerima atau mengembalikan
- * disposisi ke unitnya; peran lain melihat unitnya saja.
+ * Pemilah (fitur Disposisi tingkat Kelola) yang mengubah. Anggota unit
+ * penerima menerima atau mengembalikan; peran lain melihat unitnya saja.
  */
 function DisposisiPanel({
     nomor,
@@ -530,8 +605,14 @@ function DisposisiPanel({
                             <p className="font-semibold text-[var(--adm-text)]">{aktif.unit}</p>
                             <p className="text-xs text-[var(--adm-text-2)]">
                                 {aktif.status_label}
-                                {aktif.tenggat && <> · tenggat {formatDateTime(aktif.tenggat)}</>}
+                                {aktif.tenggat && !aktif.lewat_tenggat && <> · tenggat {formatDateTime(aktif.tenggat)}</>}
                             </p>
+                            {aktif.tenggat && aktif.lewat_tenggat && (
+                                <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[var(--adm-danger)]">
+                                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> Lewat tenggat unit sejak{' '}
+                                    {formatDateTime(aktif.tenggat)}
+                                </p>
+                            )}
                         </div>
                     </div>
                     {aktif.catatan && (

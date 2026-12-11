@@ -19,6 +19,7 @@ import {
     Inbox,
     KeyRound,
     MessageCircleQuestion,
+    MessagesSquare,
     Phone,
     Search,
     SendHorizontal,
@@ -29,9 +30,9 @@ import {
     Waypoints,
     type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
-type Tab = 'menunggu' | 'ai' | 'selesai' | 'semua';
+type Tab = 'menunggu' | 'dibalas' | 'ai' | 'selesai' | 'semua';
 
 interface Conversation {
     id: number;
@@ -126,7 +127,9 @@ interface ReferralPortal {
     kode: string;
     nama: string;
     kegunaan: string;
-    tersedia: boolean;
+    url: string;
+    /** Hasil cek terakhir; hanya keterangan, portal tetap dapat dipilih. */
+    tersedia: boolean | null;
 }
 
 interface Props {
@@ -134,6 +137,8 @@ interface Props {
     active: Active | null;
     tab?: Tab;
     tab_counts?: Record<Tab, number>;
+    /** Kata pencarian yang sedang berlaku (dicari di server). */
+    cari?: string;
     ai_enabled?: boolean;
     kpi?: { percakapan: number; selesai_tanpa_petugas: number | null; tunggu_median_menit: number | null } | null;
     /** Label hasil dari server (tombol memakai label ringkas sendiri). */
@@ -163,7 +168,8 @@ interface TicketSuggestion {
 }
 
 const TABS: { value: Tab; label: string; icon: LucideIcon; hint: string }[] = [
-    { value: 'menunggu', label: 'Menunggu', icon: Clock, hint: 'Diteruskan asisten AI atau ditulis warga, belum selesai.' },
+    { value: 'menunggu', label: 'Menunggu dibalas', icon: Clock, hint: 'Pesan terakhir warga belum dibalas petugas.' },
+    { value: 'dibalas', label: 'Sedang dibalas', icon: MessagesSquare, hint: 'Sudah dibalas petugas, menunggu jawaban warga.' },
     { value: 'ai', label: 'Dijawab AI', icon: Bot, hint: 'Sedang dijawab asisten. Ambil bila perlu campur tangan.' },
     { value: 'selesai', label: 'Selesai', icon: CheckCircle2, hint: 'Ditutup dengan hasil: terjawab, tiket, atau dirujuk.' },
     { value: 'semua', label: 'Semua', icon: Inbox, hint: 'Seluruh percakapan, terbaru di atas.' },
@@ -183,12 +189,15 @@ export default function Chat({
     active,
     tab = 'semua',
     tab_counts: tabCounts,
+    cari = '',
     ai_enabled: aiEnabled = false,
     kpi,
     portal_rujukan: referralPortals = [],
     ticket_options: ticketOptions,
 }: Props) {
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useState(cari);
+    // Konfirmasi sebelum mengambil alih percakapan yang dipegang petugas lain.
+    const [confirmTake, setConfirmTake] = useState(false);
     // Panel aksi yang sedang terbuka di bawah tombol hasil (satu per waktu).
     const [panel, setPanel] = useState<'tiket' | 'rujuk' | null>(null);
     const [accountMode, setAccountMode] = useState<AccountMode>(null);
@@ -204,15 +213,24 @@ export default function Chat({
     const reply = useForm({ body: '' });
     const bottomRef = useRef<HTMLDivElement>(null);
 
-    const filtered = useMemo(() => {
-        const q = search.trim().toLowerCase();
-        if (!q) return conversations;
-        return conversations.filter(
-            (c) => c.nama.toLowerCase().includes(q) || (c.cuplikan ?? '').toLowerCase().includes(q) || (c.referensi ?? '').toLowerCase().includes(q),
-        );
-    }, [conversations, search]);
-
     const activeId = active?.id;
+    // Tab "Dijawab AI" hanya tampil bila asisten aktif atau masih ada isinya.
+    const visibleTabs = TABS.filter((t) => t.value !== 'ai' || aiEnabled || (tabCounts?.ai ?? 0) > 0);
+    const searchParam = cari ? { q: cari } : {};
+
+    // Pencarian dijalankan di server (semua percakapan, bukan hanya yang termuat).
+    useEffect(() => {
+        const q = search.trim();
+        if (q === cari) return;
+        const t = window.setTimeout(() => {
+            router.get(
+                '/admin/chat',
+                { tab, ...(q ? { q } : {}), ...(activeId ? { conversation: activeId } : {}) },
+                { preserveState: true, preserveScroll: true, replace: true, only: ['conversations', 'tab_counts', 'cari'] },
+            );
+        }, 350);
+        return () => window.clearTimeout(t);
+    }, [search, cari, tab, activeId]);
     const closed = Boolean(active?.ditutup_at);
     const pending = useRef(false);
     const refreshWhenVisible = (includeActive: boolean) => {
@@ -242,8 +260,11 @@ export default function Chat({
         return () => window.clearTimeout(t);
     }, [activeId, tab]);
 
-    // Formulir akun tertutup lagi saat pindah percakapan.
-    useEffect(() => setAccountMode(null), [activeId]);
+    // Formulir akun dan konfirmasi ambil alih tertutup lagi saat pindah percakapan.
+    useEffect(() => {
+        setAccountMode(null);
+        setConfirmTake(false);
+    }, [activeId]);
 
     // Gulir ke pesan terbaru saat utas berganti atau pesan bertambah.
     useEffect(() => {
@@ -281,9 +302,9 @@ export default function Chat({
 
     const open = (id: number) => {
         setMobileThread(true);
-        router.get('/admin/chat', { tab, conversation: id }, { preserveState: true, preserveScroll: true });
+        router.get('/admin/chat', { tab, ...searchParam, conversation: id }, { preserveState: true, preserveScroll: true });
     };
-    const switchTab = (value: Tab) => router.get('/admin/chat', { tab: value }, { preserveScroll: true });
+    const switchTab = (value: Tab) => router.get('/admin/chat', { tab: value, ...searchParam }, { preserveScroll: true });
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -297,7 +318,13 @@ export default function Chat({
     // Menerbitkan tiket dari chat memakai formulir Input Manual.
     const canIssue = can('input_manual', 'kelola');
     // `dari`: petugas yang terlihat sekarang; server menolak bila sudah diambil orang lain sejak itu.
-    const take = () => active && router.post(`/admin/chat/${active.id}/ambil`, { dari: active.petugas_id ?? null }, { preserveScroll: true });
+    const take = () =>
+        active &&
+        router.post(
+            `/admin/chat/${active.id}/ambil`,
+            { dari: active.petugas_id ?? null },
+            { preserveScroll: true, onFinish: () => setConfirmTake(false) },
+        );
     const close = (hasil: string) => active && router.post(`/admin/chat/${active.id}/tutup`, { hasil }, { preserveScroll: true });
     const refer = (portal: string) =>
         active && router.post(`/admin/chat/${active.id}/rujuk`, { portal }, { preserveScroll: true, onSuccess: () => setReferOpen(false) });
@@ -306,7 +333,7 @@ export default function Chat({
         <AdminLayout
             title={aiEnabled ? 'Pesan Masuk' : 'Pesan Masuk (Live Chat)'}
             badge={aiEnabled ? 'Asisten AI aktif' : undefined}
-            subtitle={aiEnabled ? 'Percakapan yang diteruskan asisten dan live chat warga.' : 'Percakapan real-time via Laravel Reverb.'}
+            subtitle={aiEnabled ? 'Percakapan yang diteruskan asisten dan live chat warga.' : 'Percakapan langsung dengan warga.'}
         >
             {kpi && (
                 <div
@@ -331,9 +358,13 @@ export default function Chat({
                     )}
                 >
                     <div className="space-y-3 border-b border-gray-200 p-4">
-                        {aiEnabled && tabCounts && (
-                            <div className="grid grid-cols-4 gap-1 rounded-lg bg-gray-100 p-1" role="tablist" aria-label="Status percakapan">
-                                {TABS.map((t) => (
+                        {tabCounts && (
+                            <div
+                                className={cn('grid gap-1 rounded-lg bg-gray-100 p-1', visibleTabs.length > 4 ? 'grid-cols-5' : 'grid-cols-4')}
+                                role="tablist"
+                                aria-label="Status percakapan"
+                            >
+                                {visibleTabs.map((t) => (
                                     <button
                                         key={t.value}
                                         type="button"
@@ -341,7 +372,7 @@ export default function Chat({
                                         aria-selected={tab === t.value}
                                         onClick={() => switchTab(t.value)}
                                         className={cn(
-                                            'flex flex-col items-center rounded-md px-1 py-1.5 text-xs font-medium transition-colors',
+                                            'flex flex-col items-center rounded-md px-1 py-1.5 text-center text-xs leading-tight font-medium transition-colors',
                                             tab === t.value
                                                 ? 'text-primary bg-[var(--acd-surface,#fff)] shadow-sm'
                                                 : 'text-gray-600 hover:text-gray-900',
@@ -362,17 +393,20 @@ export default function Chat({
                                 id="cari-percakapan"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Cari nama, isi, atau REF-…"
+                                maxLength={100}
+                                placeholder="Cari nama, isi pesan, atau REF-…"
                                 className="focus:border-primary focus:ring-primary/20 h-10 w-full rounded-lg border border-gray-300 pr-3 pl-9 text-sm outline-none focus:ring-2"
                             />
                         </div>
                     </div>
 
                     <ul className="flex-1 divide-y divide-gray-100 overflow-y-auto">
-                        {filtered.length === 0 ? (
-                            <li className="p-8 text-center text-sm text-gray-500">Tidak ada percakapan di sini.</li>
+                        {conversations.length === 0 ? (
+                            <li className="p-8 text-center text-sm text-gray-500">
+                                {cari ? `Tidak ada percakapan yang cocok dengan "${cari}" di tab ini.` : 'Tidak ada percakapan di sini.'}
+                            </li>
                         ) : (
-                            filtered.map((c) => (
+                            conversations.map((c) => (
                                 <li key={c.id}>
                                     <button
                                         type="button"
@@ -407,6 +441,7 @@ export default function Chat({
                                                 {c.alasan && !c.hasil && <Tag tone="amber">{c.alasan}</Tag>}
                                                 {c.butuh_dihubungi && <Tag tone="sky">Minta dihubungi</Tag>}
                                                 {c.hasil && <Tag tone="green">{c.hasil}</Tag>}
+                                                {c.petugas && <span className="text-xs text-gray-500">Ditangani: {c.petugas}</span>}
                                                 {c.unread > 0 && (
                                                     <span className="ml-auto rounded-full bg-[oklch(0.577_0.245_27.325)] px-2 py-0.5 text-[11px] font-semibold text-white">
                                                         {c.unread}
@@ -430,7 +465,7 @@ export default function Chat({
                     )}
                 >
                     {!active ? (
-                        <EmptyState counts={tabCounts} aiEnabled={aiEnabled} onPick={switchTab} />
+                        <EmptyState counts={tabCounts} tabs={visibleTabs} onPick={switchTab} />
                     ) : (
                         <>
                             {/* Kartu konteks */}
@@ -460,30 +495,60 @@ export default function Chat({
                                                 : 'Tamu · nama diisi sendiri'}
                                             {active.referensi ? ` · ${active.referensi}` : ''}
                                         </p>
+                                        <p className="truncate text-xs text-gray-500">{handlerLabel(active, closed)}</p>
                                     </div>
-                                    {canAct && aiEnabled && !closed && !active.milik_saya && (
+                                    {canAct && !closed && !active.milik_saya && (
                                         <button
                                             type="button"
-                                            onClick={take}
+                                            onClick={() => (active.petugas ? setConfirmTake(true) : take())}
+                                            aria-expanded={active.petugas ? confirmTake : undefined}
                                             className="hover:border-primary hover:text-primary flex h-10 shrink-0 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800"
                                         >
                                             <Hand className="h-4 w-4" aria-hidden="true" />
-                                            <span className="hidden sm:inline">Ambil percakapan</span>
-                                            <span className="sm:hidden">Ambil</span>
+                                            <span className="hidden sm:inline">
+                                                {active.petugas ? `Ambil alih dari ${active.petugas}` : 'Ambil percakapan'}
+                                            </span>
+                                            <span className="sm:hidden">{active.petugas ? 'Ambil alih' : 'Ambil'}</span>
                                         </button>
                                     )}
-                                    {aiEnabled && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setDetailsOpen((v) => !v)}
-                                            aria-expanded={detailsOpen}
-                                            aria-label={detailsOpen ? 'Sembunyikan detail' : 'Tampilkan detail'}
-                                            className="rounded-lg p-2 text-gray-600 hover:bg-gray-100"
-                                        >
-                                            <ChevronUp className={cn('h-5 w-5 transition-transform', !detailsOpen && 'rotate-180')} />
-                                        </button>
-                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setDetailsOpen((v) => !v)}
+                                        aria-expanded={detailsOpen}
+                                        aria-label={detailsOpen ? 'Sembunyikan detail' : 'Tampilkan detail'}
+                                        className="rounded-lg p-2 text-gray-600 hover:bg-gray-100"
+                                    >
+                                        <ChevronUp className={cn('h-5 w-5 transition-transform', !detailsOpen && 'rotate-180')} />
+                                    </button>
                                 </div>
+
+                                {canAct && !closed && confirmTake && active.petugas && !active.milik_saya && (
+                                    <div
+                                        role="alert"
+                                        className="flex flex-wrap items-center gap-3 border-t border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+                                    >
+                                        <span className="min-w-0 flex-1">
+                                            Percakapan ini sedang ditangani <b>{active.petugas}</b>. Bila Anda ambil alih, Anda yang menjadi
+                                            penanggung jawab.
+                                        </span>
+                                        <span className="flex gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => setConfirmTake(false)}
+                                                className="rounded-lg px-3 py-1.5 text-gray-700 hover:bg-amber-100"
+                                            >
+                                                Batal
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={take}
+                                                className="bg-primary hover:bg-primary/90 rounded-lg px-3 py-1.5 font-medium text-white"
+                                            >
+                                                Ya, ambil alih
+                                            </button>
+                                        </span>
+                                    </div>
+                                )}
 
                                 {canAct && (
                                     <AccountStrip
@@ -507,15 +572,17 @@ export default function Chat({
                                     />
                                 )}
 
-                                {aiEnabled && detailsOpen && (
-                                    <div className="space-y-4 border-t border-gray-100 p-4">
+                                {detailsOpen && (
+                                    <div className="border-t border-gray-100 p-4">
                                         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1.2fr]">
-                                            <div className="sm:col-span-2 xl:col-span-1">
-                                                <dt className="text-xs text-gray-500">Ringkasan asisten</dt>
-                                                <dd className="mt-0.5 text-gray-800">
-                                                    {active.ringkasan ?? 'Belum ada ringkasan; percakapan belum diteruskan asisten.'}
-                                                </dd>
-                                            </div>
+                                            {(aiEnabled || active.ringkasan) && (
+                                                <div className="sm:col-span-2 xl:col-span-1">
+                                                    <dt className="text-xs text-gray-500">Ringkasan asisten</dt>
+                                                    <dd className="mt-0.5 text-gray-800">
+                                                        {active.ringkasan ?? 'Belum ada ringkasan; percakapan belum diteruskan asisten.'}
+                                                    </dd>
+                                                </div>
+                                            )}
                                             <div>
                                                 <dt className="text-xs text-gray-500">Kontak</dt>
                                                 <dd className="mt-0.5 flex items-center gap-1.5 font-medium text-gray-900">
@@ -581,97 +648,103 @@ export default function Chat({
                                                 )}
                                             </div>
                                         </dl>
-
-                                        {closed ? (
-                                            <div className="flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                                Ditutup: <b>{active.hasil}</b>
-                                                {active.tiket && (
-                                                    <Link href={active.tiket.url} className="text-primary ml-auto font-semibold hover:underline">
-                                                        Buka {active.tiket.nomor}
-                                                    </Link>
-                                                )}
-                                            </div>
-                                        ) : !canAct ? (
-                                            <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-600">
-                                                Anda hanya dapat membaca percakapan. Membalas dan menindaklanjuti butuh akses Kelola dari Super Admin.
-                                            </p>
-                                        ) : (
-                                            <div className="grid grid-cols-2 gap-2 2xl:grid-cols-4">
-                                                {canIssue &&
-                                                    (ticketOptions ? (
-                                                        <ActionButton
-                                                            icon={Ticket}
-                                                            onClick={() => setPanel((p) => (p === 'tiket' ? null : 'tiket'))}
-                                                            primary
-                                                        >
-                                                            Terbitkan tiket
-                                                        </ActionButton>
-                                                    ) : (
-                                                        <ActionButton icon={Ticket} href={`/admin/input-manual?percakapan=${active.id}`} primary>
-                                                            Terbitkan tiket
-                                                        </ActionButton>
-                                                    ))}
-                                                <ActionButton icon={CheckCircle2} onClick={() => close('terjawab_petugas')}>
-                                                    Sudah terjawab
-                                                </ActionButton>
-                                                {referralPortals.length > 0 ? (
-                                                    <ActionButton icon={Waypoints} onClick={() => setReferOpen((v) => !v)}>
-                                                        Rujuk ke portal
-                                                    </ActionButton>
-                                                ) : (
-                                                    <ActionButton icon={SendHorizontal} onClick={() => close('lapor')}>
-                                                        Rujuk ke LAPOR!
-                                                    </ActionButton>
-                                                )}
-                                                <ActionButton icon={ShieldAlert} onClick={() => close('wbs')}>
-                                                    Rujuk ke Inspektorat
-                                                </ActionButton>
-                                            </div>
-                                        )}
-                                        {canAct && canIssue && !closed && panel === 'tiket' && ticketOptions && (
-                                            <TicketPanel
-                                                key={active.id}
-                                                conversationId={active.id}
-                                                options={ticketOptions}
-                                                onCancel={() => setPanel(null)}
-                                            />
-                                        )}
-                                        {canAct && !closed && referOpen && (
-                                            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                                                <p className="mb-2 text-xs text-gray-600">
-                                                    Warga menerima pengantar berisi langkah dan ringkasan. Anda menjadi penanggung jawab sampai warga
-                                                    mengirim bukti dari portal tujuan.
-                                                </p>
-                                                <div className="grid gap-2 sm:grid-cols-2">
-                                                    {referralPortals.map((p) => (
-                                                        <button
-                                                            key={p.kode}
-                                                            type="button"
-                                                            disabled={!p.tersedia}
-                                                            onClick={() => refer(p.kode)}
-                                                            className="hover:border-primary rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] p-3 text-left disabled:cursor-not-allowed disabled:opacity-50"
-                                                        >
-                                                            <span className="text-primary block text-sm font-semibold">{p.nama}</span>
-                                                            <span className="line-clamp-2 text-xs text-gray-600">
-                                                                {p.tersedia ? p.kegunaan : 'Sedang tidak dapat diakses'}
-                                                            </span>
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
-                                        {canAct && !closed && (
-                                            <button
-                                                type="button"
-                                                onClick={() => close('tidak_selesai')}
-                                                className="text-xs text-gray-500 underline-offset-2 hover:text-gray-800 hover:underline"
-                                            >
-                                                Tandai tidak selesai (warga tidak membalas)
-                                            </button>
-                                        )}
                                     </div>
                                 )}
+
+                                {/* Aksi selalu tampil, di luar blok detail yang bisa diciutkan. */}
+                                <div className="space-y-3 border-t border-gray-100 p-4">
+                                    {closed ? (
+                                        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                            Ditutup: <b>{active.hasil}</b>
+                                            {active.tiket && (
+                                                <Link href={active.tiket.url} className="text-primary ml-auto font-semibold hover:underline">
+                                                    Buka {active.tiket.nomor}
+                                                </Link>
+                                            )}
+                                        </div>
+                                    ) : !canAct ? (
+                                        <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                                            Anda hanya dapat membaca percakapan. Membalas dan menindaklanjuti butuh akses Kelola dari Super Admin.
+                                        </p>
+                                    ) : (
+                                        <div className="grid grid-cols-2 gap-2 2xl:grid-cols-4">
+                                            {canIssue &&
+                                                (ticketOptions ? (
+                                                    <ActionButton
+                                                        icon={Ticket}
+                                                        onClick={() => setPanel((p) => (p === 'tiket' ? null : 'tiket'))}
+                                                        primary
+                                                    >
+                                                        Terbitkan tiket
+                                                    </ActionButton>
+                                                ) : (
+                                                    <ActionButton icon={Ticket} href={`/admin/input-manual?percakapan=${active.id}`} primary>
+                                                        Terbitkan tiket
+                                                    </ActionButton>
+                                                ))}
+                                            <ActionButton icon={CheckCircle2} onClick={() => close('terjawab_petugas')}>
+                                                Sudah terjawab
+                                            </ActionButton>
+                                            {referralPortals.length > 0 ? (
+                                                <ActionButton icon={Waypoints} onClick={() => setReferOpen((v) => !v)}>
+                                                    Rujuk ke portal
+                                                </ActionButton>
+                                            ) : (
+                                                <ActionButton icon={SendHorizontal} onClick={() => close('lapor')}>
+                                                    Rujuk ke LAPOR!
+                                                </ActionButton>
+                                            )}
+                                            <ActionButton icon={ShieldAlert} onClick={() => close('wbs')}>
+                                                Rujuk ke Inspektorat
+                                            </ActionButton>
+                                        </div>
+                                    )}
+                                    {canAct && canIssue && !closed && panel === 'tiket' && ticketOptions && (
+                                        <TicketPanel
+                                            key={active.id}
+                                            conversationId={active.id}
+                                            options={ticketOptions}
+                                            onCancel={() => setPanel(null)}
+                                        />
+                                    )}
+                                    {canAct && !closed && referOpen && (
+                                        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                                            <p className="mb-2 text-xs text-gray-600">
+                                                Warga menerima pengantar berisi langkah dan ringkasan. Anda menjadi penanggung jawab sampai warga
+                                                mengirim bukti dari portal tujuan.
+                                            </p>
+                                            <div className="grid gap-2 sm:grid-cols-2">
+                                                {referralPortals.map((p) => (
+                                                    <button
+                                                        key={p.kode}
+                                                        type="button"
+                                                        onClick={() => refer(p.kode)}
+                                                        className="hover:border-primary rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] p-3 text-left"
+                                                    >
+                                                        <span className="text-primary block text-sm font-semibold">{p.nama}</span>
+                                                        <span className="line-clamp-2 text-xs text-gray-600">{p.kegunaan}</span>
+                                                        <span className="mt-1 block truncate text-xs text-gray-500">{p.url}</span>
+                                                        {p.tersedia === false && (
+                                                            <span className="mt-0.5 block text-[11px] text-gray-500">
+                                                                Status: tidak terjangkau saat dicek
+                                                            </span>
+                                                        )}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {canAct && !closed && (
+                                        <button
+                                            type="button"
+                                            onClick={() => close('tidak_selesai')}
+                                            className="text-xs text-gray-500 underline-offset-2 hover:text-gray-800 hover:underline"
+                                        >
+                                            Tandai tidak selesai (warga tidak membalas)
+                                        </button>
+                                    )}
+                                </div>
                             </div>
 
                             {/* Pesan */}
@@ -1339,7 +1412,7 @@ function MessageItem({ message: m, participant, initial }: { message: Message; p
 
     const fromStaff = m.sender_type === 'admin';
     const fromAi = m.sender_type === 'ai';
-    const name = fromAi ? 'TARA (asisten AI)' : fromStaff ? m.penulis : participant;
+    const name = fromStaff || fromAi ? m.penulis : participant;
 
     return (
         <li className="flex gap-3">
@@ -1460,37 +1533,49 @@ function MessageItem({ message: m, participant, initial }: { message: Message; p
     );
 }
 
-function EmptyState({ counts, aiEnabled, onPick }: { counts?: Record<Tab, number>; aiEnabled: boolean; onPick: (t: Tab) => void }) {
-    if (!aiEnabled || !counts) {
-        return (
-            <div className="flex flex-1 items-center justify-center rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-10 text-center text-sm text-gray-500">
-                <span>
-                    <MessageCircleQuestion className="mx-auto mb-3 h-8 w-8 text-gray-400" aria-hidden="true" />
-                    Pilih percakapan untuk membalas.
-                </span>
-            </div>
-        );
-    }
-
+function EmptyState({
+    counts,
+    tabs,
+    onPick,
+}: {
+    counts?: Record<Tab, number>;
+    tabs: { value: Tab; label: string; icon: LucideIcon; hint: string }[];
+    onPick: (t: Tab) => void;
+}) {
     return (
-        <div className="grid flex-1 content-center gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {TABS.map((t) => (
-                <button
-                    key={t.value}
-                    type="button"
-                    onClick={() => onPick(t.value)}
-                    className="hover:border-primary flex flex-col items-center rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-6 text-center transition-colors"
-                >
-                    <span className="text-primary mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-gray-200">
-                        <t.icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="text-lg font-semibold text-gray-900">{t.label}</span>
-                    <span className="text-primary my-1 text-2xl font-semibold tabular-nums">{counts[t.value] ?? 0}</span>
-                    <span className="text-sm text-gray-600">{t.hint}</span>
-                </button>
-            ))}
+        <div className="flex flex-1 flex-col justify-center gap-4">
+            <p className="flex items-center justify-center gap-2 text-center text-sm text-gray-600">
+                <MessageCircleQuestion className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                Pilih percakapan di daftar untuk membaca dan membalas.
+            </p>
+            {counts && (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {tabs.map((t) => (
+                        <button
+                            key={t.value}
+                            type="button"
+                            onClick={() => onPick(t.value)}
+                            className="hover:border-primary flex flex-col items-center rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-6 text-center transition-colors"
+                        >
+                            <span className="text-primary mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-gray-200">
+                                <t.icon className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <span className="text-lg font-semibold text-gray-900">{t.label}</span>
+                            <span className="text-primary my-1 text-2xl font-semibold tabular-nums">{counts[t.value] ?? 0}</span>
+                            <span className="text-sm text-gray-600">{t.hint}</span>
+                        </button>
+                    ))}
+                </div>
+            )}
         </div>
     );
+}
+
+/** "Ditangani: …" di kepala percakapan. */
+function handlerLabel(active: Active, closed: boolean): string {
+    if (active.petugas) return `Ditangani: ${active.petugas}${active.milik_saya ? ' (Anda)' : ''}`;
+    if (closed) return '';
+    return active.mode === 'ai' ? 'Ditangani: asisten AI' : 'Belum ada petugas yang menangani';
 }
 
 function ActionButton({

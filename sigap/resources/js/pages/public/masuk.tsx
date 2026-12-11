@@ -2,6 +2,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Eye, EyeOff, LoaderCircle, Lock, LogIn, MessageCircle, ShieldCheck, Ticket, User, UserRoundCog } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
+import { FlashNotice } from '@/components/sigap/tara-form';
 import { TaraFooter, TaraLauncher, TaraPoseImage } from '@/components/sigap/tara-shell';
 import TransiHeader from '@/components/sigap/transi-header';
 import { goToChat } from '@/lib/chat-transition';
@@ -90,6 +91,8 @@ export default function Masuk({ status, canResetPassword }: { status?: string | 
                                     {status}
                                 </p>
                             )}
+                            {/* Mis. "Akun Anda dinonaktifkan..." dari middleware peran. */}
+                            <FlashNotice wrapperClassName="mt-6" />
 
                             <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
                                 <div className="flex flex-col gap-2">

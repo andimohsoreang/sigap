@@ -98,21 +98,19 @@
     "aduan_portal_gangguan": {
         "balasan": [
             {
-                "dari": "system",
-                "jenis": "info",
-                "teks": "Trans Tuntas sedang tidak dapat diakses. Pesan Anda kami teruskan ke petugas agar tetap dapat dibantu."
-            },
-            {
-                "dari": "system",
-                "jenis": "diteruskan",
-                "teks": "Pesan Anda kami teruskan ke petugas beserta ringkasannya. Mohon tunggu, petugas akan membalas di percakapan ini.",
-                "referensi": "ada"
+                "dari": "ai",
+                "jenis": "rujukan",
+                "teks": "Masalah ini ditangani langsung oleh Trans Tuntas (Kementerian Transmigrasi). Saya sudah menyiapkan pengantar berisi langkah, hal yang perlu disiapkan, dan ringkasan aduan Anda. Rina dari Contact Center mendampingi Anda sampai aduan tercatat.",
+                "portal": "trans-tuntas",
+                "rujukan": {
+                    "pendamping": "Rina"
+                }
             }
         ],
         "percakapan": {
-            "ditangani": "petugas",
-            "alasan": "portal_gangguan",
-            "ringkasan": "Lahan usaha diserobot perusahaan."
+            "ditangani": "ai",
+            "alasan": null,
+            "ringkasan": null
         }
     },
     "aduan_portal_rujukan_kedua": {

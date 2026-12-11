@@ -42,12 +42,15 @@ interface Selected {
     ukuran: number;
     berkas_url: string;
     usulan: Proposal[];
+    /** Kutipan berkas di Sumber Resmi; dipakai asisten setelah disetujui. */
+    sumber: { id: number; disetujui: boolean; aktif: boolean } | null;
 }
 
 interface Props {
     documents: DocumentRow[];
     selected: Selected | null;
     can_delete: boolean;
+    can_approve: boolean;
     /** Fitur Basis Pengetahuan tingkat Kelola: unggah, proses ulang, simpan usulan. */
     can_edit: boolean;
 }
@@ -58,7 +61,7 @@ interface Draft extends Proposal {
 
 const STEPS = ['Unggah dokumen', 'Tinjau usulan AI', 'Simpan sebagai draf'];
 
-export default function PengetahuanDokumen({ documents, selected, can_delete: canDelete, can_edit: canEdit }: Props) {
+export default function PengetahuanDokumen({ documents, selected, can_delete: canDelete, can_approve: canApprove, can_edit: canEdit }: Props) {
     const upload = useForm<{ dokumen: File | null }>({ dokumen: null });
     const [drafts, setDrafts] = useState<Draft[]>([]);
     const [saving, setSaving] = useState(false);
@@ -80,7 +83,9 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
     }, [selected?.status, selected?.id]);
 
     const chosen = useMemo(() => drafts.filter((d) => d.pilih && !d.tersimpan), [drafts]);
-    const step = !selected ? 0 : selected.status === 'siap' ? 1 : 0;
+    // 0 unggah · 1 tinjau usulan · 2 simpan (ada usulan dipilih) · 3 semua usulan sudah tersimpan.
+    const unsaved = drafts.filter((d) => !d.tersimpan).length;
+    const step = selected?.status !== 'siap' ? 0 : drafts.length > 0 && unsaved === 0 ? STEPS.length : chosen.length > 0 ? 2 : 1;
 
     const submitUpload = (e: FormEvent) => {
         e.preventDefault();
@@ -102,7 +107,7 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
     return (
         <AdminLayout
             title="Buat artikel dari dokumen resmi"
-            subtitle="Isi dokumen langsung dapat dikutip asisten AI (lihat Sumber Resmi). AI juga merangkumnya menjadi usulan tanya-jawab yang menyebut halaman sumbernya dan masuk sebagai draf untuk ditinjau."
+            subtitle="Isi dokumen dapat dikutip asisten AI setelah disetujui peninjau di Sumber Resmi. AI juga merangkumnya menjadi usulan tanya-jawab yang menyebut halaman sumbernya dan masuk sebagai draf untuk ditinjau."
             actions={
                 <Button variant="outline" size="sm" asChild>
                     <Link href="/admin/pengetahuan">Kembali ke Basis Pengetahuan</Link>
@@ -296,13 +301,44 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                                 </Card>
                             )}
 
+                            {selected.sumber && !selected.sumber.disetujui && selected.status !== 'diproses' && (
+                                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                                    Kutipan dokumen ini menunggu persetujuan peninjau dan belum dipakai asisten AI.
+                                    <Link
+                                        href={`/admin/pengetahuan/sumber?sumber=${selected.sumber.id}`}
+                                        className="font-semibold underline-offset-2 hover:underline"
+                                    >
+                                        {canApprove ? 'Tinjau dan setujui' : 'Lihat di Sumber Resmi'}
+                                    </Link>
+                                </p>
+                            )}
+
+                            {selected.status === 'siap' && selected.error && (
+                                <Card className="border-amber-200 bg-amber-50">
+                                    <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-amber-900">
+                                        <span className="flex items-center gap-2">
+                                            <AlertTriangle className="h-4 w-4 shrink-0" /> {selected.error}
+                                        </span>
+                                        {canEdit && (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => router.post(`/admin/pengetahuan/dokumen/${selected.id}/ulang`)}
+                                            >
+                                                <RotateCcw className="h-4 w-4" /> Proses ulang
+                                            </Button>
+                                        )}
+                                    </CardContent>
+                                </Card>
+                            )}
+
                             {selected.status === 'siap' && (
                                 <>
                                     <p className="text-brand-light flex items-center gap-2 text-sm font-bold">
                                         <span className="bg-brand-light h-0.5 w-4" /> Usulan artikel dari AI · {drafts.length}
                                     </p>
 
-                                    {drafts.length === 0 && (
+                                    {drafts.length === 0 && !selected.error && (
                                         <Card className="border-gray-200">
                                             <CardContent className="p-6 text-sm text-gray-500">
                                                 AI tidak menemukan bagian yang relevan untuk warga di dokumen ini.

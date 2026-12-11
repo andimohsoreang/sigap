@@ -18,7 +18,7 @@ class ChatTest extends TestCase
     /** Tamu wajib mengisi nama dulu sebelum mengirim pesan. */
     private function startGuest(string $nama = 'Budi Santoso'): void
     {
-        $this->postJson('/chat/mulai', ['nama' => $nama])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => $nama, 'provinsi' => 'Papua'])->assertCreated();
     }
 
     public function test_guest_can_send_chat_message_and_it_is_stored(): void

@@ -12,6 +12,7 @@ use App\Models\Region;
 use App\Models\User;
 use App\Modules\Referral\PortalDirectory;
 use App\Modules\Referral\ReferralService;
+use App\Support\ChatSatisfaction;
 use Database\Seeders\MasterSeeder;
 use Database\Seeders\PortalSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,7 +49,7 @@ class ReferralTest extends TestCase
 
     private function startGuest(): ChatConversation
     {
-        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
 
         return ChatConversation::query()->latest('id')->firstOrFail();
     }
@@ -96,17 +97,20 @@ class ReferralTest extends TestCase
         $this->assertNull(app(PortalDirectory::class)->find('portal-karangan'));
     }
 
-    public function test_unreachable_portal_falls_back_to_staff(): void
+    public function test_unreachable_portal_is_still_referred_with_its_link(): void
     {
+        // Keputusan pemilik produk: tautan portal selalu ditawarkan; status cek hanya catatan.
         Portal::query()->where('code', 'trans-tuntas')->update(['is_reachable' => false]);
         $conversation = $this->startGuest();
 
-        $this->postJson('/chat/pesan', ['body' => 'Lahan saya diserobot orang, sengketa batas lahan'])->assertCreated();
+        $this->postJson('/chat/pesan', ['body' => 'Lahan saya diserobot orang, sengketa batas lahan'])
+            ->assertCreated()
+            ->assertJsonPath('balasan.0.jenis', 'rujukan')
+            ->assertJsonPath('balasan.0.portal.url', 'https://tuntas-trans.transmigrasi.go.id/dashboard/public/lapor/')
+            ->assertJsonPath('balasan.0.portal.tersedia', false);
 
-        $this->assertSame(0, Referral::query()->count());
-        $conversation->refresh();
-        $this->assertSame('petugas', $conversation->handled_by);
-        $this->assertSame('portal_gangguan', $conversation->handoff_reason);
+        $this->assertSame(1, Referral::query()->count());
+        $this->assertNotSame('portal_gangguan', $conversation->fresh()->handoff_reason);
     }
 
     public function test_introduction_page_is_private_and_not_indexed(): void
@@ -149,7 +153,9 @@ class ReferralTest extends TestCase
         $this->assertSame('TT-2026-00123', $referral->external_ref);
         $this->assertNotNull($referral->closed_at);
         $this->assertSame(['dibuat', 'ditugaskan', 'dibuka', 'berhasil'], $referral->events()->pluck('type')->all());
-        $this->assertStringContainsString('TT-2026-00123', (string) ChatMessage::query()->latest('id')->value('body'));
+        $this->assertStringContainsString('TT-2026-00123', (string) ChatMessage::query()->where('meta->kind', 'info')->latest('id')->value('body'));
+        // Urusan tuntas: warga baru ditanya kepuasan chat sekarang.
+        $this->assertSame(ChatSatisfaction::KIND, ChatMessage::query()->latest('id')->firstOrFail()->kind());
 
         // Rujukan yang sudah selesai tidak dapat diubah lagi.
         $this->post('/rujukan/'.$referral->token.'/berhasil', ['bukti' => 'LAIN-1'])->assertSessionHas('error');
@@ -161,7 +167,8 @@ class ReferralTest extends TestCase
         $referral = $this->referLandComplaint();
 
         $this->post('/rujukan/'.$referral->token.'/bantuan', ['pesan' => 'Saya tidak punya KTP-el', 'kontak' => '081234567890'])
-            ->assertSessionHas('success');
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/rujukan/'.$referral->token);
 
         $referral->refresh();
         $this->assertSame(Referral::STATUS_HELP, $referral->status);
@@ -209,8 +216,8 @@ class ReferralTest extends TestCase
 
         $this->actingAs($other)->post("/admin/rujukan/{$referral->code}/tutup", ['alasan' => 'Warga tidak dapat dihubungi'])->assertForbidden();
         $this->actingAs($other)->post("/admin/rujukan/{$referral->code}/berhasil", ['bukti' => 'TT-1'])->assertForbidden();
-        // Catatan boleh oleh siapa pun (membantu rekan).
-        $this->actingAs($other)->post("/admin/rujukan/{$referral->code}/catatan", ['catatan' => 'Membantu menghubungi'])->assertSessionHas('success');
+        // Tanpa Kelola, rujukan orang lain tidak terlihat dan tidak dapat dicatat.
+        $this->actingAs($other)->post("/admin/rujukan/{$referral->code}/catatan", ['catatan' => 'Membantu menghubungi'])->assertForbidden();
 
         $this->actingAs($this->admin)->post("/admin/rujukan/{$referral->code}/alihkan", ['admin_id' => $colleague->id])->assertSessionHas('success');
         $this->assertSame($colleague->id, $referral->fresh()->assigned_to);
@@ -275,7 +282,10 @@ class ReferralTest extends TestCase
         $this->assertFalse($portal->track_completion);
 
         Http::fake(['sipukat.transmigrasi.go.id/*' => Http::response('', 503)]);
+        // Portal Lihat: hasil cek ditampilkan tanpa disimpan.
         $this->actingAs($kawasan)->post("/admin/portal/{$portal->id}/cek")->assertSessionHas('error');
+        $this->assertNull($portal->fresh()->last_status);
+        $this->actingAs($this->admin)->post("/admin/portal/{$portal->id}/cek")->assertSessionHas('error');
         $this->assertFalse($portal->fresh()->is_reachable);
         $this->assertSame(503, $portal->fresh()->last_status);
     }

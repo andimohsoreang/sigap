@@ -20,6 +20,8 @@ use Illuminate\Validation\ValidationException;
  */
 class AuthService
 {
+    public const DEACTIVATED_MESSAGE = 'Akun Anda dinonaktifkan. Hubungi admin Contact Center.';
+
     public function __construct(private readonly AuditService $audit) {}
 
     /**
@@ -46,8 +48,12 @@ class AuthService
                 'reason' => ! $user ? 'not_found' : (! $valid ? 'bad_password' : 'inactive'),
             ]);
 
+            // Pesan nonaktif hanya untuk yang tahu kata sandinya, sehingga
+            // tidak membuka status akun kepada orang lain.
             throw ValidationException::withMessages([
-                'identifier' => 'NIK/username atau kata sandi salah.',
+                'identifier' => $user && $valid
+                    ? self::DEACTIVATED_MESSAGE
+                    : 'NIK/username atau kata sandi salah.',
             ]);
         }
 

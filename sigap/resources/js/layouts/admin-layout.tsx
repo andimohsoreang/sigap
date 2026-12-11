@@ -11,7 +11,7 @@ import {
 import { useChatUnread } from '@/hooks/use-chat-unread';
 import { useFeature, type FeatureKey } from '@/lib/fitur';
 import { cn } from '@/lib/utils';
-import { type SharedData } from '@/types';
+import { type FeatureLevel, type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
@@ -21,9 +21,11 @@ import {
     ChevronRight,
     ChevronsLeft,
     ChevronsRight,
+    ClipboardCheck,
     FilePenLine,
     Globe,
     Headset,
+    Hourglass,
     LayoutGrid,
     Library,
     LogOut,
@@ -59,8 +61,10 @@ interface NavEntry {
     href: string;
     icon: LucideIcon;
     match: string;
-    /** Fitur yang harus dimiliki (minimal Lihat) agar menu tampil. */
+    /** Fitur yang harus dimiliki agar menu tampil. */
     fitur?: FeatureKey;
+    /** Tingkat minimal fitur itu (bawaan Lihat). */
+    level?: FeatureLevel;
     /** Daftar Admin & Unit Kerja: khusus Super Admin, tidak dapat dicentang. */
     superAdminOnly?: boolean;
 }
@@ -101,6 +105,15 @@ const NAV: NavEntry[] = [
         match: '/admin/pengetahuan',
         fitur: 'pengetahuan',
     },
+    {
+        group: 'pengetahuan',
+        label: 'Tinjau artikel',
+        href: '/admin/pengetahuan/tinjau',
+        icon: ClipboardCheck,
+        match: '/admin/pengetahuan/tinjau',
+        fitur: 'terbitkan_pengetahuan',
+        level: 'kelola',
+    },
     { group: 'pengetahuan', label: 'Sebaran Wilayah', href: '/admin/kawasan', icon: Map, match: '/admin/kawasan', fitur: 'wilayah' },
     { group: 'pengetahuan', label: 'Panduan Layanan', href: '/panduan', icon: BookOpen, match: '/panduan' },
     { group: 'konfigurasi', label: 'Manajemen Kanal', href: '/admin/kanal', icon: RadioTower, match: '/admin/kanal', fitur: 'kanal' },
@@ -114,6 +127,22 @@ const NAV: NavEntry[] = [
 
 const COLLAPSE_KEY = 'sigap-admin-sidebar';
 
+/** Jumlah antrean "Menunggu petugas" yang ditampilkan (server mengirim satu lebih untuk tanda "5+"). */
+const WAITING_SHOWN = 5;
+
+/** Data akun admin tambahan dari HandleInertiaRequests. */
+type AdminUser = { cakupan_tiket?: 'semua' | 'unit' | null; unit?: string | null };
+
+/**
+ * Label peran di menu akun: Super Admin; petugas bercakupan unit memakai nama
+ * unitnya; admin lain cukup "Admin" (kawasan tugas tidak membatasi tiket).
+ */
+function roleLabelFor(isSuper: boolean, user: AdminUser | undefined): string {
+    if (isSuper) return 'Super Admin';
+    if (user?.cakupan_tiket === 'unit') return user.unit ? `Petugas Unit ${user.unit}` : 'Petugas Unit';
+    return 'Admin';
+}
+
 export default function AdminLayout({ children, title, subtitle, actions, badge }: AdminLayoutProps) {
     const { auth, flash, chat_waiting: waiting, rujukan_perlu: rujukanPerlu } = usePage<SharedData>().props;
     const url = usePage().url;
@@ -122,12 +151,20 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
     const [collapsed, setCollapsed] = useState(false);
 
     const isSuper = Boolean(auth?.user?.is_admin && auth?.user?.role === 'super_admin');
-    const isActive = (match: string) => url === match || url.startsWith(match + '/') || url.startsWith(match + '?');
+    const matches = (match: string) => url === match || url.startsWith(match + '/') || url.startsWith(match + '?');
     const can = useFeature();
-    const nav = NAV.filter((n) => (n.superAdminOnly ? isSuper : !n.fitur || can(n.fitur)));
-    const current = NAV.find((n) => isActive(n.match));
+    const nav = NAV.filter((n) => (n.superAdminOnly ? isSuper : !n.fitur || can(n.fitur, n.level)));
+    // Menu paling spesifik yang cocok (mis. "Tinjau artikel" di dalam Basis Pengetahuan).
+    const current = NAV.filter((n) => matches(n.match)).sort((a, b) => b.match.length - a.match.length)[0];
+    const isActive = (match: string) => current?.match === match;
     const userName = auth?.user?.name ?? 'Admin';
-    const roleLabel = isSuper ? 'Super Admin' : 'Admin Kawasan';
+    const adminUser = auth?.user as AdminUser | undefined;
+    const roleLabel = roleLabelFor(isSuper, adminUser);
+    // Akun bercakupan unit tanpa unit kerja tidak melihat tiket apa pun.
+    const unitMissing = !isSuper && adminUser?.cakupan_tiket === 'unit' && !adminUser.unit;
+    const waitingShown = waiting ? waiting.slice(0, WAITING_SHOWN) : [];
+    const waitingMore = (waiting?.length ?? 0) > WAITING_SHOWN;
+    const waitingCount = waitingMore ? `${WAITING_SHOWN}+` : String(waitingShown.length);
 
     useEffect(() => {
         try {
@@ -194,32 +231,65 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                     );
                 })}
 
-                {!compact && (
-                    <div className="mt-6">
-                        <p className="px-2.5 pb-2 text-[10.5px] font-semibold tracking-[0.12em] text-[#7f97ab] uppercase">Menunggu petugas</p>
-                        {waiting && waiting.length > 0 ? (
-                            <ul className="space-y-0.5">
-                                {waiting.map((w) => (
-                                    <li key={w.id}>
-                                        <Link
-                                            href={`/admin/chat?tab=menunggu&conversation=${w.id}`}
-                                            onClick={onNavigate}
-                                            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-[#c9d6e2] hover:bg-white/[0.06] hover:text-white"
-                                        >
-                                            <MessageCircle className="h-4 w-4 shrink-0 text-[var(--adm-accent)]" aria-hidden="true" />
-                                            <span className="min-w-0 flex-1 truncate">
-                                                {w.nama}
-                                                {w.cuplikan ? <span className="text-[#9fb2c3]"> · {w.cuplikan}</span> : null}
-                                            </span>
-                                        </Link>
-                                    </li>
-                                ))}
-                            </ul>
-                        ) : (
-                            <p className="px-2.5 text-[13px] text-[#7f97ab]">Tidak ada antrean.</p>
-                        )}
-                    </div>
-                )}
+                {/* Antrean chat: hanya untuk admin dengan Pesan Masuk (server mengirim null bila tidak). */}
+                {waiting &&
+                    (compact ? (
+                        <div className="mt-3 border-t border-white/10 pt-3">
+                            <Link
+                                href="/admin/chat?tab=menunggu"
+                                onClick={onNavigate}
+                                title={`Menunggu petugas: ${waitingShown.length === 0 ? 'tidak ada antrean' : `${waitingCount} percakapan`}`}
+                                className="relative flex h-[38px] items-center justify-center rounded-lg text-[#9fb2c3] hover:bg-white/[0.06] hover:text-white"
+                            >
+                                <Hourglass className="h-[18px] w-[18px]" aria-hidden="true" />
+                                <span className="sr-only">Menunggu petugas</span>
+                                {waitingShown.length > 0 && (
+                                    <span
+                                        className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--adm-accent)] px-1.5 text-[11px] leading-none font-bold text-[var(--acd-heading,var(--adm-primary-deep))]"
+                                        aria-label={`${waitingCount} percakapan menunggu petugas`}
+                                    >
+                                        {waitingCount}
+                                    </span>
+                                )}
+                            </Link>
+                        </div>
+                    ) : (
+                        <div className="mt-6">
+                            <p className="px-2.5 pb-2 text-[10.5px] font-semibold tracking-[0.12em] text-[#7f97ab] uppercase">Menunggu petugas</p>
+                            {waitingShown.length > 0 ? (
+                                <ul className="space-y-0.5">
+                                    {waitingShown.map((w) => (
+                                        <li key={w.id}>
+                                            <Link
+                                                href={`/admin/chat?tab=menunggu&conversation=${w.id}`}
+                                                onClick={onNavigate}
+                                                className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-[#c9d6e2] hover:bg-white/[0.06] hover:text-white"
+                                            >
+                                                <MessageCircle className="h-4 w-4 shrink-0 text-[var(--adm-accent)]" aria-hidden="true" />
+                                                <span className="min-w-0 flex-1 truncate">
+                                                    {w.nama}
+                                                    {w.cuplikan ? <span className="text-[#9fb2c3]"> · {w.cuplikan}</span> : null}
+                                                </span>
+                                            </Link>
+                                        </li>
+                                    ))}
+                                    {waitingMore && (
+                                        <li>
+                                            <Link
+                                                href="/admin/chat?tab=menunggu"
+                                                onClick={onNavigate}
+                                                className="block rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--adm-accent)] hover:bg-white/[0.06]"
+                                            >
+                                                Lihat semua antrean
+                                            </Link>
+                                        </li>
+                                    )}
+                                </ul>
+                            ) : (
+                                <p className="px-2.5 text-[13px] text-[#7f97ab]">Tidak ada antrean.</p>
+                            )}
+                        </div>
+                    ))}
             </nav>
 
             <div className={cn('flex items-center gap-1 border-t border-white/10 py-3', compact ? 'flex-col px-2.5' : 'px-3.5')}>
@@ -379,6 +449,15 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                             </div>
                             {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
                         </div>
+
+                        {unitMissing && (
+                            <div
+                                role="status"
+                                className="mb-5 rounded-xl border border-[var(--adm-warning)]/30 bg-[var(--adm-warning-soft)] px-4 py-3 text-sm text-[var(--adm-text)]"
+                            >
+                                Akun Anda belum terhubung ke unit kerja, jadi belum ada tiket yang bisa ditampilkan. Hubungi Super Admin.
+                            </div>
+                        )}
 
                         {(flash?.success || flash?.error) && (
                             <div

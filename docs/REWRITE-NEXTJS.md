@@ -115,7 +115,7 @@ Semua event dikirim **setelah commit**. Payload `chat.message` = `ChatService::p
 
 ### 3.4 Auth & otorisasi
 
-- Peran: `warga`, `pegawai` (tidak punya area → 403), `admin_kawasan`, `super_admin`.
+- Peran: `warga`, `admin_kawasan`, `super_admin` (peran `pegawai` dihapus 12-12-2026; pengaduan internal pegawai lewat formulir tanpa akun).
 - Login satu kolom: 16 digit → NIK via `nik_hash`; selain itu → username. Ada dummy hash check agar waktu
   respons tidak membocorkan keberadaan akun. Akun nonaktif ditolak + audit.
 - Ganti sandi → sesi lain & token dihapus (`AuthenticateSession`).

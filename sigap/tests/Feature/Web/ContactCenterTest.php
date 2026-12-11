@@ -68,6 +68,10 @@ class ContactCenterTest extends TestCase
             ->where('tab_counts.ai', 1)
             ->where('tab_counts.selesai', 1)
             ->where('tab_counts.semua', 3)
+            // Tidak ada percakapan yang dibuka otomatis.
+            ->where('active', null));
+
+        $this->actingAs($this->admin)->get("/admin/chat?conversation={$waiting->id}")->assertInertia(fn (Assert $page) => $page
             ->where('active.ringkasan', 'Jalan poros SP3 Bulungan rusak berat sejak Juli. Akses sekolah terganggu.')
             ->where('active.kontak', '081234567890')
             ->where('active.referensi', 'REF-261016-ABCD'));

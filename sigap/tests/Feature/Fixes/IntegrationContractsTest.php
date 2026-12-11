@@ -46,7 +46,7 @@ class IntegrationContractsTest extends TestCase
             'uraian' => 'Kawasan dipaksa dari akun admin kawasan',
             'category_id' => Category::query()->value('id'),
             'impact' => 'rendah',
-        ])->assertRedirect('/admin/matriks');
+        ])->assertRedirectContains('/admin/tiket/TKT-');
 
         $this->assertSame($own->id, Ticket::where('title', 'Aduan tanpa kawasan')->value('region_id'));
     }

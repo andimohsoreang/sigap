@@ -17,8 +17,9 @@ use Illuminate\Support\Facades\Mail;
  * surel yang diisi di formulir pengaduan. Tanpa surel tidak ada yang dikirim.
  *
  * Isi surel tidak memuat NIK maupun catatan internal petugas (catatan status
- * dan tanggapan non-publik tidak pernah dikirim). Kegagalan SMTP tidak boleh
- * membatalkan proses bisnis — hanya dicatat di log.
+ * dan tanggapan non-publik tidak pernah dikirim), kecuali alasan penolakan
+ * yang memang ditujukan ke pelapor. Kegagalan SMTP tidak boleh membatalkan
+ * proses bisnis: dicatat di log dan di tiket (`reporter_mail_failed_at`).
  */
 class ReporterNotifier
 {
@@ -32,7 +33,8 @@ class ReporterNotifier
         ]);
     }
 
-    public function statusChanged(Ticket $ticket): void
+    /** @param  string|null  $reason  alasan penolakan untuk pelapor (status Ditolak) */
+    public function statusChanged(Ticket $ticket, ?string $reason = null): void
     {
         $status = $ticket->status instanceof TicketStatus ? $ticket->status : null;
 
@@ -40,7 +42,9 @@ class ReporterNotifier
             TicketStatus::Verifikasi => 'Laporan Anda sudah diperiksa petugas dan dinyatakan dapat ditindaklanjuti.',
             TicketStatus::Diproses => 'Laporan Anda sedang ditindaklanjuti petugas.',
             TicketStatus::Selesai => 'Laporan Anda telah selesai ditangani. Mohon luangkan waktu kurang dari 2 menit untuk mengisi survei kepuasan; jawaban Anda hanya dipakai untuk perbaikan layanan.',
-            TicketStatus::Ditolak => 'Laporan Anda tidak dapat diproses. Lihat tanggapan petugas di halaman lacak tiket untuk keterangannya.',
+            TicketStatus::Ditolak => filled($reason)
+                ? 'Laporan Anda tidak dapat diproses. Alasan dari petugas:'
+                : 'Laporan Anda tidak dapat diproses. Lihat tanggapan petugas di halaman lacak tiket untuk keterangannya.',
             default => 'Status laporan Anda diperbarui.',
         };
 
@@ -49,6 +53,7 @@ class ReporterNotifier
             'heading' => 'Status laporan: '.($status?->label() ?? '-'),
             'intro' => $intro,
             'meta' => $this->meta($ticket),
+            ...($status === TicketStatus::Ditolak && filled($reason) ? ['quote' => $reason] : []),
             ...($status === TicketStatus::Selesai ? ['cta_url' => $this->surveyUrl($ticket), 'cta_label' => 'Isi survei kepuasan'] : []),
         ]);
     }
@@ -128,11 +133,12 @@ class ReporterNotifier
             Mail::to($email)->send(new ReporterTicketMail($payload + [
                 'cta_url' => '/lacak/'.$ticket->ticket_no,
                 'cta_label' => 'Lacak tiket',
-            ]));
+            ], $ticket->id));
 
             return true;
         } catch (\Throwable $e) {
             Log::warning('Surel ke pelapor gagal', ['ticket' => $ticket->ticket_no, 'error' => $e->getMessage()]);
+            ReporterTicketMail::recordDelivery($ticket->id, failed: true);
 
             return false;
         }

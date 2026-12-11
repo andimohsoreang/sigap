@@ -53,7 +53,7 @@ const IMG = '/images/tara';
 
 const SAMPLE_QUESTIONS: { icon: LucideIcon; text: string }[] = [
     { icon: MapPinned, text: 'Sertifikat lahan saya belum keluar' },
-    { icon: Ticket, text: 'Cek tiket TKT-261012-7KQ4MZ' },
+    { icon: Ticket, text: 'Cek status tiket saya' },
     { icon: ClipboardList, text: 'Cara daftar transmigrasi' },
     { icon: KeyRound, text: 'Saya lupa kata sandi' },
 ];
@@ -310,6 +310,15 @@ function Hero({ aiEnabled }: { aiEnabled: boolean }) {
                             <Search className="h-5 w-5" aria-hidden="true" /> Lacak tiket
                         </Link>
                     </div>
+                    <p className="transi-rise text-[15px] text-[#b8c8d6]" style={delay(0.46)}>
+                        Lebih suka mengisi formulir?{' '}
+                        <Link
+                            href="/pengaduan/baru"
+                            className="font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
+                        >
+                            Isi Formulir Pengaduan
+                        </Link>
+                    </p>
                     <ul className="transi-rise flex flex-col gap-2.5 pt-1 text-[15px] text-[#b8c8d6]" style={delay(0.52)}>
                         {[
                             [BookCheck, 'Jawaban dari sumber resmi'],

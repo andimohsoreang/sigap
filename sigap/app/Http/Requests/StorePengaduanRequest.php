@@ -34,6 +34,34 @@ class StorePengaduanRequest extends FormRequest
     }
 
     /**
+     * Formulir web (bukan API lama): persetujuan Syarat & Kebijakan Privasi
+     * dan provinsi wajib di server, bukan hanya di tampilan.
+     */
+    private function fromWebForm(): bool
+    {
+        return $this->routeIs('pengaduan.store', 'pengaduan.store.legacy');
+    }
+
+    /**
+     * Warga yang sedang login melapor atas nama akunnya: NIK dan nama
+     * diambil dari akun, bukan dari isian, agar tiket di akunnya selalu
+     * ber-NIK sama.
+     */
+    protected function prepareForValidation(): void
+    {
+        $user = $this->user();
+
+        if ($this->reporterId($user) === null) {
+            return;
+        }
+
+        $this->merge(array_filter([
+            'nik' => $user->nik,
+            'nama' => $user->name,
+        ], fn ($v) => is_string($v) && trim($v) !== ''));
+    }
+
+    /**
      * Koordinat "lat, lng" yang sudah tervalidasi (A-15).
      *
      * @return array{0: float|null, 1: float|null}
@@ -57,13 +85,14 @@ class StorePengaduanRequest extends FormRequest
             // Klien lama (API) boleh mengirim kawasan sebagai ganti provinsi.
             'region_id' => ['nullable', 'integer', 'exists:regions,id'],
             // Wilayah pengaduan: provinsi (38, nama baku) + lokasi bebas (kabupaten/kawasan/desa).
-            // Formulir web mewajibkan provinsi di tampilan; API lama boleh tanpa wilayah.
-            'provinsi' => ['nullable', 'string', Rule::in(Provinces::ALL)],
+            // Formulir web mewajibkan provinsi; API lama boleh tanpa wilayah.
+            'provinsi' => [$this->fromWebForm() ? 'required' : 'nullable', 'string', Rule::in(Provinces::ALL)],
             'lokasi' => ['nullable', 'string', 'max:150'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'impact' => ['required', Rule::enum(TicketImpact::class)],
             'visibility' => ['nullable', Rule::enum(TicketVisibility::class)],
             'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            ...($this->fromWebForm() ? ['agree' => ['accepted']] : []),
             ...$this->recaptchaRules(),
         ];
     }
@@ -73,7 +102,9 @@ class StorePengaduanRequest extends FormRequest
     {
         return [
             'nik.required' => 'NIK wajib diisi.',
+            'provinsi.required' => 'Pilih provinsi asal pengaduan.',
             'provinsi.in' => 'Pilih provinsi dari daftar.',
+            'agree.accepted' => 'Centang pernyataan persetujuan Syarat & Ketentuan serta Kebijakan Privasi.',
             'nik.digits' => 'NIK harus 16 digit angka.',
             'nama.required' => 'Nama lengkap wajib diisi.',
             'judul.required' => 'Judul laporan wajib diisi.',

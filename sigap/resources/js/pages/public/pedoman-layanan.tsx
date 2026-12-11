@@ -12,10 +12,11 @@ const ALUR = [
 
 const KANAL = ['Portal Web Contact Center', 'PPID & Inspektorat Jenderal', 'SP4N-LAPOR!', 'Media Sosial', 'Loket Kantor'];
 
+/** Sama dengan App\Enums\TicketImpact (responseHours / resolveDays). */
 const SLA = [
-    ['Darurat / Keselamatan', 'Maks. 1 x 24 jam', '3 hari kerja'],
-    ['Prioritas', 'Maks. 3 x 24 jam', '7 hari kerja'],
-    ['Umum', 'Maks. 5 hari kerja', '14 hari kerja'],
+    ['Kritis (mengancam keselamatan)', 'Paling lambat 1×24 jam', 'Paling lama 3 hari kerja'],
+    ['Tinggi', 'Paling lambat 3×24 jam', 'Paling lama 7 hari kerja'],
+    ['Rendah dan Sedang', 'Paling lambat 5×24 jam', 'Paling lama 14 hari kerja'],
 ];
 
 export default function PedomanLayanan() {
@@ -68,7 +69,7 @@ export default function PedomanLayanan() {
                     <table className="w-full min-w-[520px] text-[15px]">
                         <thead className="bg-[var(--tcd-muted,#f6f8fa)]">
                             <tr>
-                                <th className="px-5 py-3 text-left font-semibold text-[var(--tcd-heading,var(--t-deep))]">Kategori Aduan</th>
+                                <th className="px-5 py-3 text-left font-semibold text-[var(--tcd-heading,var(--t-deep))]">Tingkat Dampak</th>
                                 <th className="px-5 py-3 text-left font-semibold text-[var(--tcd-heading,var(--t-deep))]">Target Respons Awal</th>
                                 <th className="px-5 py-3 text-left font-semibold text-[var(--tcd-heading,var(--t-deep))]">Target Penyelesaian</th>
                             </tr>
@@ -85,6 +86,10 @@ export default function PedomanLayanan() {
                     </table>
                 </div>
                 <p className="text-sm">
+                    Bila tingkat dampak belum diketahui, laporan ditanggapi paling lambat 5×24 jam dan diselesaikan sesuai tingkat dampak, paling lama
+                    14 hari kerja.
+                </p>
+                <p className="text-sm">
                     Target waktu bersifat estimasi terbaik (best-effort) dan dapat berubah untuk kasus yang memerlukan koordinasi lintas instansi.
                     Jika SLA terlewati, laporan dapat dieskalasi melalui Call Center.
                 </p>
@@ -95,7 +100,7 @@ export default function PedomanLayanan() {
                     <ul className="space-y-2">
                         {[
                             'Mendapat nomor tiket dan status yang dapat dilacak.',
-                            'Memilih klasifikasi laporan Anonim atau Rahasia.',
+                            'Memilih privasi laporan: Publik, Anonim, atau Rahasia.',
                             'Menerima notifikasi tindak lanjut sesuai SLA.',
                             'Mengajukan eskalasi bila tidak ada respons.',
                         ].map((h) => (
@@ -111,7 +116,7 @@ export default function PedomanLayanan() {
                             'Memberikan informasi yang benar dan dapat dipertanggungjawabkan.',
                             'Melampirkan bukti pendukung bila tersedia.',
                             'Tidak menyalahgunakan sistem untuk laporan palsu atau fitnah.',
-                            'Menjaga kerahasiaan nomor tiket miliknya.',
+                            'Menjaga kerahasiaan nomor tiket dan kode akses miliknya.',
                         ].map((h) => (
                             <li key={h} className="flex gap-2 text-sm">
                                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tcd-link,var(--t-navy))]" /> {h}

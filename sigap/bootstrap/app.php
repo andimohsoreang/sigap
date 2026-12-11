@@ -25,29 +25,35 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withSchedule(function (Schedule $schedule) {
+        // Jam jadwal mengikuti WIB, bukan APP_TIMEZONE (di server bernilai UTC):
+        // "Senin dini hari" dan "jam kerja" harus berarti waktu Jakarta.
+        $wib = 'Asia/Jakarta';
+
         // TECH-SPEC §11.2: scheduler untuk sinkron kanal (stub) & EWS.
-        $schedule->command('sigap:sync-channels')->dailyAt('06:00')->withoutOverlapping();
-        $schedule->command('sigap:ews-check')->dailyAt('07:00')->withoutOverlapping();
-        $schedule->command('sigap:pengingat-survei')->dailyAt('09:00')->withoutOverlapping();
-        $schedule->command('sigap:pantau-rujukan')->weekdays()->hourly()->between('8:00', '17:00')->withoutOverlapping();
-        $schedule->command('sigap:cek-portal')->hourly()->withoutOverlapping();
+        $schedule->command('sigap:sync-channels')->dailyAt('06:00')->timezone($wib)->withoutOverlapping();
+        $schedule->command('sigap:ews-check')->dailyAt('07:00')->timezone($wib)->withoutOverlapping();
+        $schedule->command('sigap:pengingat-survei')->dailyAt('09:00')->timezone($wib)->withoutOverlapping();
+        $schedule->command('sigap:pantau-rujukan')->timezone($wib)->weekdays()->hourly()->between('8:00', '17:00')->withoutOverlapping();
+        $schedule->command('sigap:cek-portal')->hourly()->timezone($wib)->withoutOverlapping();
+        // Artikel terbit yang lewat tanggal tinjau ulang: penulis diingatkan sekali per tanggal.
+        $schedule->command('sigap:pengingat-tinjau-pengetahuan')->weekdays()->dailyAt('08:00')->timezone($wib)->withoutOverlapping();
         // Jawaban TARA macet di antrean `ai` → serah ke petugas (PRD-AI §13). Tiap 15 dtk
         // (schedule:work) agar warga diserahkan 90–105 dtk setelah pesan, bukan hingga 150 dtk.
         $schedule->command('sigap:ai-macet')->everyFifteenSeconds()->withoutOverlapping();
         // Kutipan Sumber Resmi mengikuti isi terbaru situs Kementerian.
-        $schedule->command('sigap:sinkron-sumber')->weeklyOn(1, '02:00')->withoutOverlapping();
+        $schedule->command('sigap:sinkron-sumber')->weeklyOn(1, '02:00')->timezone($wib)->withoutOverlapping();
         // Uji kualitas TARA mingguan dengan model sungguhan; ringkasan ke Super Admin dan
         // riwayat Kesehatan AI (PRD-AI FR-AI-07/08). Di latar belakang agar sigap:ai-macet
         // (tiap 15 dtk) tidak tertahan ±2 menit. Tidak berjalan tanpa model sungguhan.
         $schedule->command('sigap:uji-asisten --min-pencarian=95 --min-klasifikasi=85 --maks-tanpa-sumber=0 --maks-p95=12 --simpan --laporkan')
-            ->weeklyOn(1, '03:00')->timezone('Asia/Jakarta')
+            ->weeklyOn(1, '03:00')->timezone($wib)
             ->when(fn () => config('services.ai.enabled') && config('services.ai.driver') !== 'fake')
             ->runInBackground()->withoutOverlapping();
 
         // Retensi data (D-01): hapus percakapan tamu kedaluwarsa & log audit lama.
         $schedule->command('model:prune', [
             '--model' => [ChatConversation::class, ActivityLog::class, AiCall::class],
-        ])->dailyAt('02:00')->withoutOverlapping();
+        ])->dailyAt('02:00')->timezone($wib)->withoutOverlapping();
     })
     ->withMiddleware(function (Middleware $middleware) {
         // Sanctum stateful: agar /api/v1 dapat memakai sesi cookie dari SPA

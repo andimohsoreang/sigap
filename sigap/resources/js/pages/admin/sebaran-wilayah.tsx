@@ -1,7 +1,9 @@
-import { Link } from '@inertiajs/react';
-import { AlertTriangle, ChevronRight, Info, MapPin } from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import { AlertTriangle, CalendarDays, ChevronRight, Info, MapPin } from 'lucide-react';
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AdminLayout from '@/layouts/admin-layout';
+import { useFeature } from '@/lib/fitur';
 
 /** Satu provinsi asal pengaduan (diisi warga di formulir/chat). */
 interface Row {
@@ -19,24 +21,62 @@ interface Props {
     rows: Row[];
     tanpa_provinsi: number;
     total: number;
+    /** Periode sama dengan Matriks: `YYYY-MM` atau `semua`. */
+    periode: { value: string; label: string };
+    months: { value: string; label: string }[];
 }
 
 const nf = (n: number) => n.toLocaleString('id-ID');
 const tanggal = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
 /**
- * Sebaran Wilayah: daftar provinsi & lokasi dari pengaduan yang masuk (bukan
- * data master kawasan). Hanya dibaca; klik provinsi untuk melihat tiketnya.
+ * Sebaran Wilayah: daftar provinsi & lokasi dari pengaduan publik yang masuk
+ * (bukan data master kawasan) pada periode terpilih. Hanya dibaca; klik
+ * provinsi untuk melihat tiketnya di Manajemen Tiket (periode ikut dibawa).
  */
-export default function SebaranWilayah({ rows, tanpa_provinsi: tanpaProvinsi, total }: Props) {
+export default function SebaranWilayah({ rows, tanpa_provinsi: tanpaProvinsi, total, periode, months }: Props) {
     const max = Math.max(1, ...rows.map((r) => r.total));
+    const can = useFeature();
+    const canTiket = can('tiket');
+    const periodeTiket = periode.value === 'semua' ? '' : periode.value;
+    const ticketUrl = (provinsi: string) =>
+        `/admin/tiket?provinsi=${encodeURIComponent(provinsi)}${periodeTiket ? `&periode=${encodeURIComponent(periodeTiket)}` : ''}`;
 
     return (
         <AdminLayout
             title="Sebaran Wilayah"
-            subtitle={`${nf(rows.length)} provinsi asal · ${nf(total)} pengaduan. Diambil dari pengaduan yang masuk.`}
+            subtitle={`${nf(rows.length)} provinsi asal · ${nf(total)} pengaduan · ${periode.label}. Diambil dari pengaduan yang masuk.`}
+            actions={
+                <Select
+                    value={periode.value}
+                    onValueChange={(v) => router.get('/admin/kawasan', { periode: v }, { preserveScroll: true, preserveState: true })}
+                >
+                    <SelectTrigger
+                        className="h-10 w-auto min-w-[168px] gap-2 bg-[var(--acd-surface,#fff)] font-medium"
+                        aria-label={`Periode: ${periode.label}`}
+                    >
+                        <CalendarDays className="h-4 w-4 shrink-0 text-[var(--adm-text-2)]" aria-hidden="true" />
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {months.map((m) => (
+                            <SelectItem key={m.value} value={m.value}>
+                                {m.label}
+                            </SelectItem>
+                        ))}
+                        <SelectItem value="semua">Semua waktu</SelectItem>
+                    </SelectContent>
+                </Select>
+            }
         >
             <div className="space-y-4">
+                {!canTiket && (
+                    <p className="rounded-lg border border-[var(--adm-warning)]/30 bg-[var(--adm-warning-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
+                        Anda belum punya akses tiket, jadi jumlah pengaduan per provinsi tidak bisa ditampilkan. Minta Super Admin menambahkan akses
+                        Manajemen Tiket.
+                    </p>
+                )}
+
                 <p className="flex items-start gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--adm-info)]" aria-hidden="true" />
                     Provinsi dipilih warga saat bertanya ke TARA, mengisi formulir, atau oleh petugas di Input Manual. Lokasi adalah teks bebas yang
@@ -45,7 +85,9 @@ export default function SebaranWilayah({ rows, tanpa_provinsi: tanpaProvinsi, to
 
                 {rows.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-[var(--adm-border-strong)] bg-[var(--acd-surface,#fff)] p-10 text-center text-sm text-[var(--adm-text-2)]">
-                        Belum ada pengaduan yang mencantumkan provinsi.
+                        {periode.value === 'semua'
+                            ? 'Belum ada pengaduan yang mencantumkan provinsi.'
+                            : `Belum ada pengaduan yang mencantumkan provinsi pada ${periode.label}.`}
                     </div>
                 ) : (
                     <div className="overflow-hidden rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
@@ -66,13 +108,20 @@ export default function SebaranWilayah({ rows, tanpa_provinsi: tanpaProvinsi, to
                                 {rows.map((r) => (
                                     <tr key={r.provinsi} className="group hover:bg-[var(--adm-surface-2)]">
                                         <td className="px-4 py-3">
-                                            <Link
-                                                href={`/admin/tiket?provinsi=${encodeURIComponent(r.provinsi)}`}
-                                                className="flex items-center gap-2 font-semibold text-[var(--adm-text)] hover:text-[var(--acd-link,var(--adm-primary))]"
-                                            >
-                                                <MapPin className="h-4 w-4 shrink-0 text-[var(--adm-accent)]" aria-hidden="true" />
-                                                {r.provinsi}
-                                            </Link>
+                                            {canTiket ? (
+                                                <Link
+                                                    href={ticketUrl(r.provinsi)}
+                                                    className="flex items-center gap-2 font-semibold text-[var(--adm-text)] hover:text-[var(--acd-link,var(--adm-primary))]"
+                                                >
+                                                    <MapPin className="h-4 w-4 shrink-0 text-[var(--adm-accent)]" aria-hidden="true" />
+                                                    {r.provinsi}
+                                                </Link>
+                                            ) : (
+                                                <span className="flex items-center gap-2 font-semibold text-[var(--adm-text)]">
+                                                    <MapPin className="h-4 w-4 shrink-0 text-[var(--adm-accent)]" aria-hidden="true" />
+                                                    {r.provinsi}
+                                                </span>
+                                            )}
                                             <span
                                                 className="mt-1.5 block h-1.5 max-w-[220px] overflow-hidden rounded-full bg-[var(--adm-surface-2)]"
                                                 aria-hidden="true"
@@ -114,7 +163,12 @@ export default function SebaranWilayah({ rows, tanpa_provinsi: tanpaProvinsi, to
                                         </td>
                                         <td className="hidden px-4 py-3 text-right text-[var(--adm-text-3)] xl:table-cell">{tanggal(r.terakhir)}</td>
                                         <td className="px-2 py-3 text-[var(--adm-text-3)]">
-                                            <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                                            {canTiket && (
+                                                <ChevronRight
+                                                    className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                                                    aria-hidden="true"
+                                                />
+                                            )}
                                         </td>
                                     </tr>
                                 ))}
@@ -125,7 +179,7 @@ export default function SebaranWilayah({ rows, tanpa_provinsi: tanpaProvinsi, to
 
                 {tanpaProvinsi > 0 && (
                     <p className="text-xs text-[var(--adm-text-2)]">
-                        {nf(tanpaProvinsi)} pengaduan lama belum mencantumkan provinsi dan tidak masuk daftar ini.
+                        {nf(tanpaProvinsi)} pengaduan belum mencantumkan provinsi dan tidak masuk daftar ini.
                     </p>
                 )}
             </div>

@@ -104,6 +104,8 @@ class MatriksDiagramTest extends TestCase
         $ticket(['status' => TicketStatus::Diproses, 'sla_due_at' => now()->addDays(2)]);
         $ticket(['status' => TicketStatus::Baru, 'sla_due_at' => now()->subHour()]);
         $ticket(['status' => TicketStatus::Ditolak]);
+        // Selesai tanpa tenggat: bukan "tepat waktu" (definisi sama dengan KPI).
+        $ticket(['status' => TicketStatus::Selesai, 'sla_due_at' => null, 'resolved_at' => now()->subDay()]);
         // Dimas: satu tiket berjalan. Satu tiket belum ditugaskan.
         $ticket(['status' => TicketStatus::Verifikasi, 'assignee_id' => $dimas->id, 'sla_due_at' => now()->addDay()]);
         $ticket(['status' => TicketStatus::Baru, 'assignee_id' => null, 'sla_due_at' => now()->addDay()]);
@@ -114,8 +116,10 @@ class MatriksDiagramTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('rekap.petugas', 3)
                 ->where('rekap.petugas.0.label', 'Rina')
-                ->where('rekap.petugas.0.total', 5)
-                ->where('rekap.petugas.0.nilai', ['selesai_tepat' => 1, 'selesai_lambat' => 1, 'berjalan' => 1, 'lewat' => 1, 'ditolak' => 1])
+                ->where('rekap.petugas.0.total', 6)
+                ->where('rekap.petugas.0.nilai', ['selesai_tepat' => 1, 'selesai_lambat' => 1, 'selesai_tanpa_tenggat' => 1, 'berjalan' => 1, 'lewat' => 1, 'ditolak' => 1])
+                ->where('rekap.kpi.sla_tepat', 1)
+                ->where('rekap.kpi.sla_selesai', 2)
                 ->where('rekap.petugas.0.sla_pct', 50)
                 ->where('rekap.petugas.0.respons_jam', 3)
                 ->where('rekap.petugas.1.label', 'Dimas')

@@ -6,7 +6,7 @@ export default function KebijakanPrivasi() {
         <StaticShell
             title="Kebijakan Privasi"
             subtitle="Bagaimana Contact Center mengumpulkan, menggunakan, dan melindungi data Anda"
-            updated="Januari 2026"
+            updated="Desember 2026"
         >
             <Head title="Kebijakan Privasi — Contact Center" />
 
@@ -36,10 +36,29 @@ export default function KebijakanPrivasi() {
             </Section>
 
             <Section title="4. Klasifikasi Privasi Laporan">
+                <p>Saat mengirim laporan, Anda memilih satu dari tiga pilihan privasi:</p>
+                <ul className="list-inside list-disc space-y-1 text-sm">
+                    <li>
+                        <strong>Publik</strong>: di halaman Lacak Tiket nama Anda tampil tersamar (mis. B*** S***). Judul, uraian, status, dan
+                        tanggapan petugas dapat dibaca siapa pun yang mengetahui nomor tiketnya.
+                    </li>
+                    <li>
+                        <strong>Anonim</strong>: nama Anda tampil sebagai &quot;Anonim&quot;. Judul, uraian, status, dan tanggapan petugas tetap dapat
+                        dibaca siapa pun yang mengetahui nomor tiketnya.
+                    </li>
+                    <li>
+                        <strong>Rahasia</strong>: laporan hanya dapat dibuka di Lacak Tiket dengan nomor tiket dan kode akses. Kode akses tampil
+                        setelah laporan terkirim dan dikirim ke email Anda bila diisi.
+                    </li>
+                </ul>
                 <p>
-                    Anda dapat memilih laporan <strong>Publik (Anonim)</strong> — identitas pelapor disembunyikan otomatis namun progres tetap terbuka
-                    untuk transparansi publik — atau <strong>Privat (Rahasia)</strong>, di mana seluruh identitas dan isi laporan hanya dapat diakses
-                    oleh Agen Verifikator yang memegang kasus tersebut.
+                    Pada semua pilihan, NIK tidak pernah ditampilkan ke publik, dan lokasi rinci (kabupaten, kawasan, desa) tidak ditampilkan ke
+                    publik; yang tampil hanya provinsi.
+                </p>
+                <p>
+                    Di dalam Contact Center, laporan hanya dapat dibuka petugas yang diberi akses tiket untuk unit kerja terkait. Untuk laporan Anonim
+                    dan Rahasia, nama, nomor telepon, dan email Anda tampil utuh hanya bagi petugas yang berwenang menangani tiket; petugas yang hanya
+                    dapat melihat tiket menerimanya dalam bentuk tersamar. NIK selalu tampil tersamar bagi petugas.
                 </p>
             </Section>
 
@@ -52,8 +71,8 @@ export default function KebijakanPrivasi() {
 
             <Section title="6. Penyimpanan & Keamanan Data">
                 <p>
-                    Data disimpan pada sistem yang dilengkapi kontrol akses berjenjang sesuai peran (Agen Frontdesk, Admin Kawasan, Super Admin) dan
-                    disimpan selama diperlukan untuk keperluan layanan dan kepatuhan arsip pemerintah.
+                    Data disimpan pada sistem yang dilengkapi kontrol akses per fitur dan per unit kerja, dan disimpan selama diperlukan untuk
+                    keperluan layanan dan kepatuhan arsip pemerintah.
                 </p>
             </Section>
 

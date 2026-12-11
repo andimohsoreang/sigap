@@ -5,7 +5,6 @@ namespace App\Enums;
 enum UserRole: string
 {
     case Warga = 'warga';
-    case Pegawai = 'pegawai';
     case AdminKawasan = 'admin_kawasan';
     case SuperAdmin = 'super_admin';
 
@@ -13,7 +12,6 @@ enum UserRole: string
     {
         return match ($this) {
             self::Warga => 'Warga',
-            self::Pegawai => 'Pegawai Internal',
             self::AdminKawasan => 'Admin Kawasan',
             self::SuperAdmin => 'Super Admin',
         };

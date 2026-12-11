@@ -4,12 +4,14 @@ namespace App\Modules\ContactCenter;
 
 use App\Events\ChatMessageSent;
 use App\Events\ChatUnreadChanged;
+use App\Models\AccountActivation;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Ticket;
 use App\Support\ChatSatisfaction;
 use App\Support\Provinces;
 use Closure;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +22,8 @@ use Illuminate\Support\Facades\Log;
  */
 class ChatService
 {
+    private const REFERENCE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
     /**
      * Simpan pesan dan siarkan ke channel privat percakapan.
      *
@@ -154,15 +158,35 @@ class ChatService
         ])->save();
 
         // Sesi tanpa tiket: tanya kepuasan singkat. Sesi bertiket mendapat
-        // survei 9 unsur SKM saat tiketnya selesai (inviteSurvey).
-        if ($outcome !== 'tiket' && $conversation->ticket_id === null) {
+        // survei 9 unsur SKM saat tiketnya selesai (inviteSurvey). Rujukan ke
+        // portal belum tentu berhasil, jadi kartu kepuasan baru dikirim saat
+        // rujukan dinyatakan berhasil (askSatisfaction dari modul Rujukan).
+        if (! in_array($outcome, ['tiket', 'rujuk_portal'], true) && ! $this->hasSessionTicket($conversation)) {
             $this->askSatisfaction($conversation);
         }
     }
 
     /**
+     * Tiket diterbitkan pada sesi sekarang. Percakapan yang dibuka lagi tetap
+     * menyimpan tiket lamanya, tetapi sesi barunya bukan "jadi tiket".
+     */
+    public function hasSessionTicket(ChatConversation $conversation): bool
+    {
+        if ($conversation->ticket_id === null) {
+            return false;
+        }
+        if ($conversation->reopened_at === null) {
+            return true;
+        }
+        $created = Ticket::query()->whereKey($conversation->ticket_id)->value('created_at');
+
+        return $created !== null && Carbon::parse($created)->greaterThan($conversation->reopened_at);
+    }
+
+    /**
      * Kartu "Seberapa puas Anda…" (ChatSatisfaction). Tidak dikirim lagi bila
      * kartu terakhir masih belum dijawab, agar warga tidak ditanya bertubi-tubi.
+     * Dipanggil juga dari luar modul ini, mis. saat rujukan portal berhasil.
      */
     public function askSatisfaction(ChatConversation $conversation): ?ChatMessage
     {
@@ -220,7 +244,7 @@ class ChatService
         }
 
         $outcome = match (true) {
-            $conversation->ticket_id !== null => 'tiket',
+            $this->hasSessionTicket($conversation) => 'tiket',
             $conversation->isWithAssistant() && $conversation->handoff_at === null => 'terjawab_ai',
             default => 'diakhiri_warga',
         };
@@ -260,9 +284,11 @@ class ChatService
             'dimulai_at' => $conversation->created_at?->toIso8601String(),
             'diteruskan_at' => $conversation->handoff_at?->toIso8601String(),
             'data_diverifikasi_at' => $conversation->data_verified_at?->toIso8601String(),
+            // Hanya kartu dari sesi sekarang (percakapan yang dibuka lagi mulai bersih).
             'konfirmasi' => $conversation->messages()->getQuery()
                 ->where('sender_type', 'admin')
                 ->where('meta->kind', 'konfirmasi_data')
+                ->when($conversation->reopened_at, fn ($q, $at) => $q->where('created_at', '>=', $at))
                 ->reorder('id', 'desc')
                 ->first()?->meta['status'] ?? null,
             'ditutup' => $conversation->isClosed(),
@@ -279,6 +305,7 @@ class ChatService
                 'prioritas' => $ticket->impact?->label(),
                 'dibuat_at' => $ticket->created_at?->toIso8601String(),
                 'diproses_at' => $ticket->histories->firstWhere('to_status', 'diproses')?->created_at?->toIso8601String(),
+                'ditolak_at' => $ticket->histories->where('to_status', 'ditolak')->last()?->created_at?->toIso8601String(),
                 'selesai_at' => $ticket->resolved_at?->toIso8601String(),
                 'target_at' => $ticket->sla_due_at?->toIso8601String(),
                 'url' => '/lacak/'.$ticket->ticket_no,
@@ -607,7 +634,8 @@ class ChatService
 
     /**
      * Tombol "buat kata sandi" untuk akun yang didaftarkan petugas. Token
-     * tersimpan terenkripsi di pesan; tautan kedaluwarsa tidak ditampilkan.
+     * tersimpan terenkripsi di pesan; tautan yang kedaluwarsa, sudah dipakai,
+     * atau sudah diganti tautan kirim ulang tidak ditampilkan.
      *
      * @param  array{token?: string, berlaku_sampai?: string}|null  $data
      * @return array{url: string, berlaku_sampai: string, jenis: string}|null
@@ -624,7 +652,25 @@ class ChatService
             return null;
         }
 
+        if (AccountActivation::findUsable($token) === null) {
+            return null;
+        }
+
         return ['url' => '/aktivasi/'.$token, 'berlaku_sampai' => $data['berlaku_sampai'], 'jenis' => $data['jenis'] ?? 'aktivasi'];
+    }
+
+    /** Nomor referensi percakapan baru, mis. REF-261025-NMAJ (unik). */
+    public function newReference(): string
+    {
+        do {
+            $suffix = '';
+            for ($i = 0; $i < 4; $i++) {
+                $suffix .= self::REFERENCE_ALPHABET[random_int(0, strlen(self::REFERENCE_ALPHABET) - 1)];
+            }
+            $reference = 'REF-'.Carbon::now('Asia/Jakarta')->format('ymd').'-'.$suffix;
+        } while (ChatConversation::query()->where('reference', $reference)->exists());
+
+        return $reference;
     }
 
     private function broadcast(object $event): void

@@ -73,6 +73,7 @@ class ContactCenterController extends Controller
             'lapor' => 'Petugas menyarankan laporan Anda disampaikan melalui SP4N-LAPOR! (www.lapor.go.id) karena juga menyangkut instansi lain. Anda dapat memakai ringkasan percakapan ini saat melapor.',
             'wbs' => 'Untuk dugaan pungutan liar, penyalahgunaan wewenang, atau pelanggaran oleh pegawai Kementerian Transmigrasi, laporkan ke PPID (ppid.transmigrasi.go.id · ppid@transmigrasi.go.id · WhatsApp 0812-9001-9358). Laporan diteruskan ke Inspektorat Jenderal paling lambat 30 hari kerja. Anda juga dapat melapor lewat SP4N-LAPOR! dan memilih agar identitas dirahasiakan. Untuk gratifikasi, gunakan Gratifikasi Online KPK (gol.kpk.go.id).',
             'terjawab_petugas' => 'Percakapan ditutup oleh petugas. Tulis pesan baru bila masih ada yang ingin ditanyakan.',
+            'tidak_selesai' => 'Percakapan ini kami tutup karena belum ada balasan dari Anda. Bila masih perlu bantuan, tulis pesan baru di sini.',
             default => null,
         };
         // Dikunci: bila dua petugas menutup bersamaan, hanya yang pertama yang
@@ -323,11 +324,29 @@ class ContactCenterController extends Controller
             ! empty($data['kategori']) ? ['label' => 'Kategori', 'nilai' => trim($data['kategori'])] : null,
         ]));
 
-        if ($conversation->isWithAssistant()) {
-            $this->chat->takeOver($conversation, $request->user()->id);
-        }
+        $user = $request->user();
         $intro = trim((string) ($data['pengantar'] ?? '')) ?: 'Mohon konfirmasi data berikut agar laporan Anda bisa kami teruskan:';
-        $this->chat->requestConfirmation($conversation, $rows, $intro, $request->user()->id);
+
+        // Sama seperti membalas: percakapan tertutup ditolak, dan mengirim
+        // kartu ke percakapan AI / tanpa penanggung jawab berarti mengambil alih.
+        $tookOver = $this->chat->locked($conversation, function (ChatConversation $c) use ($rows, $intro, $user): ?bool {
+            if ($c->isClosed()) {
+                return null;
+            }
+            $take = $c->isWithAssistant() || $c->assigned_to === null;
+            if ($take) {
+                $this->chat->takeOver($c, $user->id);
+            }
+            $this->chat->requestConfirmation($c, $rows, $intro, $user->id);
+
+            return $take;
+        });
+        if ($tookOver === null) {
+            return back()->with('error', self::alreadyClosed($conversation));
+        }
+        if ($tookOver) {
+            $this->audit->safe('chat.taken', $conversation, "Percakapan #{$conversation->id} diambil {$user->name} dengan mengirim kartu konfirmasi data.");
+        }
         $this->audit->safe('chat.data_confirmation_requested', $conversation, "Kartu konfirmasi data dikirim ke percakapan #{$conversation->id}.");
 
         return back()->with('success', 'Kartu konfirmasi data dikirim ke chat warga.');

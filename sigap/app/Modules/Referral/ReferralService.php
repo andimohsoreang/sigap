@@ -33,6 +33,14 @@ class ReferralService
 {
     public const FOLLOW_UP_WORKDAYS = 2;
 
+    /**
+     * Aturan kode bukti dari portal tujuan, sama untuk formulir warga dan
+     * petugas: huruf, angka, dan tanda - / . # serta spasi.
+     *
+     * @var list<string>
+     */
+    public const PROOF_RULES = ['required', 'string', 'min:3', 'max:100', 'regex:/^[\pL\pN\-\/\.\s#]+$/u'];
+
     private const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
     public function __construct(
@@ -112,6 +120,14 @@ class ReferralService
         $this->log($referral, $by ? 'petugas' : 'warga', 'berhasil', "Bukti {$this->proofLabel($referral)}: {$externalRef}", $by);
 
         $reply = $this->tellCitizen($referral, "Terima kasih. {$this->proofLabel($referral)} Anda di {$referral->portal->name} tercatat: {$externalRef}. Simpan kode ini untuk memantau perkembangannya di {$referral->portal->name}.");
+
+        // Urusan tuntas: baru sekarang warga ditanya kepuasannya atas layanan
+        // chat (rujukan yang baru dibuat belum tentu berhasil). Tidak ditanya
+        // lagi bila sudah menilai setelah rujukan dibuat.
+        $conversation = $referral->conversation;
+        if ($conversation !== null && ($conversation->csat_at === null || Carbon::parse($conversation->csat_at)->lt($referral->created_at))) {
+            $this->chat->askSatisfaction($conversation);
+        }
 
         if ($by === null && $referral->assignee) {
             $this->notify($referral, $referral->assignee, 'Rujukan berhasil', "{$referral->citizenName()} berhasil di {$referral->portal->name} ({$externalRef}).");
@@ -281,16 +297,33 @@ class ReferralService
         $this->chat->takeOver($conversation, $by->id);
         $this->chat->send($conversation, $body, 'admin', $by->id);
 
-        $referral->forceFill(['follow_up_due_at' => $this->dueFrom(now())])->save();
+        // Kendala warga sudah dibalas: kembali menunggu warga (keluar dari
+        // "Perlu tindakan") sampai batas tindak lanjut berikutnya.
+        $status = $referral->status === Referral::STATUS_HELP
+            ? ($referral->opened_at ? Referral::STATUS_OPENED : Referral::STATUS_REFERRED)
+            : $referral->status;
+        $referral->forceFill(['status' => $status, 'follow_up_due_at' => $this->dueFrom(now())])->save();
         $this->log($referral, 'petugas', 'pesan', Str::limit($body, 1000), $by);
 
         return true;
     }
 
+    /**
+     * Alihkan penanggung jawab. Percakapan chat warga yang masih dipegang
+     * penanggung jawab lama (atau belum dipegang siapa pun) ikut dialihkan,
+     * agar balasan warga sampai ke penanggung jawab baru.
+     */
     public function reassign(Referral $referral, User $by, User $to): void
     {
+        $from = $referral->assigned_to;
         $referral->forceFill(['assigned_to' => $to->id])->save();
         $this->log($referral, 'petugas', 'dialihkan', "Dari {$by->name} ke {$to->name}.", $by);
+
+        $conversation = $referral->conversation;
+        if ($conversation !== null && ! $conversation->isClosed() && ! $conversation->isWithAssistant()
+            && ($conversation->assigned_to === null || $conversation->assigned_to === $from)) {
+            $conversation->forceFill(['assigned_to' => $to->id])->save();
+        }
 
         if ($to->id !== $by->id) {
             $this->notify($referral, $to, 'Rujukan dialihkan ke Anda', "{$by->name} mengalihkan rujukan {$referral->code} ({$referral->portal->name}).");

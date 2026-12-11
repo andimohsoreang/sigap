@@ -66,7 +66,9 @@ class WargaPortalTest extends TestCase
         ])->assertRedirect();
 
         $warga->refresh();
-        $this->assertSame('baru@example.com', $warga->email);
+        // Email baru menunggu verifikasi; email lama tetap dipakai.
+        $this->assertSame('lama@example.com', $warga->email);
+        $this->assertSame('baru@example.com', $warga->pending_email);
         $this->assertSame('0812000111', $warga->phone);
         $this->assertTrue(Hash::check('rahasia123', $warga->password));
     }

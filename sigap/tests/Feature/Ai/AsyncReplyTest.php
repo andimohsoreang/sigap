@@ -60,7 +60,7 @@ class AsyncReplyTest extends TestCase
 
     private function startGuest(): ChatConversation
     {
-        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
 
         return ChatConversation::query()->latest('id')->firstOrFail();
     }

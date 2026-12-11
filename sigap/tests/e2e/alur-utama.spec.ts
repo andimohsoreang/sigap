@@ -67,7 +67,7 @@ test.describe('Alur utama SIGAP (TECH-SPEC §10)', () => {
         ]) {
             await page.getByRole('combobox', { name: 'Status Baru' }).click();
             await page.getByRole('option', { name: status, exact: true }).click();
-            await page.getByLabel('Catatan (opsional)').fill(note);
+            await page.getByLabel('Catatan internal (opsional)').fill(note);
             const saved = page.waitForResponse((r) => r.url().includes(`/admin/tiket/${ticketNo}`) && r.request().method() === 'GET');
             await page.getByRole('button', { name: 'Simpan Status' }).click();
             await saved;

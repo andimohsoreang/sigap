@@ -41,7 +41,7 @@ class PemulihanAkunChatTest extends TestCase
 
     private function guestChat(): ChatConversation
     {
-        $this->postJson('/chat/mulai', ['nama' => 'Yosef'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Yosef', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Saya lupa kata sandi dan tidak punya email'])->assertCreated();
 
         return ChatConversation::query()->latest('id')->firstOrFail();

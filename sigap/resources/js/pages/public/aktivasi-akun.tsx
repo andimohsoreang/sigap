@@ -74,15 +74,14 @@ export default function AktivasiAkun({
                             ? 'sudah dicocokkan petugas. Buat kata sandi baru; kata sandi lama tidak berlaku lagi.'
                             : 'sudah dibuat petugas. Tinggal buat kata sandi Anda.'}
                     </AuthHeading>
+                    {formatBerlaku(akun.berlaku_sampai) && (
+                        <p className="mt-4 text-center text-base text-[var(--tcd-text-2,#4a5868)]">
+                            Tautan berlaku sampai <b className="text-[var(--tcd-heading,var(--t-deep))]">{formatBerlaku(akun.berlaku_sampai)}</b>.
+                        </p>
+                    )}
 
                     <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
-                        <AuthField
-                            id="password"
-                            label="Kata sandi"
-                            error={errors.password}
-                            hint="Paling sedikit 8 huruf, dan harus ada angkanya."
-                            large
-                        >
+                        <AuthField id="password" label="Kata sandi" error={errors.password} hint="Minimal 8 karakter, berisi huruf dan angka." large>
                             <div className="relative">
                                 <input
                                     id="password"
@@ -139,4 +138,13 @@ export default function AktivasiAkun({
             )}
         </TaraAuthShell>
     );
+}
+
+/** Mis. "14 Desember 2026 pukul 10.30" (zona waktu perangkat). */
+function formatBerlaku(value: string): string | null {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return null;
+    const tanggal = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    return `${tanggal} pukul ${jam}`;
 }

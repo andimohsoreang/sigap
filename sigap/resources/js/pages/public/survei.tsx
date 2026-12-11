@@ -55,6 +55,8 @@ interface Props {
     kode: string | null;
     sudah_disurvei: boolean;
     boleh_isi: boolean;
+    /** Sudah masuk, tetapi dengan akun lain dari akun pelapor tiket ini. */
+    masuk_akun_lain?: boolean;
     kuesioner: Kuesioner;
 }
 
@@ -62,9 +64,27 @@ const UNRESOLVED = ['belum', 'sebagian'];
 const OPEN_FIELD = { good_feedback: 'baik', improve_feedback: 'perbaikan' } as const;
 const PROFILE_FIELD = { gender: 'jenis_kelamin', age_group: 'usia', education: 'pendidikan', occupation: 'pekerjaan' } as const;
 
-export default function Survei({ tiket, kode, sudah_disurvei: sudahDisurvei, boleh_isi: bolehIsi, kuesioner }: Props) {
+export default function Survei({
+    tiket,
+    kode,
+    sudah_disurvei: sudahDisurvei,
+    boleh_isi: bolehIsi,
+    masuk_akun_lain: akunLain = false,
+    kuesioner,
+}: Props) {
     const lacakHref = `/lacak/${tiket.nomor}${kode ? `?kode=${encodeURIComponent(kode)}` : ''}`;
     const selesai = tiket.status === 'selesai';
+    const nomor = <strong>{tiket.nomor}</strong>;
+    const subtitle = !selesai ? (
+        <>Survei kepuasan untuk tiket {nomor} dibuka setelah pengaduan Anda dinyatakan selesai.</>
+    ) : sudahDisurvei ? (
+        <>Pengaduan dengan nomor tiket {nomor} telah selesai ditangani dan sudah Anda nilai. Terima kasih atas penilaian Anda.</>
+    ) : (
+        <>
+            Terima kasih telah menghubungi Contact Center Kementerian Transmigrasi. Pengaduan Anda dengan nomor tiket {nomor} telah selesai ditangani.
+            Jawaban Anda tidak memengaruhi hasil penanganan pengaduan dan hanya dipakai untuk perbaikan layanan.
+        </>
+    );
 
     return (
         <TaraPage
@@ -74,13 +94,7 @@ export default function Survei({ tiket, kode, sudah_disurvei: sudahDisurvei, bol
             breadcrumb={[{ label: 'Beranda', href: '/' }, { label: 'Lacak Tiket', href: lacakHref }, { label: 'Survei Kepuasan' }]}
             eyebrow="Survei Kepuasan"
             heading="Bantu kami menilai layanan"
-            subtitle={
-                <>
-                    Terima kasih telah menghubungi Contact Center Kementerian Transmigrasi. Pengaduan Anda dengan nomor tiket{' '}
-                    <strong>{tiket.nomor}</strong> telah selesai ditangani. Jawaban Anda tidak memengaruhi hasil penanganan pengaduan dan hanya
-                    dipakai untuk perbaikan layanan.
-                </>
-            }
+            subtitle={subtitle}
             pose="tablet"
             poseAlt="TARA meminta penilaian Anda"
             compact
@@ -95,10 +109,15 @@ export default function Survei({ tiket, kode, sudah_disurvei: sudahDisurvei, bol
                         <Notice icon={CheckCircle2} title="Survei sudah Anda kirim">
                             Terima kasih, penilaian untuk tiket ini sudah kami terima. Satu tiket hanya dapat dinilai satu kali.
                         </Notice>
+                    ) : !bolehIsi && akunLain ? (
+                        <Notice icon={LogIn} title="Akun yang dipakai berbeda">
+                            Tiket ini terhubung ke akun warga lain. Survei hanya dapat diisi dari akun yang sama dengan yang dipakai saat melapor.
+                            Keluar dulu, lalu masuk dengan akun pelapor tiket ini.
+                        </Notice>
                     ) : !bolehIsi ? (
                         <Notice icon={LogIn} title="Masuk untuk mengisi survei" action={{ href: '/masuk', label: 'Masuk dengan NIK' }}>
-                            Tiket ini terhubung ke akun warga. Agar penilaian benar-benar dari pelapor, silakan masuk dengan akun tersebut; Anda akan
-                            dikembalikan ke halaman ini.
+                            Tiket ini terhubung ke akun warga. Survei hanya dapat diisi dari akun yang sama dengan yang dipakai saat melapor, agar
+                            penilaian benar-benar dari pelapor. Masuk dengan akun tersebut; setelah itu Anda dikembalikan ke halaman ini.
                         </Notice>
                     ) : (
                         <SurveyForm tiket={tiket} kode={kode} kuesioner={kuesioner} />

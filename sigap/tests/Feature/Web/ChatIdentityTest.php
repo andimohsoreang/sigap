@@ -30,17 +30,26 @@ class ChatIdentityTest extends TestCase
 
     public function test_guest_name_is_required_and_validated(): void
     {
-        $this->postJson('/chat/mulai', ['nama' => ''])->assertStatus(422)->assertJsonValidationErrors('nama');
-        $this->postJson('/chat/mulai', ['nama' => 'A'])->assertStatus(422)->assertJsonValidationErrors('nama');
-        $this->postJson('/chat/mulai', ['nama' => '<script>x</script>'])->assertStatus(422)->assertJsonValidationErrors('nama');
-        $this->postJson('/chat/mulai', ['nama' => str_repeat('a', 101)])->assertStatus(422)->assertJsonValidationErrors('nama');
+        $this->postJson('/chat/mulai', ['nama' => '', 'provinsi' => 'Papua'])->assertStatus(422)->assertJsonValidationErrors('nama');
+        $this->postJson('/chat/mulai', ['nama' => 'A', 'provinsi' => 'Papua'])->assertStatus(422)->assertJsonValidationErrors('nama');
+        $this->postJson('/chat/mulai', ['nama' => '<script>x</script>', 'provinsi' => 'Papua'])->assertStatus(422)->assertJsonValidationErrors('nama');
+        $this->postJson('/chat/mulai', ['nama' => str_repeat('a', 101), 'provinsi' => 'Papua'])->assertStatus(422)->assertJsonValidationErrors('nama');
+
+        $this->assertDatabaseCount('chat_conversations', 0);
+    }
+
+    public function test_province_is_required_like_the_identity_card(): void
+    {
+        $this->postJson('/chat/mulai', ['nama' => 'Budi'])->assertStatus(422)->assertJsonValidationErrors('provinsi');
+        $this->postJson('/chat/mulai', ['nama' => 'Budi', 'provinsi' => ''])->assertStatus(422)->assertJsonValidationErrors('provinsi');
+        $this->actingAs(User::factory()->warga()->create())->postJson('/chat/mulai', [])->assertStatus(422)->assertJsonValidationErrors('provinsi');
 
         $this->assertDatabaseCount('chat_conversations', 0);
     }
 
     public function test_guest_starts_chat_with_name_and_identity_is_returned(): void
     {
-        $this->postJson('/chat/mulai', ['nama' => "  Siti   Nur'aini  "])
+        $this->postJson('/chat/mulai', ['nama' => "  Siti   Nur'aini  ", 'provinsi' => 'Papua'])
             ->assertCreated()
             ->assertJsonPath('identitas.nama', "Siti Nur'aini")
             ->assertJsonPath('identitas.tipe', 'tamu');
@@ -60,7 +69,7 @@ class ChatIdentityTest extends TestCase
     public function test_officer_reply_is_not_mine_and_shows_officer_name(): void
     {
         $admin = User::factory()->admin()->create(['name' => 'Rina Petugas']);
-        $this->postJson('/chat/mulai', ['nama' => 'Budi'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Budi', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Halo'])->assertCreated();
         $conversation = ChatConversation::firstOrFail();
 
@@ -95,7 +104,7 @@ class ChatIdentityTest extends TestCase
 
     public function test_guest_chat_is_adopted_by_account_after_login(): void
     {
-        $this->postJson('/chat/mulai', ['nama' => 'Budi'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Budi', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Pesan sebagai tamu'])->assertCreated();
         $guest = ChatConversation::firstOrFail();
 
@@ -115,7 +124,7 @@ class ChatIdentityTest extends TestCase
         $own = ChatConversation::create(['user_id' => $warga->id, 'subject' => 'Live Chat', 'unread_admin' => 1]);
         $own->messages()->create(['sender_type' => 'user', 'sender_id' => $warga->id, 'body' => 'Lama']);
 
-        $this->postJson('/chat/mulai', ['nama' => 'Budi'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Budi', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Baru sebagai tamu'])->assertCreated();
 
         $this->actingAs($warga)->getJson('/chat/pesan')->assertOk()->assertJsonCount(2, 'messages');
@@ -127,10 +136,11 @@ class ChatIdentityTest extends TestCase
     public function test_admin_sees_guest_name_and_type(): void
     {
         $admin = User::factory()->admin()->create();
-        $this->postJson('/chat/mulai', ['nama' => 'Budi Tamu'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Budi Tamu', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Halo'])->assertCreated();
 
-        $this->actingAs($admin)->get('/admin/chat')
+        $id = ChatConversation::query()->value('id');
+        $this->actingAs($admin)->get("/admin/chat?conversation={$id}")
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/chat')
                 ->where('conversations.0.nama', 'Budi Tamu')
@@ -170,7 +180,7 @@ class ChatIdentityTest extends TestCase
         Event::fake([ChatUnreadChanged::class]);
         $admin = User::factory()->admin()->create();
 
-        $this->postJson('/chat/mulai', ['nama' => 'Budi'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Budi', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Halo'])->assertCreated();
         Event::assertDispatchedTimes(ChatUnreadChanged::class, 1);
 
@@ -205,7 +215,7 @@ class ChatIdentityTest extends TestCase
 
     public function test_chat_has_its_own_rate_limit_separate_from_complaints(): void
     {
-        $this->postJson('/chat/mulai', ['nama' => 'Budi'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Budi', 'provinsi' => 'Papua'])->assertCreated();
 
         // Kuota lama (pengaduan) 10/10 menit; chat kini 20/menit per sesi.
         for ($i = 0; $i < 12; $i++) {

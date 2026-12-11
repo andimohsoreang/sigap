@@ -47,9 +47,9 @@ class PengaduanApiTest extends TestCase
         $this->postJson('/api/v1/pengaduan/internal', [
             'nip' => '198701',
             'nama' => 'Pegawai',
-            'unit' => 'Biro Umum',
+            'unit' => 'Lainnya',
             'kontak' => '08123',
-            'kategori' => 'Jaringan',
+            'kategori' => 'Internet / Jaringan',
             'urgensi' => 'Tinggi',
             'lokasi' => 'Lantai 2',
             'deskripsi' => 'Internet kantor mati total',

@@ -30,6 +30,7 @@ class ReferralPublicController extends Controller
     {
         $referral = $this->find($token);
         $portal = $referral->portal;
+        $card = $portal->card();
 
         return Inertia::render('public/rujukan', [
             'portal' => [
@@ -39,12 +40,14 @@ class ReferralPublicController extends Controller
                 'langkah' => $portal->stepList(),
                 'siapkan' => $portal->prepareList(),
                 'bukti' => $this->referrals->proofLabel($referral),
-                'url' => $portal->destination(),
-                'tombol' => $portal->action_label ?: 'Lanjut ke '.$portal->name,
-                'domain' => $portal->host(),
+                'url' => $card['url'],
+                // Label sama dengan kartu portal di chat.
+                'tombol' => $card['tombol'],
+                'domain' => $card['domain'],
                 'pengelola' => $portal->managed_by,
                 'kontak' => $portal->contact,
-                'tersedia' => $portal->is_reachable,
+                // Hanya catatan: tombol ke portal selalu aktif.
+                'tersedia' => (bool) $portal->is_reachable,
             ],
             'rujukan' => [
                 'token' => $referral->token,
@@ -79,7 +82,7 @@ class ReferralPublicController extends Controller
     {
         $referral = $this->find($token);
         $data = $request->validate([
-            'bukti' => ['required', 'string', 'min:3', 'max:100', 'regex:/^[\pL\pN\-\/\.\s#]+$/u'],
+            'bukti' => ReferralService::PROOF_RULES,
         ], [], ['bukti' => $this->referrals->proofLabel($referral)]);
 
         if (! $referral->isOpen()) {
@@ -97,16 +100,26 @@ class ReferralPublicController extends Controller
         $referral = $this->find($token);
         $data = $request->validate([
             'pesan' => ['required', 'string', 'min:5', 'max:1000'],
-            'kontak' => ['nullable', 'string', 'max:100', 'regex:/^[0-9+\s\-]{8,20}$|^[^@\s]+@[^@\s]+\.[^@\s]+$/'],
-        ], ['kontak.regex' => 'Tulis nomor WhatsApp atau alamat surel yang valid.']);
+            // Aturan yang sama dengan kontak di chat (POST /chat/kontak).
+            'kontak' => ['nullable', 'string', 'max:100', function (string $attribute, mixed $value, \Closure $fail): void {
+                $value = trim((string) $value);
+                $phone = preg_match('/^(\+?62|0)8[\d\s.-]{7,15}$/', $value) === 1;
+                if (! $phone && filter_var($value, FILTER_VALIDATE_EMAIL) === false) {
+                    $fail('Masukkan nomor WhatsApp (08…) atau alamat surel yang valid.');
+                }
+            }],
+        ]);
 
         if (! $referral->isOpen()) {
             return $this->page($referral)->with('error', 'Rujukan ini sudah ditutup.');
         }
 
-        $this->referrals->requestHelp($referral, $data['pesan'], $data['kontak'] ?? null);
+        $kontak = isset($data['kontak']) ? trim($data['kontak']) : null;
+        $this->referrals->requestHelp($referral, $data['pesan'], $kontak);
 
-        return $this->page($referral)->with('success', 'Kendala Anda sudah kami terima. Petugas pendamping akan menghubungi Anda.');
+        // Tanpa pesan kilat: pita "Kendala Anda sudah diterima" di halaman
+        // sudah menyampaikannya (status butuh_bantuan).
+        return $this->page($referral);
     }
 
     private function page(Referral $referral): RedirectResponse

@@ -6,13 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\ChatMessage;
 use App\Models\KnowledgeArticle;
 use App\Models\KnowledgePassage;
+use App\Models\KnowledgeSource;
 use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\Level;
 use App\Modules\Knowledge\Retrieval\KnowledgeRetriever;
 use App\Services\AuditService;
+use App\Services\NotificationService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -20,16 +24,18 @@ use Inertia\Response;
 /**
  * Basis Pengetahuan (panel admin): sumber satu-satunya jawaban asisten AI.
  *
- * Aturan dua orang: semua admin boleh menulis & mengusulkan artikel, tetapi
- * hanya Super Admin yang dapat MENERBITKAN (artikel terbit langsung dipakai
- * AI). Suntingan admin kawasan atas artikel terbit mengembalikannya ke
- * status "ditinjau" sampai disetujui lagi.
+ * Aturan dua orang: pemegang fitur Basis Pengetahuan (Kelola) menulis &
+ * mengusulkan artikel, tetapi hanya peninjau (fitur Terbitkan Pengetahuan)
+ * yang dapat MENERBITKAN (artikel terbit langsung dipakai AI). Suntingan
+ * penulis tanpa hak terbit atas artikel terbit mengembalikannya ke status
+ * "ditinjau" sampai disetujui lagi.
  */
 class KnowledgeController extends Controller
 {
     public function __construct(
         private readonly AuditService $audit,
         private readonly KnowledgeRetriever $retriever,
+        private readonly NotificationService $notifications,
     ) {}
 
     public function index(Request $request): Response
@@ -52,6 +58,7 @@ class KnowledgeController extends Controller
                 'review_at' => $a->review_at?->toDateString(),
                 ...$a->legalBasisRow(),
                 'review_overdue' => $a->isOverdueForReview(),
+                'review_note' => $a->review_note,
                 'used_count' => $a->used_count,
                 'helpful_rate' => $this->helpfulRate($a),
                 'from_document' => $a->knowledge_document_id !== null,
@@ -63,6 +70,7 @@ class KnowledgeController extends Controller
                 'ditinjau' => $articles->where('status', KnowledgeArticle::STATUS_REVIEW)->count(),
                 'draf' => $articles->where('status', KnowledgeArticle::STATUS_DRAFT)->count(),
                 'lewat_tinjau' => $articles->filter(fn (KnowledgeArticle $a) => $a->status === KnowledgeArticle::STATUS_PUBLISHED && $a->isOverdueForReview())->count(),
+                'sumber_menunggu' => KnowledgeSource::query()->awaitingApproval()->count(),
             ],
             'categories' => $articles->pluck('category')->filter()->unique()->sort()->values(),
             'unanswered' => $this->unanswered(),
@@ -95,7 +103,9 @@ class KnowledgeController extends Controller
         $requested = $data['status'];
         $data['status'] = $this->allowedStatus($request->user(), $requested);
 
-        $article->update($data + ['updated_by' => $request->user()->id]);
+        // Catatan peninjau tetap tampil sampai artikel diajukan lagi.
+        $note = $data['status'] === KnowledgeArticle::STATUS_DRAFT ? $article->review_note : null;
+        $article->update($data + ['updated_by' => $request->user()->id, 'review_note' => $note]);
 
         $this->audit->safe('knowledge.updated', $article, "Artikel \"{$article->title}\" diperbarui ({$article->status}).");
 
@@ -104,8 +114,9 @@ class KnowledgeController extends Controller
 
     /**
      * GET /admin/pengetahuan/tinjau — tinjau artikel "ditinjau" satu per satu
-     * (Super Admin): artikel + tautan sumber, lalu Terbitkan / Kembalikan ke
-     * draf / Lewati. Artikel berikutnya langsung tampil.
+     * (peninjau): artikel + tautan sumber, lalu Terbitkan / Kembalikan ke
+     * draf / Lewati. Artikel berikutnya langsung tampil. Sumber Resmi baru
+     * yang menunggu persetujuan ikut ditampilkan.
      */
     public function review(Request $request): Response
     {
@@ -129,28 +140,62 @@ class KnowledgeController extends Controller
             ] : null,
             'remaining' => (clone $queue)->count(),
             'skipped' => $skipped,
+            'sources' => KnowledgeSource::query()->awaitingApproval()->orderBy('id')->limit(20)->get()
+                ->map(fn (KnowledgeSource $s) => [
+                    'id' => $s->id,
+                    'jenis' => $s->kind,
+                    'nama' => $s->name,
+                    'url' => $s->isSite() ? $s->url : null,
+                    'status' => $s->status,
+                    'jumlah_kutipan' => $s->passages_count,
+                    'contoh' => $s->passages()->limit(2)->pluck('body')->map(fn (string $b) => Str::limit(preg_replace('/\s+/u', ' ', $b), 220))->all(),
+                ])->values(),
         ]);
     }
 
-    /** POST /admin/pengetahuan/{article}/kembalikan — tidak lolos tinjauan, kembali ke draf. */
+    /**
+     * POST /admin/pengetahuan/{article}/kembalikan — tidak lolos tinjauan,
+     * kembali ke draf. Hanya dari status "ditinjau". Catatannya disimpan di
+     * artikel dan dikirim ke penulis.
+     */
     public function reject(Request $request, KnowledgeArticle $article): RedirectResponse
     {
         $this->requireFeature(Feature::TerbitkanPengetahuan, Level::Kelola);
         $data = $request->validate(['catatan' => ['nullable', 'string', 'max:500']]);
 
-        $article->update(['status' => KnowledgeArticle::STATUS_DRAFT, 'updated_by' => $request->user()->id]);
-        $note = filled($data['catatan'] ?? null) ? " Catatan: {$data['catatan']}" : '';
-        $this->audit->safe('knowledge.rejected', $article, "Artikel \"{$article->title}\" dikembalikan ke draf.{$note}");
+        if ($article->status !== KnowledgeArticle::STATUS_REVIEW) {
+            return back()->with('error', 'Hanya artikel yang menunggu tinjauan yang dapat dikembalikan.');
+        }
 
-        return back()->with('success', 'Artikel dikembalikan ke draf untuk diperbaiki.');
+        $note = filled($data['catatan'] ?? null) ? trim($data['catatan']) : null;
+        $writers = $this->writers($article, $request->user());
+        $article->update(['status' => KnowledgeArticle::STATUS_DRAFT, 'updated_by' => $request->user()->id, 'review_note' => $note]);
+        $this->audit->safe('knowledge.rejected', $article, "Artikel \"{$article->title}\" dikembalikan ke draf.".($note ? " Catatan: {$note}" : ''));
+
+        $body = "Artikel \"{$article->title}\" dikembalikan ke draf oleh {$request->user()->name}.".($note ? " Catatan: {$note}" : '');
+        $this->notifications->notify([
+            'event' => 'pengetahuan',
+            'subject' => '[Contact Center] Artikel perlu diperbaiki',
+            'title' => 'Artikel perlu diperbaiki',
+            'body' => $body,
+            'message' => $body,
+            'cta_url' => "/admin/pengetahuan?edit={$article->id}",
+            'cta_label' => 'Buka artikel',
+        ], $writers);
+
+        return back()->with('success', 'Artikel dikembalikan ke draf. Penulis sudah diberi tahu.');
     }
 
-    /** Persetujuan cepat Super Admin atas artikel yang sudah ditinjau. */
+    /** Persetujuan cepat peninjau atas artikel yang menunggu tinjauan. */
     public function publish(Request $request, KnowledgeArticle $article): RedirectResponse
     {
         $this->requireFeature(Feature::TerbitkanPengetahuan, Level::Kelola);
 
-        $article->update(['status' => KnowledgeArticle::STATUS_PUBLISHED, 'updated_by' => $request->user()->id]);
+        if ($article->status !== KnowledgeArticle::STATUS_REVIEW) {
+            return back()->with('error', 'Hanya artikel yang menunggu tinjauan yang dapat diterbitkan dari sini.');
+        }
+
+        $article->update(['status' => KnowledgeArticle::STATUS_PUBLISHED, 'updated_by' => $request->user()->id, 'review_note' => null]);
 
         $this->audit->safe('knowledge.published', $article, "Artikel \"{$article->title}\" diterbitkan.");
 
@@ -187,7 +232,22 @@ class KnowledgeController extends Controller
         ], self::LEGAL_BASIS_MESSAGES);
     }
 
-    /** Admin kawasan tidak dapat menerbitkan: permintaan "terbit" menjadi "ditinjau". */
+    /**
+     * Penulis & penyunting terakhir artikel (selain peninjau sendiri) yang
+     * masih aktif.
+     *
+     * @return Collection<int, User>
+     */
+    private function writers(KnowledgeArticle $article, User $reviewer): Collection
+    {
+        return User::query()
+            ->whereKey(array_filter([$article->created_by, $article->updated_by]))
+            ->whereKeyNot($reviewer->id)
+            ->where('is_active', true)
+            ->get();
+    }
+
+    /** Tanpa hak terbit: permintaan "terbit" menjadi "ditinjau". */
     private function allowedStatus(User $user, string $requested): string
     {
         return $requested === KnowledgeArticle::STATUS_PUBLISHED && ! $user->canFeature(Feature::TerbitkanPengetahuan, Level::Kelola)
@@ -198,7 +258,7 @@ class KnowledgeController extends Controller
     private function savedMessage(string $saved, string $requested): string
     {
         return $saved !== $requested
-            ? 'Artikel disimpan dan menunggu persetujuan Super Admin sebelum dipakai AI.'
+            ? 'Artikel disimpan dan menunggu persetujuan peninjau sebelum dipakai AI.'
             : ($saved === KnowledgeArticle::STATUS_PUBLISHED ? 'Artikel terbit dan langsung dipakai asisten AI.' : 'Artikel disimpan.');
     }
 

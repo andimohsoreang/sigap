@@ -1,44 +1,44 @@
+import { formatDateTime } from '@/lib/admin-format';
 import { cn } from '@/lib/utils';
 import type { SharedData } from '@/types';
 import { router, usePage } from '@inertiajs/react';
 import { echo, echoIsConfigured } from '@laravel/echo-react';
 import { Bell, CheckCheck, Ticket } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 /**
  * Lonceng notifikasi panel admin (PRD D5/D10).
  *
- * Berlangganan kanal privat per pengguna `user.{id}` (Reverb) dan mendengarkan
- * dua event:
- *  - `.ticket.changed`         → tiket baru / perubahan status (TicketChanged)
- *  - `.notification.incoming`  → notifikasi in-app umum (NotificationBroadcast)
+ * Riwayat tersimpan di server (tabel `notifications`) dan dibagikan ke setiap
+ * halaman lewat prop `notifikasi`, jadi isi lonceng tidak hilang saat pindah
+ * halaman. Notifikasi baru juga datang langsung lewat kanal privat `user.{id}`
+ * (Reverb, event `.notification.incoming`) dengan id yang sama, sehingga
+ * tidak tampil dua kali.
  */
 
-/** Payload TicketChanged::broadcastWith(). */
-interface TicketChangedPayload {
-    event: 'created' | 'status' | string;
-    nomor: string;
+/** Satu notifikasi tersimpan (AdminNotifications::summary). */
+interface StoredNotification {
+    id: string;
     judul: string;
-    status: string | null;
-    impact: string | null;
-    is_internal: boolean;
-    created_at: string | null;
+    isi: string;
+    url: string | null;
+    dibaca: boolean;
+    waktu: string | null;
+}
+
+interface NotificationSummary {
+    items: StoredNotification[];
+    belum_dibaca: number;
 }
 
 /** Payload NotificationBroadcast::broadcastWith(). */
 interface IncomingNotificationPayload {
+    id: string | null;
     event: string;
     title: string;
     body: string;
     meta: Record<string, unknown> | unknown[];
     cta_url: string | null;
-}
-
-interface BellItem {
-    key: string;
-    title: string;
-    subtitle: string;
-    url: string | null;
 }
 
 /** Hanya izinkan tautan relatif same-origin untuk navigasi. */
@@ -54,35 +54,29 @@ function safeInternalUrl(url: string | null | undefined): string | null {
 }
 
 export default function NotificationBell({ buttonClassName }: { buttonClassName?: string } = {}) {
-    const { auth } = usePage<SharedData>().props;
+    const { auth, notifikasi } = usePage<SharedData & { notifikasi?: NotificationSummary | null }>().props;
     const userId = auth?.user?.id ?? null;
-    const [items, setItems] = useState<BellItem[]>([]);
+    const [live, setLive] = useState<StoredNotification[]>([]);
     const [open, setOpen] = useState(false);
 
     useEffect(() => {
         if (!userId || !echoIsConfigured()) return;
 
         const channelName = `user.${userId}`;
-        const push = (item: BellItem) => setItems((prev) => [item, ...prev].slice(0, 20));
         let cleanup: (() => void) | undefined;
 
         try {
             const channel = echo().private(channelName);
-            channel.listen('.ticket.changed', (p: TicketChangedPayload) => {
-                push({
-                    key: `t-${p.nomor}-${Date.now()}`,
-                    title: `${p.event === 'created' ? 'Tiket baru' : 'Status berubah'} · #${p.nomor}`,
-                    subtitle: p.judul,
-                    url: `/admin/tiket/${encodeURIComponent(p.nomor)}`,
-                });
-            });
             channel.listen('.notification.incoming', (p: IncomingNotificationPayload) => {
-                push({
-                    key: `n-${p.event}-${Date.now()}`,
-                    title: p.title,
-                    subtitle: p.body,
+                const item: StoredNotification = {
+                    id: p.id ?? `live-${p.event}-${Date.now()}`,
+                    judul: p.title,
+                    isi: p.body,
                     url: safeInternalUrl(p.cta_url),
-                });
+                    dibaca: false,
+                    waktu: new Date().toISOString(),
+                };
+                setLive((prev) => [item, ...prev.filter((x) => x.id !== item.id)].slice(0, 20));
             });
             cleanup = () => echo().leave(channelName);
         } catch {
@@ -92,11 +86,30 @@ export default function NotificationBell({ buttonClassName }: { buttonClassName?
         return () => cleanup?.();
     }, [userId]);
 
-    const unread = items.length;
+    const stored = useMemo(() => notifikasi?.items ?? [], [notifikasi]);
+    const storedIds = useMemo(() => new Set(stored.map((n) => n.id)), [stored]);
+    // Kiriman langsung yang belum ada di riwayat server (riwayat dimuat ulang saat pindah halaman).
+    const fresh = live.filter((n) => !storedIds.has(n.id));
+    const items = [...fresh, ...stored];
+    const unread = (notifikasi?.belum_dibaca ?? 0) + fresh.length;
 
-    const openItem = (item: BellItem) => {
+    const markRead = () => {
+        router.post(
+            '/admin/notifikasi/dibaca',
+            {},
+            {
+                preserveScroll: true,
+                preserveState: true,
+                only: ['notifikasi'],
+                onSuccess: () => setLive([]),
+            },
+        );
+    };
+
+    const openItem = (item: StoredNotification) => {
         setOpen(false);
-        if (item.url) router.visit(item.url);
+        const url = safeInternalUrl(item.url);
+        if (url) router.visit(url);
     };
 
     return (
@@ -105,7 +118,7 @@ export default function NotificationBell({ buttonClassName }: { buttonClassName?
                 type="button"
                 onClick={() => setOpen((v) => !v)}
                 className={buttonClassName ?? 'hover:text-primary relative text-gray-400'}
-                aria-label={`Notifikasi${unread ? ` (${unread} baru)` : ''}`}
+                aria-label={`Notifikasi${unread ? ` (${unread} belum dibaca)` : ''}`}
                 aria-expanded={open}
             >
                 <Bell className="h-5 w-5" />
@@ -125,7 +138,7 @@ export default function NotificationBell({ buttonClassName }: { buttonClassName?
                             {unread > 0 && (
                                 <button
                                     type="button"
-                                    onClick={() => setItems([])}
+                                    onClick={markRead}
                                     className="text-brand-light flex items-center gap-1 text-xs font-semibold hover:underline"
                                 >
                                     <CheckCheck className="h-3.5 w-3.5" /> Tandai dibaca
@@ -135,23 +148,29 @@ export default function NotificationBell({ buttonClassName }: { buttonClassName?
 
                         <div className="max-h-80 overflow-y-auto">
                             {items.length === 0 ? (
-                                <p className="p-6 text-center text-xs text-gray-400">Belum ada notifikasi baru.</p>
+                                <p className="p-6 text-center text-xs text-gray-400">Belum ada notifikasi.</p>
                             ) : (
                                 items.map((n) => (
                                     <button
-                                        key={n.key}
+                                        key={n.id}
                                         type="button"
                                         onClick={() => openItem(n)}
                                         className={cn(
                                             'flex w-full items-start gap-3 border-b border-gray-50 p-3 text-left transition hover:bg-gray-50',
+                                            !n.dibaca && 'bg-[var(--adm-primary-soft,#eef4fb)]',
                                         )}
                                     >
                                         <div className="bg-brand-soft text-primary mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
                                             <Ticket className="h-4 w-4" />
                                         </div>
-                                        <div className="min-w-0">
-                                            <p className="truncate text-xs font-bold text-gray-800">{n.title}</p>
-                                            <p className="truncate text-[11px] text-gray-500">{n.subtitle}</p>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="flex items-center gap-1.5 truncate text-xs font-bold text-gray-800">
+                                                {!n.dibaca && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" aria-hidden="true" />}
+                                                <span className="truncate">{n.judul}</span>
+                                                {!n.dibaca && <span className="sr-only">(belum dibaca)</span>}
+                                            </p>
+                                            {n.isi && <p className="truncate text-[11px] text-gray-500">{n.isi}</p>}
+                                            {n.waktu && <p className="mt-0.5 text-[10.5px] text-gray-400">{formatDateTime(n.waktu)}</p>}
                                         </div>
                                     </button>
                                 ))

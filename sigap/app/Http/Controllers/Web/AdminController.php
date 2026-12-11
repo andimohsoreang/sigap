@@ -24,6 +24,7 @@ use App\Models\TicketDisposition;
 use App\Models\Unit;
 use App\Models\User;
 use App\Modules\Access\AdminFootprint;
+use App\Modules\Access\AdminHandover;
 use App\Modules\Access\Feature;
 use App\Modules\Access\FeatureAccess;
 use App\Modules\Access\Level;
@@ -35,6 +36,7 @@ use App\Services\AccountService;
 use App\Services\AttachmentService;
 use App\Services\AuditService;
 use App\Services\Channels\ChannelAdapterManager;
+use App\Services\DispositionService;
 use App\Services\MatrixService;
 use App\Services\PublicChannels;
 use App\Services\StaffRegistrationService;
@@ -93,8 +95,11 @@ class AdminController extends Controller
             ? $request->string('sumbu')->toString()
             : 'kanal';
 
+        // Matriks = rekap pengaduan publik, sama dengan isi Manajemen Tiket;
+        // tiket internal pegawai direkap di halaman Tiket Internal.
         // Daftar tiket: cakupan peran + periode + seluruh saringan tabel.
         $query = $this->scopedTickets(Ticket::query())
+            ->public()
             ->with(['category', 'region', 'channel', 'assignee', 'unit:id,name,short_name']);
 
         TicketFilters::apply($query, $request, $periode);
@@ -109,6 +114,7 @@ class AdminController extends Controller
         // Periode diterapkan MatrixService; status hanya menyaring daftar tiket.
         $province = $request->filled('provinsi') ? $request->string('provinsi')->toString() : null;
         $scope = $this->scopedTickets(Ticket::query())
+            ->public()
             ->when($request->filled('region_id'), fn ($q) => $q->where('region_id', $request->integer('region_id')))
             ->when($province, fn ($q) => TicketFilters::applyProvince($q, $province))
             ->when($request->filled('kanal'), fn ($q) => TicketIntake::applyKanal($q, $request->string('kanal')->toString()))
@@ -134,10 +140,10 @@ class AdminController extends Controller
             'filters' => TicketFilters::props($request, $periode) + ['sumbu' => $sumbu],
             'chips' => TicketFilters::chips($request, $periode),
             'options' => $this->formOptions() + [
-                'months' => $matrix->months($this->scopedTickets(Ticket::query()), $periode),
+                'months' => $matrix->months($this->scopedTickets(Ticket::query())->public(), $periode),
             ],
-            // A-11: admin kawasan hanya melihat kawasannya sendiri.
-            'own_region' => $user->region ? ['id' => $user->region->id, 'name' => $user->region->name] : null,
+            // Tanpa fitur Manajemen Tiket semua angka tiket kosong; layar menjelaskannya.
+            'akses_tiket' => $user->canFeature(Feature::Tiket),
         ]);
     }
 
@@ -155,6 +161,12 @@ class AdminController extends Controller
         $periode = TicketFilters::periode($request);
         TicketFilters::apply($query, $request, $periode);
 
+        // Tab pemilah: disposisi aktif yang melewati tenggat unit.
+        $disposisiLewat = $request->string('disposisi')->toString() === 'lewat';
+        if ($disposisiLewat) {
+            DispositionService::scopeOverdue($query->whereIn('status', TicketFilters::openStatuses()));
+        }
+
         $perPage = min(max($request->integer('per_page', 15), 1), 100);
         if (! $this->applySorting($query, $request, $this->ticketSortMap())) {
             $this->defaultOrder($query);
@@ -166,7 +178,7 @@ class AdminController extends Controller
                 'data' => collect($paginator->items())->map(fn (Ticket $t) => $this->ticketRow($t)),
                 'meta' => $this->paginationMeta($paginator),
             ],
-            'filters' => TicketFilters::props($request, $periode),
+            'filters' => TicketFilters::props($request, $periode) + ['disposisi' => $disposisiLewat ? 'lewat' : ''],
             'chips' => TicketFilters::chips($request, $periode),
             'statuses' => collect(TicketStatus::cases())->mapWithKeys(fn (TicketStatus $s) => [$s->value => $s->label()]),
             'impacts' => collect(TicketImpact::cases())->mapWithKeys(fn (TicketImpact $i) => [$i->value => $i->label()]),
@@ -191,6 +203,7 @@ class AdminController extends Controller
             'belum_disposisi' => $base()->whereIn('status', $open)->whereNull('unit_id')->count(),
             'dikembalikan' => $base()->whereIn('status', $open)->returnedByUnit()->count(),
             'perlu_diterima' => $base()->whereIn('status', $open)->awaitingAcceptance()->count(),
+            'disposisi_lewat' => DispositionService::scopeOverdue($base()->whereIn('status', $open))->count(),
             'selesai' => $base()->where('status', TicketStatus::Selesai->value)->count(),
             'tinjau' => $base()->needsReview()->count(),
         ];
@@ -204,12 +217,17 @@ class AdminController extends Controller
         $canDispose = request()->user()->canFeature(Feature::Disposisi, Level::Kelola);
         $aktif = $ticket->dispositions->first(fn (TicketDisposition $d) => $d->isActive());
         $canRespond = $aktif !== null && request()->user()->can('respondDisposition', $ticket);
+        $open = $ticket->status instanceof TicketStatus && $ticket->status->isOpen();
 
         return Inertia::render('admin/tiket-detail', [
             'ticket' => $this->ticketDetail($ticket),
             'statuses' => collect(TicketStatus::cases())->mapWithKeys(fn (TicketStatus $s) => [$s->value => $s->label()]),
             // Akses Lihat saja: formulir tanggapan, status, dan tinjau ulang disembunyikan.
             'boleh_kelola' => request()->user()->can('update', $ticket),
+            // Petugas unit pada tiket unitnya yang sudah ditutup: catatan internal
+            // tetap boleh, dan tinjau ulang (tandai ditinjau / buka kembali).
+            'boleh_catat' => request()->user()->can('note', $ticket),
+            'boleh_tinjau' => request()->user()->can('review', $ticket),
             // Disposisi ke Unit Kerja: butuh fitur Disposisi (Kelola).
             'disposisi' => [
                 'boleh_ubah' => $canDispose,
@@ -229,6 +247,8 @@ class AdminController extends Controller
                     'aktif' => $d->isActive(),
                     'catatan' => $d->note,
                     'tenggat' => $d->due_at?->toIso8601String(),
+                    // Disposisi berjalan yang melewati tenggat unit.
+                    'lewat_tenggat' => $open && $d->isActive() && $d->due_at !== null && $d->due_at->isPast(),
                     'oleh' => $d->assigner?->name,
                     'pada' => $d->created_at?->toIso8601String(),
                     'ditutup_oleh' => $d->closer?->name,
@@ -250,7 +270,10 @@ class AdminController extends Controller
     /** Tutup permintaan tinjau ulang dari survei tanpa membuka kembali tiket. */
     public function markReviewed(Request $request, Ticket $ticket): RedirectResponse
     {
-        $this->authorize('update', $ticket);
+        // Petugas unit yang menangani tiket tertutup juga boleh (TicketPolicy::review).
+        if ($request->user()->cannot('review', $ticket)) {
+            $this->authorize('update', $ticket);
+        }
 
         if (! $ticket->needsReview()) {
             return back()->with('error', 'Tiket ini tidak sedang menunggu tinjau ulang.');
@@ -270,7 +293,11 @@ class AdminController extends Controller
 
     public function updateStatus(UpdateTicketStatusRequest $request, Ticket $ticket): RedirectResponse
     {
-        $this->authorize('update', $ticket);
+        // Tinjau ulang: petugas unit yang menangani tiket tertutup boleh membukanya
+        // kembali (dari Selesai/Ditolak hanya transisi buka kembali yang diizinkan).
+        if ($request->user()->cannot('review', $ticket)) {
+            $this->authorize('update', $ticket);
+        }
 
         $this->tickets->changeStatus(
             $ticket,
@@ -288,18 +315,23 @@ class AdminController extends Controller
 
     public function reply(Request $request, Ticket $ticket): RedirectResponse
     {
-        $this->authorize('reply', $ticket);
+        // Catatan internal juga boleh oleh petugas unit pada tiket unitnya yang
+        // sudah ditutup (TicketPolicy::note); balasan ke pelapor tetap butuh `reply`.
+        $isPublic = $request->boolean('is_public', true);
+        if ($isPublic || $request->user()->cannot('note', $ticket)) {
+            $this->authorize('reply', $ticket);
+        }
 
         $data = $request->validate([
             'body' => ['required', 'string', 'max:5000'],
             'is_public' => ['nullable', 'boolean'],
         ]);
 
-        $this->tickets->reply($ticket, $data['body'], $request->user(), $data['is_public'] ?? true);
+        $this->tickets->reply($ticket, $data['body'], $request->user(), $isPublic);
 
         $this->audit->safe('ticket.replied', $ticket, "Tanggapan pada tiket {$ticket->ticket_no}.");
 
-        return back()->with('success', 'Tanggapan terkirim.');
+        return back()->with('success', $isPublic ? 'Tanggapan terkirim.' : 'Catatan internal disimpan.');
     }
 
     /** Unduh lampiran tiket (SEC-09) — hanya petugas ter-otorisasi. */
@@ -317,7 +349,7 @@ class AdminController extends Controller
 
     /* --------------------------- Tiket Internal -------------------------- */
 
-    /** Tiket internal pegawai — super admin saja (A-05). */
+    /** Tiket internal pegawai: admin dengan fitur Tiket Internal (TicketPolicy::viewInternal). */
     public function internal(Request $request): Response
     {
         $this->authorize('viewInternal', Ticket::class);
@@ -352,8 +384,8 @@ class AdminController extends Controller
                 'data' => collect($paginator->items())->map(fn (Ticket $t) => [
                     'nomor' => $t->ticket_no,
                     'judul' => $t->title,
-                    'nama' => $t->reporter_name,
-                    'kontak' => $t->reporter_phone,
+                    'nama' => $this->hidesReporter($t) ? Ticket::maskName($t->reporter_name) : $t->reporter_name,
+                    'kontak' => $this->hidesReporter($t) ? self::maskPhone($t->reporter_phone) : $t->reporter_phone,
                     'nip' => $t->reporter_nip,
                     'unit' => $t->reporter_unit,
                     'lokasi' => $t->location,
@@ -388,14 +420,19 @@ class AdminController extends Controller
 
     /* --------------------------- Input Manual ---------------------------- */
 
-    public function inputManualForm(Request $request): Response
+    public function inputManualForm(Request $request): Response|RedirectResponse
     {
         $this->authorize('create', Ticket::class);
 
         $user = $request->user();
         $conversation = $request->integer('percakapan')
-            ? ChatConversation::query()->with('user')->whereNull('ticket_id')->find($request->integer('percakapan'))
+            ? ChatConversation::query()->with('user')->find($request->integer('percakapan'))
             : null;
+
+        // Percakapan yang sudah jadi tiket atau sudah ditutup tidak bisa diterbitkan lagi.
+        if ($conversation !== null && ($refusal = $this->conversationTicketRefusal($conversation))) {
+            return redirect()->route('admin.chat', ['conversation' => $conversation->id])->with('error', $refusal);
+        }
 
         return Inertia::render('admin/input-manual', [
             'options' => $this->formOptions(),
@@ -423,8 +460,11 @@ class AdminController extends Controller
             $ticket = $this->tickets->create($request->ticketData($request->user()));
             $this->audit->safe('ticket.created_manual', $ticket, "Tiket {$ticket->ticket_no} dibuat lewat input manual.");
 
-            return redirect()
-                ->route('admin.matriks')
+            // Langsung ke tiket barunya (kode akses bisa disalin untuk pelapor);
+            // petugas tanpa akses Manajemen Tiket kembali ke formulir kosong.
+            return ($request->user()->can('view', $ticket)
+                ? redirect()->route('admin.tiket.show', $ticket->ticket_no)
+                : redirect()->route('admin.input-manual'))
                 ->with('success', "Tiket {$ticket->ticket_no} berhasil diterbitkan dari input manual.");
         }
 
@@ -432,9 +472,9 @@ class AdminController extends Controller
         // yang menekan "Terbitkan tiket" bersamaan (atau dari halaman lama)
         // tidak menghasilkan tiket ganda untuk satu aduan.
         $conversation = ChatConversation::query()->findOrFail($conversationId);
-        $ticket = $this->chat->locked($conversation, function (ChatConversation $conversation) use ($request): ?Ticket {
-            if ($conversation->ticket_id !== null) {
-                return null;
+        $ticket = $this->chat->locked($conversation, function (ChatConversation $conversation) use ($request): Ticket|string {
+            if ($refusal = $this->conversationTicketRefusal($conversation)) {
+                return $refusal;
             }
 
             $ticket = $this->tickets->create($request->ticketData($request->user()));
@@ -456,17 +496,31 @@ class AdminController extends Controller
             return $ticket;
         });
 
-        if ($ticket === null) {
-            $existing = Ticket::query()->whereKey($conversation->ticket_id)->value('ticket_no');
-
+        if (is_string($ticket)) {
             return redirect()
                 ->route('admin.chat', ['conversation' => $conversation->id])
-                ->with('error', "Percakapan ini sudah jadi tiket {$existing}; tiket tidak diterbitkan dua kali.");
+                ->with('error', $ticket);
         }
 
         return redirect()
             ->route('admin.chat', ['conversation' => $conversation->id])
             ->with('success', "Tiket {$ticket->ticket_no} diterbitkan dan dikirim ke percakapan.");
+    }
+
+    /** Alasan tiket tidak boleh diterbitkan dari percakapan ini, atau null bila boleh. */
+    private function conversationTicketRefusal(ChatConversation $conversation): ?string
+    {
+        if ($conversation->ticket_id !== null) {
+            $existing = Ticket::query()->whereKey($conversation->ticket_id)->value('ticket_no');
+
+            return "Percakapan ini sudah jadi tiket {$existing}; tiket tidak diterbitkan dua kali.";
+        }
+
+        if ($conversation->isClosed()) {
+            return 'Percakapan ini sudah ditutup, jadi tiket tidak bisa diterbitkan darinya. Bila laporan perlu ditindaklanjuti, catat lewat Input Manual tanpa percakapan.';
+        }
+
+        return null;
     }
 
     /** @return array<string, mixed> */
@@ -509,20 +563,28 @@ class AdminController extends Controller
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Lihat);
 
-        // Tab Kotak Masuk. Tanpa asisten AI, bawaannya "semua" (live chat lama).
+        // Tab Kotak Masuk. Percakapan petugas yang terbuka dibagi dua: pesan
+        // terakhir warga belum dibalas ("menunggu") dan sudah dibalas petugas.
+        $staffOpen = fn ($q) => $q->whereNull('closed_at')->where('handled_by', ChatConversation::HANDLED_STAFF);
         $tabs = [
-            'menunggu' => fn ($q) => $q->whereNull('closed_at')->where('handled_by', ChatConversation::HANDLED_STAFF),
+            'menunggu' => fn ($q) => $staffOpen($q)->whereNot(fn ($w) => self::answeredByStaff($w)),
+            'dibalas' => fn ($q) => self::answeredByStaff($staffOpen($q)),
             'ai' => fn ($q) => $q->whereNull('closed_at')->where('handled_by', ChatConversation::HANDLED_AI),
             'selesai' => fn ($q) => $q->whereNotNull('closed_at'),
             'semua' => fn ($q) => $q,
         ];
         $tab = $request->string('tab')->toString();
         if (! array_key_exists($tab, $tabs)) {
-            $tab = Assistant::enabled() ? 'menunggu' : 'semua';
+            $tab = 'menunggu';
         }
-        $scoped = fn () => $tabs[$tab](ChatConversation::query());
+        // Pencarian di server: nama, isi pesan, ringkasan, atau nomor REF.
+        $search = Str::limit(trim($request->string('q')->toString()), 100, '');
+        $filtered = fn ($q) => $search === '' ? $q : self::searchConversations($q, $search);
+        $scoped = fn () => $filtered($tabs[$tab](ChatConversation::query()));
 
-        $activeId = $request->integer('conversation') ?: $scoped()->orderByDesc('last_message_at')->value('id');
+        // Tidak memilih percakapan otomatis: membuka halaman tidak boleh
+        // menandai pesan dibaca sebelum petugas benar-benar membukanya.
+        $activeId = $request->integer('conversation') ?: null;
 
         // Tandai dibaca DULU, baru susun daftar — agar badge percakapan aktif
         // langsung hilang pada respons yang sama (bukan menunggu reload).
@@ -559,7 +621,9 @@ class AdminController extends Controller
             'conversations' => $conversations,
             'active' => $activeId ? $this->conversationThread((int) $activeId) : null,
             'tab' => $tab,
-            'tab_counts' => collect($tabs)->map(fn ($scope) => $scope(ChatConversation::query())->count()),
+            // Saat mencari, jumlah per tab ikut tersaring agar hasil di tab lain terlihat.
+            'tab_counts' => collect($tabs)->map(fn ($scope) => $filtered($scope(ChatConversation::query()))->count()),
+            'cari' => $search,
             'ai_enabled' => Assistant::enabled(),
             'kpi' => Assistant::enabled() ? $this->contactCenterStats->overview() : null,
             'outcomes' => collect(ChatConversation::OUTCOMES)->only(['terjawab_petugas', 'lapor', 'wbs', 'tidak_selesai']),
@@ -573,10 +637,44 @@ class AdminController extends Controller
                 ]),
             ],
             // Portal tujuan rujukan yang dilacak sampai warga berhasil (menu "Rujuk ke portal").
-            'portal_rujukan' => Portal::query()->publicActive()->where('track_completion', true)->orderBy('sort')
-                ->get(['code', 'name', 'purpose', 'is_reachable'])
-                ->map(fn (Portal $p) => ['kode' => $p->code, 'nama' => $p->name, 'kegunaan' => $p->purpose, 'tersedia' => $p->is_reachable]),
+            // Selalu dapat dipilih; hasil cek ketersediaan hanya keterangan.
+            'portal_rujukan' => Portal::query()->publicActive()->where('track_completion', true)->orderBy('sort')->get()
+                ->map(fn (Portal $p) => [
+                    'kode' => $p->code,
+                    'nama' => $p->name,
+                    'kegunaan' => $p->purpose,
+                    'url' => $p->destination(),
+                    'tersedia' => $p->is_reachable,
+                ]),
         ]);
+    }
+
+    /**
+     * Percakapan yang pesan terakhir warganya sudah dibalas petugas: ada pesan
+     * petugas yang tidak disusul pesan warga.
+     */
+    private static function answeredByStaff($query)
+    {
+        return $query->whereExists(fn ($staff) => $staff->from('chat_messages as balas')
+            ->whereColumn('balas.conversation_id', 'chat_conversations.id')
+            ->where('balas.sender_type', 'admin')
+            ->whereNotExists(fn ($later) => $later->from('chat_messages as susul')
+                ->whereColumn('susul.conversation_id', 'balas.conversation_id')
+                ->whereIn('susul.sender_type', ['user', 'guest'])
+                ->whereColumn('susul.id', '>', 'balas.id')));
+    }
+
+    /** Cari percakapan berdasarkan nama penanya, nomor REF, ringkasan, atau isi pesan. */
+    private static function searchConversations($query, string $term)
+    {
+        return $query->where(fn ($w) => $w
+            ->where(fn ($own) => Search::apply($own, ['chat_conversations.guest_name', 'chat_conversations.reference', 'chat_conversations.ai_summary'], $term))
+            ->orWhereHas('user', fn ($user) => Search::apply($user, ['users.name'], $term))
+            ->orWhereExists(fn ($message) => Search::apply(
+                $message->from('chat_messages as cari')->whereColumn('cari.conversation_id', 'chat_conversations.id'),
+                ['cari.body'],
+                $term,
+            )));
     }
 
     /** Label alasan percakapan diteruskan ke petugas. */
@@ -602,8 +700,8 @@ class AdminController extends Controller
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
 
-        $user = $request->user();
-        $suggestion = $suggester->suggest($conversation, null);
+        // Disimpan per percakapan; dihitung ulang bila warga menulis pesan baru.
+        $suggestion = $suggester->cached($conversation);
         $contact = (string) $conversation->contact;
         $account = $this->registrations->accountFor($conversation);
 
@@ -653,14 +751,31 @@ class AdminController extends Controller
         $request->merge(['body' => trim((string) $request->input('body'))]);
         $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
 
-        // Membalas percakapan yang masih dijawab AI = mengambil alih (AI berhenti).
-        // Atomik: bila petugas lain baru saja mengambilnya, balasan tetap
-        // terkirim tetapi penanggung jawab tidak direbut.
-        if ($conversation->isWithAssistant() || $conversation->assigned_to === null) {
-            $this->chat->takeOverIf($conversation, $request->user()->id, $conversation->assigned_to);
-        }
+        $user = $request->user();
 
-        $this->chat->send($conversation, $data['body'], 'admin', $request->user()->id);
+        // Dikunci dan memakai data terbaru: percakapan yang baru saja ditutup
+        // tidak menerima balasan. Membalas percakapan yang masih dijawab AI
+        // atau belum punya penanggung jawab = mengambil alih (AI berhenti).
+        // Bila petugas lain baru saja mengambilnya, balasan tetap terkirim
+        // tetapi penanggung jawab tidak direbut.
+        $tookOver = $this->chat->locked($conversation, function (ChatConversation $c) use ($data, $user): ?bool {
+            if ($c->isClosed()) {
+                return null;
+            }
+            $take = $c->isWithAssistant() || $c->assigned_to === null;
+            if ($take) {
+                $this->chat->takeOver($c, $user->id);
+            }
+            $this->chat->send($c, $data['body'], 'admin', $user->id);
+
+            return $take;
+        });
+        if ($tookOver === null) {
+            return back()->with('error', 'Percakapan sudah ditutup.');
+        }
+        if ($tookOver) {
+            $this->audit->safe('chat.taken', $conversation, "Percakapan #{$conversation->id} diambil {$user->name} dengan membalas.");
+        }
         // Membalas berarti sudah membaca.
         $this->chat->markReadByAdmin($conversation);
 
@@ -675,10 +790,11 @@ class AdminController extends Controller
 
         $admins = User::query()
             ->whereIn('role', UserRole::adminValues())
-            ->with(['region', 'workUnit:id,name,short_name,fitur'])
+            ->with(['region', 'workUnit:id,name,short_name,fitur,is_active'])
             ->orderBy('id')
             ->get();
         $blockers = AdminFootprint::blockers($admins->pluck('id')->all());
+        $openWork = AdminHandover::counts($admins->pluck('id')->all());
 
         return Inertia::render('admin/admins', [
             'admins' => $admins
@@ -691,6 +807,9 @@ class AdminController extends Controller
                     'wilayah' => $u->region?->name ?? 'Pusat',
                     'unit_id' => $u->unit_id,
                     'unit' => $u->workUnit?->displayName(),
+                    // Unit nonaktif tidak ada di pilihan, jadi namanya dikirim terpisah.
+                    'unit_aktif' => $u->workUnit?->is_active ?? true,
+                    'pekerjaan_terbuka' => $openWork[$u->id] ?? ['chat' => 0, 'rujukan' => 0, 'tiket' => 0],
                     'role' => $u->role?->label(),
                     'role_value' => $u->role?->value,
                     'status' => $u->is_active ? 'Aktif' : 'Nonaktif',
@@ -711,6 +830,8 @@ class AdminController extends Controller
             'roles' => collect([UserRole::AdminKawasan, UserRole::SuperAdmin])
                 ->map(fn (UserRole $r) => ['value' => $r->value, 'label' => $r->label()]),
             'units' => Unit::activeTree(),
+            // Kata sandi sementara hasil "Atur ulang kata sandi": hanya tampil sekali.
+            'sandi_sementara' => $request->session()->get('sandi_sementara'),
         ]);
     }
 
@@ -761,6 +882,91 @@ class AdminController extends Controller
         return back()->with('success', $email ? "Email {$petugas->name} disimpan." : "Email {$petugas->name} dihapus.");
     }
 
+    /**
+     * PUT /admin/petugas/{petugas} — Super Admin mengubah nama, NIP, dan peran
+     * admin lain. Super Admin tidak bisa menurunkan perannya sendiri, dan
+     * Super Admin aktif terakhir tidak bisa diturunkan.
+     */
+    public function updateAdmin(Request $request, User $petugas): RedirectResponse
+    {
+        $this->authorize('manageAdmins', User::class);
+        abort_unless($petugas->isAdmin(), 404);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'nip' => ['required', 'string', 'max:50', Rule::unique('users', 'username')->ignore($petugas->id)],
+            'role' => ['required', Rule::in(UserRole::adminValues())],
+        ], ['nip.unique' => 'NIP sudah dipakai akun lain.']);
+
+        $role = UserRole::from($data['role']);
+        if ($petugas->isSuperAdmin() && $role !== UserRole::SuperAdmin) {
+            if ($request->user()->is($petugas)) {
+                return back()->with('error', 'Anda tidak bisa menurunkan peran Anda sendiri. Minta Super Admin lain melakukannya.');
+            }
+            if ($error = $this->adminRemovalGuard($request->user(), $petugas, 'menurunkan peran')) {
+                return back()->with('error', $error);
+            }
+        }
+
+        $before = ['name' => $petugas->name, 'nip' => $petugas->username, 'role' => $petugas->role?->value];
+        $after = ['name' => $data['name'], 'nip' => $data['nip'], 'role' => $role->value];
+        $changed = array_keys(array_diff_assoc($after, $before));
+        if ($changed === []) {
+            return back()->with('success', 'Tidak ada perubahan.');
+        }
+
+        $petugas->forceFill(['name' => $data['name'], 'username' => $data['nip'], 'role' => $role])->save();
+        $this->audit->safe('admin.updated', $petugas, "Data admin {$before['name']} ({$before['nip']}) diubah: ".implode(', ', array_map(fn (string $f) => ['name' => 'nama', 'nip' => 'NIP', 'role' => 'peran'][$f], $changed)).'.', [
+            'fields' => $changed,
+            'sebelum' => array_intersect_key($before, array_flip($changed)),
+            'sesudah' => array_intersect_key($after, array_flip($changed)),
+        ]);
+
+        return back()->with('success', "Data {$petugas->name} disimpan.");
+    }
+
+    /**
+     * PUT /admin/petugas/{petugas}/sandi — Super Admin mengatur ulang kata
+     * sandi admin lain. Sistem membuat kata sandi sementara yang ditampilkan
+     * sekali kepada Super Admin (surel produksi belum tentu tersedia), lalu
+     * semua sesi akun itu diputus.
+     */
+    public function resetAdminPassword(Request $request, User $petugas): RedirectResponse
+    {
+        $this->authorize('manageAdmins', User::class);
+        abort_unless($petugas->isAdmin(), 404);
+
+        if ($request->user()->is($petugas)) {
+            return back()->with('error', 'Ganti kata sandi Anda sendiri lewat Pengaturan, tab Profil saya.');
+        }
+
+        $password = self::temporaryPassword();
+        $petugas->forceFill(['password' => $password])->save();
+        self::signOutEverywhere($petugas);
+        $this->audit->safe('admin.password_reset', $petugas, "Kata sandi admin {$petugas->name} ({$petugas->username}) diatur ulang oleh Super Admin.");
+
+        return back()
+            ->with('success', "Kata sandi {$petugas->name} diatur ulang.")
+            ->with('sandi_sementara', ['id' => $petugas->id, 'nama' => $petugas->name, 'sandi' => $password]);
+    }
+
+    /** Kata sandi sementara yang memenuhi kebijakan admin (A-18), tanpa huruf yang mirip. */
+    private static function temporaryPassword(): string
+    {
+        $sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789'];
+        $chars = array_map(fn (string $set) => $set[random_int(0, strlen($set) - 1)], $sets);
+        $all = implode('', $sets);
+        while (count($chars) < 14) {
+            $chars[] = $all[random_int(0, strlen($all) - 1)];
+        }
+        for ($i = count($chars) - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
+        }
+
+        return implode('', $chars);
+    }
+
     /** Super admin menetapkan Unit Kerja petugas (PRD-UNIT-KERJA F1). Kosong = tanpa unit. */
     public function updateAdminUnit(Request $request, User $petugas): RedirectResponse
     {
@@ -776,12 +982,19 @@ class AdminController extends Controller
             $this->audit->safe('admin.unit_updated', $petugas, "Unit kerja admin {$petugas->name} ({$petugas->username}) diubah ke {$unit}.");
         }
 
-        return back()->with('success', "Unit kerja {$petugas->name} disimpan.");
+        // Hak akses "Atur khusus" tidak ikut berubah saat unit diganti.
+        $note = $petugas->fitur !== null && ! $petugas->isSuperAdmin()
+            ? ' Hak aksesnya diatur khusus, jadi fitur dan cakupan tiketnya tidak berubah.'
+            : '';
+
+        return back()->with('success', "Unit kerja {$petugas->name} disimpan.{$note}");
     }
 
     /**
      * PUT /admin/petugas/{petugas}/status — nonaktifkan atau aktifkan akun
-     * admin. Akun nonaktif langsung keluar dari semua perangkat.
+     * admin. Akun nonaktif langsung keluar dari semua perangkat. Bila masih
+     * memegang chat, rujukan, atau tiket terbuka, `pengganti` wajib: id admin
+     * aktif penerima, atau "antrean" agar pekerjaan kembali tanpa penanggung jawab.
      */
     public function updateAdminStatus(Request $request, User $petugas): RedirectResponse
     {
@@ -796,13 +1009,52 @@ class AdminController extends Controller
             return back();
         }
 
-        $petugas->forceFill(['is_active' => $aktif])->save();
+        $replacement = null;
+        $hasWork = ! $aktif && array_sum(AdminHandover::counts([$petugas->id])[$petugas->id]) > 0;
+        if ($hasWork) {
+            $choice = $request->validate([
+                'pengganti' => ['required', function (string $attribute, mixed $value, \Closure $fail) use ($petugas) {
+                    if ($value === 'antrean') {
+                        return;
+                    }
+                    $valid = filter_var($value, FILTER_VALIDATE_INT) !== false && (int) $value !== $petugas->id
+                        && User::query()->whereKey((int) $value)->where('is_active', true)->whereIn('role', UserRole::adminValues())->exists();
+                    if (! $valid) {
+                        $fail('Pilih petugas aktif lain, atau kembalikan pekerjaan ke antrean.');
+                    }
+                }],
+            ], ['pengganti.required' => 'Pilih petugas pengganti, atau kembalikan pekerjaan ke antrean.'])['pengganti'];
+            $replacement = $choice === 'antrean' ? null : User::find((int) $choice);
+        }
+
+        $moved = null;
+        DB::transaction(function () use ($petugas, $aktif, $hasWork, $replacement, &$moved) {
+            if ($hasWork) {
+                $moved = AdminHandover::transfer($petugas, $replacement);
+            }
+            $petugas->forceFill(['is_active' => $aktif])->save();
+        });
         if (! $aktif) {
             self::signOutEverywhere($petugas);
         }
         $this->audit->safe($aktif ? 'admin.activated' : 'admin.deactivated', $petugas, ($aktif ? 'Akun admin diaktifkan: ' : 'Akun admin dinonaktifkan: ')."{$petugas->name} ({$petugas->username}).");
 
-        return back()->with('success', $aktif ? "{$petugas->name} diaktifkan kembali." : "{$petugas->name} dinonaktifkan dan sudah dikeluarkan dari semua perangkat.");
+        $handover = '';
+        if ($moved !== null) {
+            $parts = array_filter([
+                $moved['chat'] ? "{$moved['chat']} chat" : null,
+                $moved['rujukan'] ? "{$moved['rujukan']} rujukan" : null,
+                $moved['tiket'] ? "{$moved['tiket']} tiket" : null,
+            ]);
+            $target = $replacement ? "ke {$replacement->name}" : 'ke antrean';
+            $handover = ' '.implode(', ', $parts)." dialihkan {$target}.";
+            $this->audit->safe('admin.work_handed_over', $petugas, "Pekerjaan terbuka {$petugas->name} ({$petugas->username}) dialihkan {$target}: ".implode(', ', $parts).'.', [
+                ...$moved,
+                'pengganti_id' => $replacement?->id,
+            ]);
+        }
+
+        return back()->with('success', $aktif ? "{$petugas->name} diaktifkan kembali." : "{$petugas->name} dinonaktifkan dan sudah dikeluarkan dari semua perangkat.{$handover}");
     }
 
     /**
@@ -940,7 +1192,7 @@ class AdminController extends Controller
         return Password::min(12)->mixedCase()->numbers();
     }
 
-    /** Log aktivitas admin (PRD SEC-08) — super admin saja. */
+    /** Log aktivitas admin (PRD SEC-08). Terbuka bagi admin yang diberi fitur Log Aktivitas. */
     public function activityLog(Request $request): Response
     {
         $this->requireFeature(Feature::LogAktivitas, Level::Lihat);
@@ -989,14 +1241,18 @@ class AdminController extends Controller
 
     /**
      * Sebaran Wilayah (menggantikan direktori kawasan, 31-10-2026): provinsi &
-     * lokasi diambil dari pengaduan yang masuk (pilihan warga di formulir/chat),
-     * hanya untuk dibaca. Klik provinsi membuka Manajemen Tiket tersaring.
+     * lokasi diambil dari pengaduan publik yang masuk (pilihan warga di
+     * formulir/chat), hanya untuk dibaca. Periode sama dengan Matriks (bawaan
+     * bulan berjalan). Klik provinsi membuka Manajemen Tiket tersaring.
      */
-    public function kawasan(Request $request): Response
+    public function kawasan(Request $request, MatrixService $matrix): Response
     {
         $this->requireFeature(Feature::Wilayah, Level::Lihat);
 
-        $scope = $this->scopedTickets(Ticket::query());
+        $periode = TicketFilters::periode($request, defaultCurrentMonth: true);
+        $range = TicketFilters::range($periode);
+        $scope = $this->scopedTickets(Ticket::query())->public()
+            ->when($range, fn ($q) => $q->whereBetween('created_at', $range));
         $done = TicketStatus::Selesai->value;
         $open = "'".implode("', '", TicketFilters::openStatuses())."'";
         $now = now();
@@ -1029,6 +1285,11 @@ class AdminController extends Controller
             'rows' => $rows->whereNotNull('provinsi')->values(),
             'tanpa_provinsi' => (int) ($rows->firstWhere('provinsi', null)['total'] ?? 0),
             'total' => (int) $rows->sum('total'),
+            'periode' => [
+                'value' => $periode,
+                'label' => $range ? TicketFilters::monthLabel($range[0]) : 'Semua waktu',
+            ],
+            'months' => $matrix->months($this->scopedTickets(Ticket::query())->public(), $periode),
         ]);
     }
 
@@ -1053,7 +1314,7 @@ class AdminController extends Controller
 
     public function updateRegion(Request $request, Region $region): RedirectResponse
     {
-        // A-05: admin kawasan hanya boleh mengubah kawasannya sendiri.
+        // Kelola Wilayah: semua kawasan; Lihat: hanya kawasan tugasnya sendiri (UserPolicy).
         $this->authorize('updateRegion', [User::class, $region]);
 
         $region->update($request->validate([
@@ -1103,8 +1364,13 @@ class AdminController extends Controller
                 'key' => $key,
                 'label' => $key === 'wbs' ? 'Whistleblowing System' : 'SP4N-LAPOR!',
             ]),
+            // Adapter masih uji coba: angkanya data contoh, bukan tiket yang ditarik.
             'logs' => ChannelSyncLog::query()->latest()->limit(50)->get([
                 'channel', 'pulled_count', 'status', 'message', 'created_at',
+            ])->map(fn (ChannelSyncLog $l) => [
+                ...$l->only(['channel', 'pulled_count', 'status', 'message']),
+                'created_at' => $l->created_at?->toIso8601String(),
+                'contoh' => str_starts_with((string) $l->message, 'STUB'),
             ]),
             'can_edit' => request()->user()->canFeature(Feature::Kanal, Level::Kelola),
         ]);
@@ -1114,12 +1380,21 @@ class AdminController extends Controller
     {
         $this->requireFeature(Feature::Kanal, Level::Kelola);
 
+        // Sama dengan isian wajib di dialog: media sosial butuh platform dan
+        // tautan akun; kantor butuh penanggung jawab. Kanal nasional dan
+        // internal tidak ditambahkan dari layar ini.
         Channel::create($request->validate([
-            'type' => ['required', Rule::in(['sosmed', 'kantor', 'nasional', 'internal'])],
+            'type' => ['required', Rule::in(['sosmed', 'kantor'])],
             'name' => ['required', 'string', 'max:120'],
-            'account_name' => ['nullable', 'string', 'max:120'],
-            'url' => ['nullable', 'url:http,https', 'max:500'],
+            'account_name' => ['required', 'string', 'max:120'],
+            'url' => ['required_if:type,sosmed', 'nullable', 'url:http,https', 'max:500'],
             'status' => ['nullable', 'string', 'max:30'],
+        ], [
+            'type.in' => 'Pilih jenis kanal: media sosial atau kantor pengaduan.',
+            'name.required' => 'Nama kanal wajib diisi.',
+            'account_name.required' => $request->input('type') === 'kantor' ? 'Penanggung jawab (PIC) wajib diisi.' : 'Pilih platform.',
+            'url.required_if' => 'Tautan akun wajib diisi.',
+            'url.url' => 'Tautan harus diawali http:// atau https://.',
         ]));
 
         $this->audit->safe('channel.created', null, "Kanal {$request->input('name')} ditambahkan.");
@@ -1140,6 +1415,12 @@ class AdminController extends Controller
         Channel::query()
             ->where('name', 'like', '%'.($channel === 'wbs' ? 'Whistle' : 'SP4N').'%')
             ->update(['last_synced_at' => now()]);
+
+        if ($result->stub) {
+            $this->audit->safe('channel.synced', null, "Uji coba sinkronisasi kanal {$channel} dijalankan (data contoh, tidak ada tiket ditarik).");
+
+            return back()->with('success', 'Uji coba sinkronisasi dijalankan. Integrasi belum tersambung, jadi tidak ada tiket yang ditarik.');
+        }
 
         $this->audit->safe('channel.synced', null, "Sinkronisasi kanal {$channel} ({$result->pulledCount} data).");
 
@@ -1168,19 +1449,26 @@ class AdminController extends Controller
             ]);
         }
 
-        $notification = Setting::get('notification', ['pic_email' => null, 'pic_phone' => null]);
-
+        // "Batas Waktu Respon Awal", "Otomatisasi Disposisi", dan PIC notifikasi
+        // internal tidak dipakai di mana pun, jadi tidak ditampilkan (nilainya tetap tersimpan).
         return Inertia::render('admin/pengaturan', [
             'settings' => [
-                'sla_response_minutes' => (int) Setting::get('sla_response_minutes', 60),
                 'ews_enabled' => (bool) Setting::get('ews_enabled', true),
-                'auto_disposition' => (bool) Setting::get('auto_disposition', false),
-                'notification' => [
-                    'pic_email' => $notification['pic_email'] ?? null,
-                    'pic_phone' => $notification['pic_phone'] ?? null,
-                ],
             ],
-            'categories' => Category::query()->orderBy('id')->get(['id', 'name', 'slug', 'sla_days']),
+            // Tenggat SLA berasal dari tingkat dampak tiket (hanya dibaca).
+            'sla_dampak' => collect(TicketImpact::cases())->reverse()->values()->map(fn (TicketImpact $i) => [
+                'dampak' => $i->label(),
+                'respons_jam' => $i->responseHours(),
+                'selesai_hari' => $i->resolveDays(),
+            ]),
+            'categories' => Category::query()->withCount('tickets')->orderBy('id')->get(['id', 'name', 'slug', 'sla_days'])
+                ->map(fn (Category $c) => [
+                    'id' => $c->id,
+                    'name' => $c->name,
+                    'slug' => $c->slug,
+                    'sla_days' => $c->sla_days,
+                    'tiket' => (int) $c->tickets_count,
+                ]),
             'kanal_publik' => PublicChannels::get(),
             'can_view' => true,
             'can_edit' => $user->canFeature(Feature::Pengaturan, Level::Kelola),
@@ -1279,17 +1567,62 @@ class AdminController extends Controller
     {
         $this->requireFeature(Feature::Pengaturan, Level::Kelola);
 
-        $data = $request->validate(['name' => ['required', 'string', 'max:120']]);
+        $request->merge(['name' => trim((string) $request->input('name')), 'slug' => Str::slug((string) $request->input('name'))]);
+        $data = $request->validate([
+            // Kolom name & slug varchar(100) dan unik.
+            'name' => ['required', 'string', 'max:100', Rule::unique('categories', 'name')],
+            'slug' => [Rule::unique('categories', 'slug')],
+            'sla_days' => self::categorySlaRule(),
+        ], [
+            ...self::categoryMessages(),
+            'slug.unique' => 'Nama kategori sudah dipakai.',
+        ]);
 
         Category::create([
             'name' => $data['name'],
-            'slug' => Str::slug($data['name']),
+            'slug' => $data['slug'],
+            'sla_days' => $data['sla_days'] ?? null,
             'is_active' => true,
         ]);
 
         $this->audit->safe('category.created', null, "Kategori {$data['name']} ditambahkan.");
 
         return back()->with('success', 'Kategori ditambahkan.');
+    }
+
+    /** PUT /admin/kategori/{category} — batas penyelesaian kategori (kosong = ikut dampak). */
+    public function updateCategory(Request $request, Category $category): RedirectResponse
+    {
+        $this->requireFeature(Feature::Pengaturan, Level::Kelola);
+
+        $data = $request->validate(['sla_days' => self::categorySlaRule()], self::categoryMessages());
+        $days = $data['sla_days'] ?? null;
+
+        if ($days !== $category->sla_days) {
+            $category->forceFill(['sla_days' => $days])->save();
+            $this->audit->safe('category.updated', null, "Batas penyelesaian kategori {$category->name} diubah ke ".($days === null ? 'mengikuti tingkat dampak.' : "{$days} hari kerja."), ['sla_days' => $days]);
+        }
+
+        return back()->with('success', "Kategori {$category->name} disimpan.");
+    }
+
+    /** @return array<int, string> */
+    private static function categorySlaRule(): array
+    {
+        return ['nullable', 'integer', 'min:1', 'max:60'];
+    }
+
+    /** @return array<string, string> */
+    private static function categoryMessages(): array
+    {
+        return [
+            'name.required' => 'Nama kategori wajib diisi.',
+            'name.max' => 'Nama kategori paling banyak 100 karakter.',
+            'name.unique' => 'Nama kategori sudah dipakai.',
+            'sla_days.integer' => 'Batas penyelesaian harus berupa angka hari kerja.',
+            'sla_days.min' => 'Batas penyelesaian minimal 1 hari kerja.',
+            'sla_days.max' => 'Batas penyelesaian paling lama 60 hari kerja.',
+        ];
     }
 
     public function destroyCategory(Category $category): RedirectResponse
@@ -1372,13 +1705,43 @@ class AdminController extends Controller
         ];
     }
 
+    /**
+     * Identitas pelapor Anonim/Rahasia disamarkan untuk admin yang hanya
+     * punya akses Lihat; yang menangani tiket (Kelola) melihat lengkap.
+     * NIK selalu disamarkan untuk semua admin.
+     */
+    private function hidesReporter(Ticket $t): bool
+    {
+        return (bool) $t->visibility?->hidesIdentity()
+            && ! request()->user()?->canFeature($t->is_internal ? Feature::TiketInternal : Feature::Tiket, Level::Kelola);
+    }
+
+    private static function maskPhone(?string $phone): ?string
+    {
+        $phone = trim((string) $phone);
+        $len = mb_strlen($phone);
+
+        return $phone === '' ? null : ($len <= 4 ? str_repeat('*', $len) : mb_substr($phone, 0, 2).str_repeat('*', $len - 4).mb_substr($phone, -2));
+    }
+
+    private static function maskEmail(?string $email): ?string
+    {
+        $email = trim((string) $email);
+        if ($email === '') {
+            return null;
+        }
+        [$local, $domain] = array_pad(explode('@', $email, 2), 2, '');
+
+        return mb_substr($local, 0, 1).'***'.($domain !== '' ? '@'.$domain : '');
+    }
+
     /** @return array<string, mixed> */
     private function ticketRow(Ticket $t): array
     {
         return [
             'nomor' => $t->ticket_no,
             'judul' => $t->title,
-            'pelapor' => $t->reporter_name,
+            'pelapor' => $this->hidesReporter($t) ? Ticket::maskName($t->reporter_name) : $t->reporter_name,
             'status' => $t->status?->value,
             'status_label' => $t->status?->label(),
             'prioritas' => $t->priority?->value,
@@ -1404,8 +1767,12 @@ class AdminController extends Controller
             // Kode akses pelacakan publik — diberikan kepada pelapor bila perlu.
             'kode_akses' => $t->lookup_token,
             'nik' => $t->maskedNik(),
-            'email' => $t->reporter_email,
-            'telepon' => $t->reporter_phone,
+            'email' => $this->hidesReporter($t) ? self::maskEmail($t->reporter_email) : $t->reporter_email,
+            'telepon' => $this->hidesReporter($t) ? self::maskPhone($t->reporter_phone) : $t->reporter_phone,
+            // Petugas Lihat saja melihat identitas tersamar (tiket Anonim/Rahasia).
+            'identitas_disamarkan' => $this->hidesReporter($t),
+            // Surel terakhir ke pelapor gagal terkirim (lihat ReporterTicketMail).
+            'surel_pelapor_gagal' => ($failed = $t->getAttribute('reporter_mail_failed_at')) ? Carbon::parse($failed)->toIso8601String() : null,
             'kanal' => $t->channel?->name,
             'petugas' => $t->assignee?->name,
             'visibility' => $t->visibility?->value,

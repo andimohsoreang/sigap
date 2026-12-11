@@ -27,6 +27,7 @@ interface Props {
     actions: string[];
 }
 
+/** Label setiap kode aksi yang dicatat AuditService (grep `audit->safe(`). */
 const ACTION_LABEL: Record<string, string> = {
     'auth.login': 'Masuk',
     'auth.logout': 'Keluar',
@@ -40,16 +41,40 @@ const ACTION_LABEL: Record<string, string> = {
     'account.recovery_sent': 'Pemulihan akun lewat chat',
     'account.recovery_failed': 'Pemulihan akun ditolak',
     'account.email_verified': 'Verifikasi email',
+    'account.email_change_requested': 'Minta ganti email',
+    'account.email_change_cancelled': 'Batal ganti email',
     'account.password_reset': 'Atur ulang sandi',
     'account.password_changed': 'Ganti sandi',
     'account.profile_updated': 'Ubah profil',
     'admin.created': 'Tambah admin',
+    'admin.updated': 'Ubah data admin',
     'admin.email_updated': 'Ubah email admin',
+    'admin.unit_updated': 'Ubah unit kerja admin',
+    'admin.access_updated': 'Ubah hak akses admin',
+    'admin.password_reset': 'Atur ulang sandi admin',
+    'admin.activated': 'Aktifkan admin',
+    'admin.deactivated': 'Nonaktifkan admin',
+    'admin.work_handed_over': 'Alihkan pekerjaan admin',
+    'admin.deleted': 'Hapus admin',
+    'unit.created': 'Tambah unit kerja',
+    'unit.updated': 'Ubah unit kerja',
+    'unit.activated': 'Aktifkan unit kerja',
+    'unit.deactivated': 'Nonaktifkan unit kerja',
+    'unit.access_updated': 'Ubah fitur bawaan unit',
+    'unit.deleted': 'Hapus unit kerja',
     'ticket.status_changed': 'Ubah status tiket',
     'ticket.replied': 'Tanggapi tiket',
     'ticket.created_manual': 'Input manual tiket',
     'ticket.deleted_by_reporter': 'Tiket dihapus pelapor',
+    'ticket.withdrawn': 'Tarik disposisi',
+    'ticket.linked_by_nik': 'Laporan disambungkan ke akun warga',
     'ticket.attachment_downloaded': 'Unduh lampiran tiket',
+    'ticket.disposed': 'Disposisi tiket',
+    'ticket.redirected': 'Alihkan disposisi tiket',
+    'ticket.disposition_accepted': 'Terima disposisi',
+    'ticket.disposition_returned': 'Kembalikan disposisi',
+    'ticket.review_requested': 'Tiket ditandai tinjau ulang',
+    'ticket.reviewed': 'Tinjau ulang selesai',
     'chat.taken': 'Ambil percakapan',
     'chat.closed': 'Tutup percakapan',
     'chat.referred': 'Rujuk percakapan',
@@ -62,15 +87,18 @@ const ACTION_LABEL: Record<string, string> = {
     'knowledge.deleted': 'Hapus artikel',
     'knowledge.published': 'Terbitkan artikel',
     'knowledge.rejected': 'Tolak artikel',
+    'knowledge.corrected': 'Koreksi artikel resmi',
     'knowledge.document_uploaded': 'Unggah dokumen',
     'knowledge.document_deleted': 'Hapus dokumen',
     'knowledge.drafts_from_document': 'Draf dari dokumen',
     'knowledge.source_added': 'Tambah sumber resmi',
+    'knowledge.source_approved': 'Setujui sumber resmi',
     'knowledge.source_deleted': 'Hapus sumber resmi',
     'knowledge.source_toggled': 'Aktif/nonaktif sumber',
     'knowledge.source_basis': 'Ubah dasar hukum sumber',
     'portal.created': 'Tambah portal',
     'portal.updated': 'Ubah portal',
+    'portal.corrected': 'Koreksi data portal',
     'portal.deleted': 'Hapus portal',
     'region.created': 'Tambah kawasan',
     'region.updated': 'Ubah kawasan',
@@ -79,13 +107,14 @@ const ACTION_LABEL: Record<string, string> = {
     'channel.synced': 'Sinkron kanal',
     'settings.updated': 'Ubah pengaturan',
     'category.created': 'Tambah kategori',
+    'category.updated': 'Ubah kategori',
     'category.deleted': 'Hapus kategori',
     'data.reset_transaksi': 'Hapus semua data transaksi',
 };
 
 /** Warna penanda per jenis tindakan: keamanan & penghapusan lebih mencolok. */
 function actionTone(action: string): 'danger' | 'warning' | 'info' | 'success' | 'neutral' | 'primary' {
-    if (/failed|blocked|deleted|reset|rejected/.test(action)) return 'danger';
+    if (/failed|blocked|deleted|reset|rejected|deactivated/.test(action)) return 'danger';
     if (action.startsWith('auth.')) return 'neutral';
     if (/created|published|confirmed|activated/.test(action)) return 'success';
     return 'info';

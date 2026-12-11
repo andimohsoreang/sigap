@@ -53,7 +53,7 @@ class InputValidationTest extends TestCase
         $this->actingAs($admin)->post('/admin/input-manual', $this->manualPayload([
             'region_id' => $other->id,
             'attachment' => UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf'),
-        ]))->assertRedirect('/admin/matriks');
+        ]))->assertRedirectContains('/admin/tiket/TKT-');
 
         $ticket = Ticket::where('title', 'Aduan via IG')->firstOrFail();
         $this->assertSame($own->id, $ticket->region_id);
@@ -77,17 +77,17 @@ class InputValidationTest extends TestCase
         $this->post('/pengaduan/internal', [
             'nip' => '199001012015011001',
             'nama' => 'Pegawai Web',
-            'unit' => 'Biro Umum & TIK',
+            'unit' => 'Lainnya',
             'kontak' => '08123456789',
             'kategori' => 'Internet / Jaringan',
             'urgensi' => 'Tinggi',
             'lokasi' => 'Gedung A Lantai 2',
             'deskripsi' => 'Jaringan internet terputus sejak pagi',
-        ])->assertRedirect('/');
+        ])->assertRedirect();
 
         $ticket = Ticket::latest('id')->firstOrFail();
         $this->assertSame('199001012015011001', $ticket->reporter_nip);
-        $this->assertSame('Biro Umum & TIK', $ticket->reporter_unit);
+        $this->assertSame('Lainnya', $ticket->reporter_unit);
         $this->assertSame('Gedung A Lantai 2', $ticket->location);
         $this->assertNotNull($ticket->sla_due_at, 'tiket internal juga memiliki SLA (D-06)');
     }

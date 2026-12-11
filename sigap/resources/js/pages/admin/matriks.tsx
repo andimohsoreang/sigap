@@ -1,5 +1,5 @@
 import { useFeature, type FeatureKey } from '@/lib/fitur';
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowRight,
@@ -23,6 +23,7 @@ import {
     Info,
     Landmark,
     LoaderCircle,
+    Lock,
     Mail,
     MapPin,
     MessageCircle,
@@ -56,6 +57,7 @@ import AdminLayout, { AdminStat, ImpactBadge, StatusBadge } from '@/layouts/admi
 import { formatDate } from '@/lib/admin-format';
 import { PROVINCE_OPTIONS } from '@/lib/provinces';
 import { cn } from '@/lib/utils';
+import type { SharedData } from '@/types';
 
 interface TicketRow {
     nomor: string;
@@ -174,7 +176,7 @@ interface StaffRow {
     key: string;
     label: string;
     total: number;
-    nilai: Record<'selesai_tepat' | 'selesai_lambat' | 'berjalan' | 'lewat' | 'ditolak', number>;
+    nilai: Record<'selesai_tepat' | 'selesai_lambat' | 'selesai_tanpa_tenggat' | 'berjalan' | 'lewat' | 'ditolak', number>;
     sla_pct: number | null;
     respons_jam: number | null;
 }
@@ -201,6 +203,8 @@ interface Props {
     filters: Record<string, string>;
     chips: { key: string; label: string }[];
     options: Options;
+    /** Punya fitur Manajemen Tiket; tanpa itu semua angka tiket kosong. */
+    akses_tiket: boolean;
 }
 
 type PaginationMeta = { total: number; current_page: number; last_page: number; per_page: number; from: number | null; to: number | null };
@@ -288,6 +292,26 @@ function durasi(menit: number): string {
     return `${Math.max(menit, 1)} menit`;
 }
 
+/** Tautan ke Manajemen Tiket (null = admin tidak punya fitur Manajemen Tiket). */
+type TicketUrl = (param: Record<string, string> | null, status?: StatusKey) => string | null;
+
+/** Admin bercakupan unit: kartu yang tidak terikat unit diberi label "Nasional". */
+function useUnitScoped(): boolean {
+    const { auth } = usePage<SharedData>().props;
+    return (auth?.user as { cakupan_tiket?: string | null } | undefined)?.cakupan_tiket === 'unit';
+}
+
+function NasionalTag() {
+    return (
+        <span
+            className="inline-flex items-center rounded-full bg-[var(--adm-info-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--adm-info)]"
+            title="Angka seluruh Contact Center, tidak terbatas pada unit Anda"
+        >
+            Nasional
+        </span>
+    );
+}
+
 function slaColor(pct: number | null): string {
     if (pct === null) return 'var(--adm-border-strong)';
     if (pct >= 85) return 'var(--adm-success)';
@@ -297,17 +321,28 @@ function slaColor(pct: number | null): string {
 
 /* -------------------------------- Halaman ------------------------------ */
 
-export default function Matriks({ tickets, rekap, periode, filters, chips, options }: Props) {
+export default function Matriks({ tickets, rekap, periode, filters, chips, options, akses_tiket: aksesTiket }: Props) {
     const isEmpty = rekap.total === 0;
     const periodeTiket = periode.value === 'semua' ? '' : periode.value;
+    const can = useFeature();
+    const canTiket = can('tiket');
 
     /** URL halaman ini dengan saringan aktif + perubahan (halaman tabel direset). */
     const matriksUrl = (changes: Record<string, string>, hash = '') => `/admin/matriks${qs({ ...filters, ...changes })}${hash}`;
     const visit = (changes: Record<string, string>) => router.get(matriksUrl(changes), {}, { preserveScroll: true, preserveState: true });
 
-    /** Tautan sel matriks → Manajemen Tiket dengan saringan baris + status. */
-    const ticketUrl = (param: Record<string, string> | null, status?: StatusKey) =>
-        `/admin/tiket${qs({ provinsi: filters.provinsi, periode: periodeTiket, ...(param ?? {}), status })}`;
+    /** Saringan klik yang aktif, dibawa ke Manajemen Tiket agar angkanya sama. */
+    const drillParams = {
+        region_id: filters.region_id,
+        provinsi: filters.provinsi,
+        kanal: filters.kanal,
+        category_id: filters.category_id,
+        petugas: filters.petugas,
+        periode: periodeTiket,
+    };
+
+    /** Tautan sel matriks → Manajemen Tiket dengan saringan aktif + baris + status. */
+    const ticketUrl: TicketUrl = (param, status) => (canTiket ? `/admin/tiket${qs({ ...drillParams, ...(param ?? {}), status })}` : null);
 
     // Wilayah = provinsi asal pengaduan (dipilih warga), bukan kawasan tugas admin.
     const regionName = filters.provinsi || 'Semua provinsi';
@@ -385,13 +420,14 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
             id: 'aksi',
             header: 'Aksi',
             meta: { label: 'Aksi', disableToggle: true, disableSorting: true, className: 'text-center' },
-            cell: ({ row }) => (
-                <Button asChild size="sm" variant="outline" className="h-7 w-7 p-0">
-                    <Link href={`/admin/tiket/${row.original.nomor}`} title="Lihat detail">
-                        <Eye className="h-3.5 w-3.5" />
-                    </Link>
-                </Button>
-            ),
+            cell: ({ row }) =>
+                canTiket ? (
+                    <Button asChild size="sm" variant="outline" className="h-7 w-7 p-0">
+                        <Link href={`/admin/tiket/${row.original.nomor}`} title="Lihat detail">
+                            <Eye className="h-3.5 w-3.5" />
+                        </Link>
+                    </Button>
+                ) : null,
         },
     ];
 
@@ -444,6 +480,18 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
             <div className="space-y-6 [print-color-adjust:exact]">
                 <p className="hidden text-sm text-[var(--adm-text-2)] print:block">
                     Periode: <strong>{periode.label}</strong> · Provinsi: <strong>{regionName}</strong>
+                    {drillChips.filter((c) => c.key !== 'provinsi').length > 0 && (
+                        <>
+                            {' '}
+                            · Disaring:{' '}
+                            <strong>
+                                {drillChips
+                                    .filter((c) => c.key !== 'provinsi')
+                                    .map((c) => c.label)
+                                    .join(', ')}
+                            </strong>
+                        </>
+                    )}
                 </p>
 
                 {drillChips.length > 0 && (
@@ -470,157 +518,197 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                     </div>
                 )}
 
-                <KpiRow
-                    kpi={rekap.kpi}
-                    total={rekap.total}
-                    pelapor={rekap.pelapor}
-                    counts={rekap.matriks.total.counts}
-                    periodeSemua={periode.value === 'semua'}
-                    disaring={drillChips.length > 0}
-                />
-
-                <MatrixCard
-                    matriks={rekap.matriks}
-                    isEmpty={isEmpty}
-                    sumbuUrl={(s) => matriksUrl({ sumbu: s })}
-                    ticketUrl={ticketUrl}
-                    isPicked={isPicked}
-                    onPick={pick}
-                />
-
-                <FlowCard
-                    rekap={rekap}
-                    periode={periode}
-                    activeStatus={filters.status}
-                    stageUrl={(s) => matriksUrl({ status: s }, '#daftar-tiket')}
-                />
-
-                {!isEmpty && (
-                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-[1.6fr_1fr_1fr]">
-                        <Card className="p-5 md:p-6 lg:col-span-2 xl:col-span-1">
-                            <CardHeading eyebrow="Tren" title={`Masuk dan selesai per ${rekap.tren.satuan}`} />
-                            <div className="mt-4">
-                                <TrendChart points={rekap.tren.titik} unit={rekap.tren.satuan} />
-                            </div>
-                        </Card>
-                        <Card className="p-5 md:p-6">
-                            <CardHeading eyebrow="Status" title="Komposisi status" />
-                            <div className="mt-4">
-                                <DonutChart
-                                    centerLabel="tiket"
-                                    segments={STATUSES.map((st) => ({
-                                        key: st,
-                                        label: STATUS_LABEL[st],
-                                        value: rekap.matriks.total.counts[st],
-                                        color: TONE[st],
-                                    }))}
-                                    onSelect={(st) => router.get(matriksUrl({ status: st }, '#daftar-tiket'))}
-                                />
-                            </div>
-                        </Card>
-                        <DampakPieCard rows={rekap.dampak} />
-                    </div>
-                )}
-
-                <ProvinceMapCard
-                    rows={rekap.provinsi}
-                    periode={periode.label}
-                    selected={filters.provinsi || null}
-                    onSelect={(p) => visit({ provinsi: p === filters.provinsi ? '' : p, region_id: '' })}
-                    onReset={() => visit({ provinsi: '' })}
-                />
-
-                <KepuasanCard survei={rekap.survei} tahunan={rekap.ikm_tahunan} periode={periode.label} />
-
-                <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
-                    <LayananCard layanan={rekap.layanan} tanpa={rekap.alur.tanpa_tiket} periode={periode.label} />
-                    {!isEmpty && <PetugasCard rows={rekap.petugas} ticketUrl={ticketUrl} />}
-                </div>
-
-                {isEmpty ? (
-                    <EmptyPanel rekap={rekap} />
-                ) : (
+                {!aksesTiket && (
                     <>
-                        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                            <ImpactCard rows={rekap.dampak} />
-                            <SlaDampakCard rows={rekap.dampak} />
-                        </div>
-                        <OverdueCard
-                            data={rekap.perlu_tindakan}
-                            luarPeriode={rekap.kpi.ews_luar_periode}
-                            listUrl={`/admin/tiket${qs({ ews: '1', periode: periodeTiket, provinsi: filters.provinsi })}`}
-                            semuaUrl={matriksUrl({ periode: 'semua' })}
-                        />
+                        <NoTicketAccess />
+                        <LayananCard layanan={rekap.layanan} tanpa={rekap.alur.tanpa_tiket} periode={periode.label} canChat={can('pesan_masuk')} />
                     </>
                 )}
 
-                {/* Daftar tiket (fitur lama): saringan, pencarian, paginasi & sorting server-side. */}
-                <section id="daftar-tiket" className="scroll-mt-24 print:break-before-page">
-                    {extraChips.length > 0 && (
-                        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-                            <span className="text-[var(--adm-text-3)]">Saringan tambahan:</span>
-                            {extraChips.map((c) => (
-                                <Link
-                                    key={c.key}
-                                    href={matriksUrl({ [c.key]: '' }, '#daftar-tiket')}
-                                    preserveScroll
-                                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--adm-border-strong)] bg-[var(--acd-surface,#fff)] px-3 py-1 text-xs font-medium hover:bg-[var(--adm-surface-2)]"
-                                >
-                                    {c.label}
-                                    <X className="h-3.5 w-3.5" aria-label="Hapus saringan" />
-                                </Link>
-                            ))}
+                {aksesTiket && (
+                    <>
+                        <KpiRow
+                            kpi={rekap.kpi}
+                            total={rekap.total}
+                            pelapor={rekap.pelapor}
+                            counts={rekap.matriks.total.counts}
+                            periodeSemua={periode.value === 'semua'}
+                            disaring={drillChips.length > 0}
+                        />
+
+                        <MatrixCard
+                            matriks={rekap.matriks}
+                            isEmpty={isEmpty}
+                            sumbuUrl={(s) => matriksUrl({ sumbu: s })}
+                            ticketUrl={ticketUrl}
+                            isPicked={isPicked}
+                            onPick={pick}
+                        />
+
+                        <FlowCard
+                            rekap={rekap}
+                            periode={periode}
+                            activeStatus={filters.status}
+                            stageUrl={(s) => matriksUrl({ status: s }, '#daftar-tiket')}
+                            canRujukan={can('rujukan')}
+                        />
+
+                        {!isEmpty && (
+                            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-[1.6fr_1fr_1fr]">
+                                <Card className="p-5 md:p-6 lg:col-span-2 xl:col-span-1">
+                                    <CardHeading eyebrow="Tren" title={`Masuk dan selesai per ${rekap.tren.satuan}`} />
+                                    <p className="mt-1 text-xs text-[var(--adm-text-3)]">
+                                        Selesai dihitung dari tanggal selesai, termasuk tiket yang masuk sebelum periode ini. Tahap Selesai di atas
+                                        hanya menghitung tiket yang masuk pada periode ini.
+                                    </p>
+                                    <div className="mt-4">
+                                        <TrendChart points={rekap.tren.titik} unit={rekap.tren.satuan} />
+                                    </div>
+                                </Card>
+                                <Card className="p-5 md:p-6">
+                                    <CardHeading eyebrow="Status" title="Komposisi status" />
+                                    <div className="mt-4">
+                                        <DonutChart
+                                            centerLabel="tiket"
+                                            segments={STATUSES.map((st) => ({
+                                                key: st,
+                                                label: STATUS_LABEL[st],
+                                                value: rekap.matriks.total.counts[st],
+                                                color: TONE[st],
+                                            }))}
+                                            onSelect={(st) => router.get(matriksUrl({ status: st }, '#daftar-tiket'))}
+                                        />
+                                    </div>
+                                </Card>
+                                <DampakPieCard rows={rekap.dampak} />
+                            </div>
+                        )}
+
+                        <ProvinceMapCard
+                            rows={rekap.provinsi}
+                            periode={periode.label}
+                            selected={filters.provinsi || null}
+                            onSelect={(p) => visit({ provinsi: p === filters.provinsi ? '' : p, region_id: '' })}
+                            onReset={() => visit({ provinsi: '' })}
+                        />
+
+                        <KepuasanCard survei={rekap.survei} tahunan={rekap.ikm_tahunan} periode={periode.label} />
+
+                        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+                            <LayananCard
+                                layanan={rekap.layanan}
+                                tanpa={rekap.alur.tanpa_tiket}
+                                periode={periode.label}
+                                canChat={can('pesan_masuk')}
+                            />
+                            {!isEmpty && <PetugasCard rows={rekap.petugas} ticketUrl={ticketUrl} />}
                         </div>
-                    )}
-                    <DataTable<TicketRow>
-                        columns={columns}
-                        data={tickets.data}
-                        toolbarTitle={`Daftar tiket · ${periode.label}`}
-                        searchPlaceholder="Cari ID / judul tiket..."
-                        itemLabel="tiket"
-                        emptyMessage="Tidak ada tiket yang cocok."
-                        filters={[
-                            {
-                                columnId: 'provinsi',
-                                placeholder: 'Semua Provinsi',
-                                options: PROVINCE_OPTIONS.map((p) => ({ value: p, label: p })),
-                            },
-                            {
-                                columnId: 'category_id',
-                                placeholder: 'Semua Kategori',
-                                options: options.categories.map((c) => ({ value: String(c.id), label: c.name })),
-                            },
-                            {
-                                columnId: 'impact',
-                                placeholder: 'Semua Dampak',
-                                options: [
-                                    { value: 'rendah', label: 'Rendah' },
-                                    { value: 'sedang', label: 'Sedang' },
-                                    { value: 'tinggi', label: 'Tinggi' },
-                                    { value: 'kritis', label: 'Kritis' },
-                                ],
-                            },
-                            {
-                                columnId: 'status',
-                                placeholder: 'Semua Status',
-                                options: STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })),
-                            },
-                        ]}
-                        rowClassName={(row) => cn(row.overdue && 'bg-red-50/40 hover:bg-red-50/60')}
-                        serverSide={{
-                            url: '/admin/matriks',
-                            meta: tickets.meta,
-                            currentValues: filters,
-                            preserveScroll: true,
-                        }}
-                    />
-                </section>
+
+                        {isEmpty ? (
+                            <EmptyPanel rekap={rekap} />
+                        ) : (
+                            <>
+                                <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                                    <ImpactCard rows={rekap.dampak} />
+                                    <SlaDampakCard rows={rekap.dampak} />
+                                </div>
+                                <OverdueCard
+                                    data={rekap.perlu_tindakan}
+                                    luarPeriode={rekap.kpi.ews_luar_periode}
+                                    listUrl={canTiket ? `/admin/tiket${qs({ ...drillParams, ews: '1' })}` : null}
+                                    canTiket={canTiket}
+                                    semuaUrl={matriksUrl({ periode: 'semua' })}
+                                />
+                            </>
+                        )}
+
+                        {/* Daftar tiket (fitur lama): saringan, pencarian, paginasi & sorting server-side. */}
+                        <section id="daftar-tiket" className="scroll-mt-24 print:break-before-page">
+                            {extraChips.length > 0 && (
+                                <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+                                    <span className="text-[var(--adm-text-3)]">Saringan tambahan:</span>
+                                    {extraChips.map((c) => (
+                                        <Link
+                                            key={c.key}
+                                            href={matriksUrl({ [c.key]: '' }, '#daftar-tiket')}
+                                            preserveScroll
+                                            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--adm-border-strong)] bg-[var(--acd-surface,#fff)] px-3 py-1 text-xs font-medium hover:bg-[var(--adm-surface-2)]"
+                                        >
+                                            {c.label}
+                                            <X className="h-3.5 w-3.5" aria-label="Hapus saringan" />
+                                        </Link>
+                                    ))}
+                                </div>
+                            )}
+                            <DataTable<TicketRow>
+                                columns={columns}
+                                data={tickets.data}
+                                toolbarTitle={`Daftar tiket · ${periode.label}`}
+                                searchPlaceholder="Cari ID / judul tiket..."
+                                itemLabel="tiket"
+                                emptyMessage="Tidak ada tiket yang cocok."
+                                filters={[
+                                    {
+                                        columnId: 'provinsi',
+                                        placeholder: 'Semua Provinsi',
+                                        options: PROVINCE_OPTIONS.map((p) => ({ value: p, label: p })),
+                                    },
+                                    {
+                                        columnId: 'category_id',
+                                        placeholder: 'Semua Kategori',
+                                        options: options.categories.map((c) => ({ value: String(c.id), label: c.name })),
+                                    },
+                                    {
+                                        columnId: 'impact',
+                                        placeholder: 'Semua Dampak',
+                                        options: [
+                                            { value: 'rendah', label: 'Rendah' },
+                                            { value: 'sedang', label: 'Sedang' },
+                                            { value: 'tinggi', label: 'Tinggi' },
+                                            { value: 'kritis', label: 'Kritis' },
+                                        ],
+                                    },
+                                    {
+                                        columnId: 'status',
+                                        placeholder: 'Semua Status',
+                                        options: STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })),
+                                    },
+                                ]}
+                                rowClassName={(row) => cn(row.overdue && 'bg-red-50/40 hover:bg-red-50/60')}
+                                serverSide={{
+                                    url: '/admin/matriks',
+                                    meta: tickets.meta,
+                                    currentValues: filters,
+                                    preserveScroll: true,
+                                }}
+                            />
+                        </section>
+                    </>
+                )}
             </div>
         </AdminLayout>
     );
 }
 
 /* ------------------------------ Komponen ------------------------------- */
+
+/** Admin dengan Matriks tetapi tanpa Manajemen Tiket: jelaskan, jangan tampilkan angka nol. */
+function NoTicketAccess() {
+    return (
+        <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start md:p-7">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--adm-primary-soft)] text-[var(--acd-link,var(--adm-primary))]">
+                <Lock className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <div>
+                <h2 className="text-lg font-bold text-[var(--adm-text)]">Anda belum punya akses tiket</h2>
+                <p className="mt-1 max-w-[70ch] text-sm text-[var(--adm-text-2)]">
+                    Rekap tiket hanya tampil untuk admin dengan akses Manajemen Tiket. Minta Super Admin menambahkan akses itu bila Anda perlu melihat
+                    rekap pengaduan. Ringkasan layanan chat di bawah tetap bisa Anda lihat.
+                </p>
+            </div>
+        </Card>
+    );
+}
 
 function Card({ className, children }: { className?: string; children: ReactNode }) {
     return <section className={cn('rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]', className)}>{children}</section>;
@@ -643,13 +731,25 @@ function FlowCard({
     periode,
     activeStatus,
     stageUrl,
+    canRujukan,
 }: {
     rekap: Rekap;
     periode: Props['periode'];
     activeStatus?: string;
     stageUrl: (status: StatusKey) => string;
+    canRujukan: boolean;
 }) {
     const { pintu, tahap, tanpa_tiket: tanpa } = rekap.alur;
+    const unitScoped = useUnitScoped();
+    const rujukan = (
+        <>
+            <ExternalLink className="h-4 w-4 text-[var(--adm-accent)]" aria-hidden="true" />
+            Dirujuk ke portal:{' '}
+            <strong className="text-[var(--adm-text)]">
+                {nf(tanpa.rujukan)} · {nf(tanpa.rujukan_berhasil)} berhasil
+            </strong>
+        </>
+    );
     const frasa = periode.value === 'semua' ? 'sepanjang waktu' : periode.bulan_berjalan ? 'bulan ini' : `pada ${periode.label}`;
     const title =
         rekap.total > 0
@@ -726,7 +826,7 @@ function FlowCard({
                                         <Siren className="h-3 w-3" aria-hidden="true" /> {nf(data.ews)} lewat tenggat
                                     </span>
                                 )}
-                                <span className="sr-only"> — saring daftar tiket</span>
+                                <span className="sr-only">, saring daftar tiket</span>
                             </Link>
                         </div>
                     );
@@ -740,7 +840,7 @@ function FlowCard({
                         status="selesai"
                         icon={CircleCheck}
                         jumlah={tahap.selesai.jumlah}
-                        note={tahap.selesai.jumlah > 0 ? `${nf(tahap.selesai.tepat_waktu ?? 0)} tepat waktu` : '—'}
+                        note={tahap.selesai.jumlah > 0 ? `${nf(tahap.selesai.tepat_waktu ?? 0)} selesai sebelum tenggat SLA` : '—'}
                     />
                     <TerminalStage
                         href={stageUrl('ditolak')}
@@ -753,20 +853,22 @@ function FlowCard({
                 </div>
             </div>
 
-            {/* Ditangani tanpa tiket (percakapan & rujukan tidak terikat kawasan). */}
+            {/* Ditangani tanpa tiket (percakapan & rujukan tidak terikat unit kerja). */}
             <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-[var(--adm-surface-2)] px-4 py-3 text-[13px] text-[var(--adm-text-2)]">
-                <span className="font-semibold text-[var(--adm-text)]">Ditangani tanpa tiket</span>
+                <span className="flex items-center gap-2 font-semibold text-[var(--adm-text)]">
+                    Ditangani tanpa tiket {unitScoped && <NasionalTag />}
+                </span>
                 <span className="flex items-center gap-1.5">
                     <Sparkles className="h-4 w-4 text-[var(--adm-accent)]" aria-hidden="true" />
                     Dijawab TARA (sumber resmi): <strong className="text-[var(--adm-text)]">{nf(tanpa.dijawab_tara)} percakapan</strong>
                 </span>
-                <Link href="/admin/rujukan" className="flex items-center gap-1.5 hover:underline">
-                    <ExternalLink className="h-4 w-4 text-[var(--adm-accent)]" aria-hidden="true" />
-                    Dirujuk ke portal:{' '}
-                    <strong className="text-[var(--adm-text)]">
-                        {nf(tanpa.rujukan)} · {nf(tanpa.rujukan_berhasil)} berhasil
-                    </strong>
-                </Link>
+                {canRujukan ? (
+                    <Link href="/admin/rujukan" className="flex items-center gap-1.5 hover:underline">
+                        {rujukan}
+                    </Link>
+                ) : (
+                    <span className="flex items-center gap-1.5">{rujukan}</span>
+                )}
                 <span className="flex items-center gap-1.5">
                     <Landmark className="h-4 w-4 text-[var(--adm-accent)]" aria-hidden="true" />
                     Diarahkan ke PPID: <strong className="text-[var(--adm-text)]">{nf(tanpa.ppid)} percakapan</strong>
@@ -811,7 +913,7 @@ function TerminalStage({
             <span className="font-[family-name:var(--font-heading)] text-[26px] leading-none font-bold tabular-nums" style={{ color: tone }}>
                 {nf(jumlah)}
             </span>
-            <span className="sr-only"> — saring daftar tiket</span>
+            <span className="sr-only">, saring daftar tiket</span>
         </Link>
     );
 }
@@ -852,7 +954,7 @@ function KpiRow({
                 label="Selesai tepat waktu"
                 value={kpi.sla_pct === null ? '—' : `${dec(kpi.sla_pct)}%`}
                 unit={kpi.sla_pct === null ? 'belum ada yang selesai' : `${nf(kpi.sla_tepat)} dari ${nf(kpi.sla_selesai)}`}
-                hint="Selesai sebelum tenggat SLA"
+                hint="Dari tiket selesai yang punya tenggat SLA"
                 tone="green"
                 icon={CircleCheck}
             />
@@ -860,7 +962,7 @@ function KpiRow({
                 label="Lama penyelesaian"
                 value={kpi.penyelesaian_hari === null ? '—' : dec(kpi.penyelesaian_hari)}
                 unit="hari"
-                hint={kpi.respons_jam === null ? 'Rata-rata, hari kalender' : `Rata-rata. Respons pertama ${dec(kpi.respons_jam)} jam`}
+                hint={`Rata-rata hari kalender (target SLA memakai hari kerja)${kpi.respons_jam === null ? '' : `. Respons pertama ${dec(kpi.respons_jam)} jam`}`}
                 icon={CalendarCheck}
             />
         </div>
@@ -878,7 +980,7 @@ function MatrixCard({
     matriks: Rekap['matriks'];
     isEmpty: boolean;
     sumbuUrl: (s: Sumbu) => string;
-    ticketUrl: (param: Record<string, string> | null, status?: StatusKey) => string;
+    ticketUrl: TicketUrl;
     isPicked: (param: Record<string, string> | null) => boolean;
     onPick: (param: Record<string, string> | null) => void;
 }) {
@@ -1224,6 +1326,7 @@ const MUTU = [
  * terpilih, IKM per tahun, nilai per unsur, dan kepuasan chat tanpa tiket.
  */
 function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; tahunan: IkmTahunan; periode: string }) {
+    const unitScoped = useUnitScoped();
     return (
         <Card className="p-5 md:p-6">
             <CardHeading eyebrow="Survei kepuasan masyarakat" title="Indeks Kepuasan Masyarakat (IKM)" />
@@ -1244,6 +1347,11 @@ function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; t
                     />
                     {tahunan.tahun.length > 0 && (
                         <dl className="space-y-1.5 border-t border-[var(--adm-border)] pt-3 text-[13px]">
+                            {unitScoped && (
+                                <div className="flex items-center gap-2 text-xs text-[var(--adm-text-3)]">
+                                    <NasionalTag /> IKM per tahun seluruh Contact Center
+                                </div>
+                            )}
                             {tahunan.tahun.map((y) => (
                                 <div key={y.tahun} className="flex items-center justify-between gap-3">
                                     <dt className="text-[var(--adm-text-2)]">IKM tahun {y.tahun}</dt>
@@ -1306,7 +1414,9 @@ function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; t
                         <div className="mt-4 space-y-1 border-t border-[var(--adm-border)] pt-3 text-[13px]">
                             {survei.chat.responden > 0 && (
                                 <p className="flex items-center justify-between gap-3">
-                                    <span className="text-[var(--adm-text-2)]">Kepuasan chat tanpa tiket (di luar IKM)</span>
+                                    <span className="flex items-center gap-2 text-[var(--adm-text-2)]">
+                                        Kepuasan chat tanpa tiket (di luar IKM) {unitScoped && <NasionalTag />}
+                                    </span>
                                     <span className="font-semibold text-[var(--adm-text)] tabular-nums">
                                         {survei.chat.persen === null ? '—' : `${dec(survei.chat.persen)}% puas`}
                                         <span className="ml-1 font-normal text-[var(--adm-text-3)]">({nf(survei.chat.responden)})</span>
@@ -1368,17 +1478,39 @@ const LAYANAN_COLOR: Record<string, string> = {
     lainnya: 'var(--adm-text-3)',
 };
 
-function LayananCard({ layanan, tanpa, periode }: { layanan: Rekap['layanan']; tanpa: Rekap['alur']['tanpa_tiket']; periode: string }) {
+function LayananCard({
+    layanan,
+    tanpa,
+    periode,
+    canChat,
+}: {
+    layanan: Rekap['layanan'];
+    tanpa: Rekap['alur']['tanpa_tiket'];
+    periode: string;
+    canChat: boolean;
+}) {
     const color = (key: string) => LAYANAN_COLOR[key] ?? 'var(--adm-text-3)';
+    const unitScoped = useUnitScoped();
 
     return (
         <Card className="p-5 md:p-6">
             <CardHeading eyebrow="Layanan Contact Center" title="Layanan chat TARA">
-                <Link href="/admin/chat" className="text-[13px] font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline print:hidden">
-                    Buka Pesan Masuk
-                </Link>
+                <div className="flex items-center gap-3">
+                    {unitScoped && <NasionalTag />}
+                    {canChat && (
+                        <Link
+                            href="/admin/chat"
+                            className="text-[13px] font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline print:hidden"
+                        >
+                            Buka Pesan Masuk
+                        </Link>
+                    )}
+                </div>
             </CardHeading>
-            <p className="mt-1 text-[13px] text-[var(--adm-text-2)]">Hasil akhir percakapan warga · {periode}. Tidak ikut saringan di atas.</p>
+            <p className="mt-1 text-[13px] text-[var(--adm-text-2)]">
+                Hasil akhir percakapan warga · {periode}. {unitScoped ? 'Seluruh Contact Center, tidak terbatas pada unit Anda. ' : ''}Tidak ikut
+                saringan di atas.
+            </p>
             <div className="mt-5">
                 <FunnelChart
                     total={layanan.percakapan}
@@ -1410,19 +1542,23 @@ const PETUGAS_TOP = 8;
 const PETUGAS_SERIES = [
     { key: 'selesai_tepat', label: 'Selesai tepat waktu', color: 'var(--adm-success)' },
     { key: 'selesai_lambat', label: 'Selesai terlambat', color: 'var(--adm-warning)' },
+    { key: 'selesai_tanpa_tenggat', label: 'Selesai tanpa tenggat', color: 'var(--chart-teal, #1f7f7f)' },
     { key: 'berjalan', label: 'Berjalan', color: 'var(--acd-link, var(--adm-primary))' },
     { key: 'lewat', label: 'Lewat tenggat', color: 'var(--adm-danger)' },
     { key: 'ditolak', label: 'Ditolak', color: 'var(--adm-text-3)' },
 ];
 
-function PetugasCard({ rows, ticketUrl }: { rows: StaffRow[]; ticketUrl: (param: Record<string, string> | null) => string }) {
+function PetugasCard({ rows, ticketUrl }: { rows: StaffRow[]; ticketUrl: TicketUrl }) {
     const [all, setAll] = useState(false);
     const shown = all ? rows : rows.slice(0, PETUGAS_TOP);
 
     return (
         <Card className="p-5 md:p-6">
             <CardHeading eyebrow="Kinerja petugas" title="Tiket per petugas" />
-            <p className="mt-1 text-[13px] text-[var(--adm-text-2)]">Status tiket yang ditangani tiap petugas. Klik nama untuk membuka tiketnya.</p>
+            <p className="mt-1 text-[13px] text-[var(--adm-text-2)]">
+                Status tiket yang ditangani tiap petugas.{ticketUrl(null) ? ' Klik nama untuk membuka tiketnya.' : ''} Tepat waktu berarti selesai
+                sebelum tenggat SLA, sama dengan kartu di atas; tiket tanpa tenggat dihitung terpisah.
+            </p>
             <div className="mt-5">
                 <StackedBarChart
                     label="Tiket per petugas"
@@ -1557,11 +1693,13 @@ function OverdueCard({
     luarPeriode,
     listUrl,
     semuaUrl,
+    canTiket,
 }: {
     data: Rekap['perlu_tindakan'];
     luarPeriode: number;
-    listUrl: string;
+    listUrl: string | null;
     semuaUrl: string;
+    canTiket: boolean;
 }) {
     if (data.total === 0) {
         return luarPeriode > 0 ? (
@@ -1580,19 +1718,21 @@ function OverdueCard({
             <div className="flex flex-wrap items-center gap-3 bg-[var(--adm-danger-soft)] px-5 py-4 md:px-6">
                 <Siren className="h-5 w-5 shrink-0 text-[var(--adm-danger)]" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                    <h2 className="text-base font-bold text-[var(--adm-danger)]">Perlu tindakan — {nf(data.total)} tiket melewati tenggat SLA</h2>
+                    <h2 className="text-base font-bold text-[var(--adm-danger)]">Perlu tindakan: {nf(data.total)} tiket melewati tenggat SLA</h2>
                     <p className="text-xs text-[var(--adm-text-2)]">
                         Peringatan EWS juga dikirim ke petugas & koordinator. Urut dari keterlambatan terlama
                         {data.total > data.items.length ? ` · menampilkan ${data.items.length} teratas` : ''}
                         {luarPeriode > 0 ? ` · +${nf(luarPeriode)} dari periode lain` : ''}.
                     </p>
                 </div>
-                <Link
-                    href={listUrl}
-                    className="flex items-center gap-1.5 text-sm font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline print:hidden"
-                >
-                    Buka di Manajemen Tiket <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
+                {listUrl && (
+                    <Link
+                        href={listUrl}
+                        className="flex items-center gap-1.5 text-sm font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline print:hidden"
+                    >
+                        Buka di Manajemen Tiket <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                )}
             </div>
             <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-sm">
@@ -1610,12 +1750,18 @@ function OverdueCard({
                         {data.items.map((t) => (
                             <tr key={t.nomor}>
                                 <td className="px-6 py-3">
-                                    <Link
-                                        href={`/admin/tiket/${t.nomor}`}
-                                        className="font-[family-name:var(--font-mono)] text-[13px] font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline"
-                                    >
-                                        #{t.nomor}
-                                    </Link>
+                                    {canTiket ? (
+                                        <Link
+                                            href={`/admin/tiket/${t.nomor}`}
+                                            className="font-[family-name:var(--font-mono)] text-[13px] font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline"
+                                        >
+                                            #{t.nomor}
+                                        </Link>
+                                    ) : (
+                                        <span className="font-[family-name:var(--font-mono)] text-[13px] font-semibold text-[var(--adm-text)]">
+                                            #{t.nomor}
+                                        </span>
+                                    )}
                                     <div className="mt-0.5 max-w-[300px] truncate text-[13px] text-[var(--adm-text-2)]">{t.judul}</div>
                                 </td>
                                 <td className="px-3 py-3 text-[13px] text-[var(--adm-text-2)]">

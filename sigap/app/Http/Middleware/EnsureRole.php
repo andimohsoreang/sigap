@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\UserRole;
 use App\Services\AuditService;
+use App\Services\AuthService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -80,7 +81,7 @@ class EnsureRole
             $request->session()->regenerateToken();
         }
 
-        $message = 'Akun Anda dinonaktifkan. Hubungi admin Contact Center.';
+        $message = AuthService::DEACTIVATED_MESSAGE;
 
         if ($this->wantsJson($request)) {
             return response()->json(['authenticated' => false, 'error' => $message], 403);
@@ -119,7 +120,7 @@ class EnsureRole
             return redirect()->route('warga.portal');
         }
 
-        // Peran lain (mis. pegawai) tidak memiliki area — langsung 403.
+        // Peran tanpa area sendiri: langsung 403.
         abort(403, $message);
     }
 }

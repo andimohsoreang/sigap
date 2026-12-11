@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AdminLayout, { Pill } from '@/layouts/admin-layout';
 import { router, useForm } from '@inertiajs/react';
-import { Check, KeyRound, Mail, MoreHorizontal, Pencil, Power, Trash2, UserPlus, X } from 'lucide-react';
+import { Check, Copy, KeyRound, Mail, MoreHorizontal, Pencil, Power, RotateCcw, Trash2, UserPen, UserPlus, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 interface Admin {
@@ -20,6 +20,10 @@ interface Admin {
     wilayah: string;
     unit_id: number | null;
     unit: string | null;
+    /** false bila unit kerjanya sudah dinonaktifkan (tidak ada di pilihan unit). */
+    unit_aktif: boolean;
+    /** Pekerjaan terbuka yang dipegang: dialihkan saat akun dinonaktifkan. */
+    pekerjaan_terbuka: OpenWork;
     role: string | null;
     role_value: string | null;
     status: string;
@@ -40,6 +44,12 @@ interface Admin {
     };
 }
 
+interface OpenWork {
+    chat: number;
+    rujukan: number;
+    tiket: number;
+}
+
 interface UnitOption {
     id: number;
     name: string;
@@ -53,6 +63,8 @@ interface Props {
     katalog: CatalogItem[];
     /** Akses bawaan Admin Kawasan (dipakai bila unit kerja belum diatur). */
     bawaan_peran: Grants;
+    /** Kata sandi sementara hasil atur ulang; hanya dikirim sekali. */
+    sandi_sementara?: { id: number; nama: string; sandi: string } | null;
 }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -63,6 +75,13 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 
 const NO_UNIT = 'none';
+/** Pilihan "kembalikan ke antrean" saat menonaktifkan admin yang masih memegang pekerjaan. */
+const QUEUE = 'antrean';
+
+const workTotal = (w: OpenWork) => w.chat + w.rujukan + w.tiket;
+
+const workSummary = (w: OpenWork) =>
+    [w.chat && `${w.chat} chat`, w.rujukan && `${w.rujukan} rujukan`, w.tiket && `${w.tiket} tiket`].filter(Boolean).join(', ');
 
 /** Penjelasan singkat tiap peran di formulir (sejak 31-10-2026 akses tidak dibatasi kawasan). */
 const ROLE_HINT: Record<string, string> = {
@@ -70,10 +89,19 @@ const ROLE_HINT: Record<string, string> = {
     super_admin: 'Semua fitur, termasuk Daftar Admin, Unit Kerja, dan pengaturan hak akses.',
 };
 
-export default function Admins({ admins, roles, units, katalog, bawaan_peran: bawaanPeran }: Props) {
+export default function Admins({ admins, roles, units, katalog, bawaan_peran: bawaanPeran, sandi_sementara: sandiSementara }: Props) {
     const [aksesFor, setAksesFor] = useState<Admin | null>(null);
     const [statusFor, setStatusFor] = useState<Admin | null>(null);
     const [deleteFor, setDeleteFor] = useState<Admin | null>(null);
+    const [editFor, setEditFor] = useState<Admin | null>(null);
+    const [resetFor, setResetFor] = useState<Admin | null>(null);
+    const [replacement, setReplacement] = useState('');
+    const [replacementError, setReplacementError] = useState<string | undefined>();
+    // Kata sandi sementara tampil sekali; ditutup = tidak bisa dilihat lagi.
+    const [dismissedSandi, setDismissedSandi] = useState<string | null>(null);
+    const [copied, setCopied] = useState(false);
+    const shownSandi = sandiSementara && sandiSementara.sandi !== dismissedSandi ? sandiSementara : null;
+    const edit = useForm({ name: '', nip: '', role: '' });
     const [busy, setBusy] = useState(false);
     const [aksesError, setAksesError] = useState<string | undefined>();
     const [open, setOpen] = useState(false);
@@ -180,14 +208,20 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-56">
+                                <DropdownMenuItem onSelect={() => openEdit(a)}>
+                                    <UserPen className="h-4 w-4" aria-hidden="true" /> Ubah data
+                                </DropdownMenuItem>
                                 <DropdownMenuItem disabled={a.akses.sumber === 'semua'} onSelect={() => openAkses(a)}>
                                     <KeyRound className="h-4 w-4" aria-hidden="true" />
                                     {a.akses.sumber === 'semua' ? 'Super Admin: semua fitur' : 'Atur hak akses'}
                                 </DropdownMenuItem>
                                 {!a.saya && (
                                     <>
+                                        <DropdownMenuItem onSelect={() => setResetFor(a)}>
+                                            <RotateCcw className="h-4 w-4" aria-hidden="true" /> Atur ulang kata sandi
+                                        </DropdownMenuItem>
                                         <DropdownMenuSeparator />
-                                        <DropdownMenuItem onSelect={() => setStatusFor(a)}>
+                                        <DropdownMenuItem onSelect={() => openStatus(a)}>
                                             <Power className="h-4 w-4" aria-hidden="true" />
                                             {aktif ? 'Nonaktifkan akun' : 'Aktifkan kembali'}
                                         </DropdownMenuItem>
@@ -212,6 +246,36 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
         setAksesFor(a);
     };
 
+    const openEdit = (a: Admin) => {
+        edit.clearErrors();
+        edit.setData({ name: a.nama, nip: a.nip ?? '', role: a.role_value ?? '' });
+        setEditFor(a);
+    };
+
+    const saveEdit = (e: FormEvent) => {
+        e.preventDefault();
+        if (!editFor) return;
+        edit.put(`/admin/petugas/${editFor.id}`, { preserveScroll: true, onSuccess: () => setEditFor(null) });
+    };
+
+    const resetPassword = () => {
+        if (!resetFor) return;
+        setBusy(true);
+        setCopied(false);
+        router.put(`/admin/petugas/${resetFor.id}/sandi`, {}, { preserveScroll: true, onFinish: () => (setBusy(false), setResetFor(null)) });
+    };
+
+    const copySandi = () => {
+        if (!shownSandi) return;
+        void navigator.clipboard?.writeText(shownSandi.sandi).then(() => setCopied(true));
+    };
+
+    const openStatus = (a: Admin) => {
+        setReplacement('');
+        setReplacementError(undefined);
+        setStatusFor(a);
+    };
+
     const saveAkses = (mode: string, fitur: Grants, cakupan: TicketScope) => {
         if (!aksesFor) return;
         setBusy(true);
@@ -227,13 +291,28 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
         );
     };
 
+    // Penonaktifan: pekerjaan terbuka wajib dialihkan ke petugas aktif lain atau ke antrean.
+    const deactivating = statusFor?.status === 'Aktif';
+    const openWork = deactivating && statusFor ? statusFor.pekerjaan_terbuka : null;
+    const needsReplacement = openWork !== null && workTotal(openWork) > 0;
+    const replacementOptions = admins.filter((a) => a.status === 'Aktif' && a.id !== statusFor?.id);
+
     const toggleStatus = () => {
         if (!statusFor) return;
+        if (needsReplacement && !replacement) {
+            setReplacementError('Pilih petugas pengganti, atau kembalikan pekerjaan ke antrean.');
+            return;
+        }
         setBusy(true);
         router.put(
             `/admin/petugas/${statusFor.id}/status`,
-            { aktif: statusFor.status !== 'Aktif' },
-            { preserveScroll: true, onFinish: () => (setBusy(false), setStatusFor(null)) },
+            { aktif: !deactivating, ...(needsReplacement ? { pengganti: replacement } : {}) },
+            {
+                preserveScroll: true,
+                onSuccess: () => setStatusFor(null),
+                onError: (errors) => setReplacementError(errors.pengganti ?? 'Status belum tersimpan.'),
+                onFinish: () => setBusy(false),
+            },
         );
     };
 
@@ -382,10 +461,38 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
                         </DialogTitle>
                         <DialogDescription>
                             {statusFor?.status === 'Aktif'
-                                ? 'Akun langsung keluar dari semua perangkat dan tidak bisa masuk lagi. Tiket, chat, dan rujukan yang pernah ditangani tetap tercatat atas namanya. Akun dapat diaktifkan kembali kapan saja.'
+                                ? 'Akun langsung keluar dari semua perangkat dan tidak bisa masuk lagi. Riwayat yang pernah ditangani tetap tercatat atas namanya. Akun dapat diaktifkan kembali kapan saja.'
                                 : 'Akun dapat masuk lagi dengan kata sandi lamanya, dengan hak akses seperti sebelum dinonaktifkan.'}
                         </DialogDescription>
                     </DialogHeader>
+                    {needsReplacement && openWork && (
+                        <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                            <p>
+                                Masih memegang <strong>{workSummary(openWork)}</strong> yang belum selesai. Pilih siapa yang melanjutkannya.
+                            </p>
+                            <Select
+                                value={replacement}
+                                onValueChange={(v) => {
+                                    setReplacement(v);
+                                    setReplacementError(undefined);
+                                }}
+                            >
+                                <SelectTrigger aria-label="Petugas pengganti" className="bg-[var(--acd-surface,#fff)]">
+                                    <SelectValue placeholder="Pilih petugas pengganti" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={QUEUE}>Kembalikan ke antrean (tanpa penanggung jawab)</SelectItem>
+                                    {replacementOptions.map((a) => (
+                                        <SelectItem key={a.id} value={String(a.id)}>
+                                            {a.nama}
+                                            {a.unit ? ` · ${a.unit}` : ''}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            {replacementError && <p className="text-xs font-semibold text-[var(--adm-danger)]">{replacementError}</p>}
+                        </div>
+                    )}
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setStatusFor(null)}>
                             Batal
@@ -416,7 +523,7 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
                                 <Button
                                     variant="destructive"
                                     onClick={() => {
-                                        setStatusFor(deleteFor);
+                                        openStatus(deleteFor);
                                         setDeleteFor(null);
                                     }}
                                 >
@@ -431,6 +538,102 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <Dialog open={editFor !== null} onOpenChange={(v) => !v && setEditFor(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Ubah data {editFor?.nama}</DialogTitle>
+                        <DialogDescription>Email, unit kerja, dan hak akses diubah langsung di tabel.</DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={saveEdit} className="space-y-4">
+                        <Field label="Nama lengkap" required error={edit.errors.name}>
+                            <Input value={edit.data.name} onChange={(e) => edit.setData('name', e.target.value)} autoFocus />
+                        </Field>
+                        <Field label="NIP / ID pegawai" required error={edit.errors.nip} hint="Dipakai untuk masuk ke panel admin.">
+                            <Input value={edit.data.nip} onChange={(e) => edit.setData('nip', e.target.value)} />
+                        </Field>
+                        <Field
+                            label="Peran"
+                            required
+                            error={edit.errors.role}
+                            hint={
+                                editFor?.saya && editFor.role_value === 'super_admin'
+                                    ? 'Anda tidak bisa menurunkan peran Anda sendiri.'
+                                    : ROLE_HINT[edit.data.role]
+                            }
+                        >
+                            <Select
+                                value={edit.data.role}
+                                onValueChange={(v) => edit.setData('role', v)}
+                                disabled={editFor?.saya && editFor.role_value === 'super_admin'}
+                            >
+                                <SelectTrigger aria-label="Peran">
+                                    <SelectValue placeholder="Pilih peran" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {roles.map((r) => (
+                                        <SelectItem key={r.value} value={r.value}>
+                                            {r.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </Field>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setEditFor(null)}>
+                                Batal
+                            </Button>
+                            <Button type="submit" disabled={edit.processing}>
+                                Simpan perubahan
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={resetFor !== null} onOpenChange={(v) => !v && setResetFor(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Atur ulang kata sandi {resetFor?.nama}?</DialogTitle>
+                        <DialogDescription>
+                            Sistem membuat kata sandi sementara yang hanya ditampilkan sekali kepada Anda. Kata sandi lama tidak berlaku lagi dan akun
+                            langsung keluar dari semua perangkat. Sampaikan kata sandi sementara secara langsung, bukan lewat chat.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setResetFor(null)}>
+                            Batal
+                        </Button>
+                        <Button disabled={busy} onClick={resetPassword}>
+                            Atur ulang
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={shownSandi !== null} onOpenChange={(v) => !v && shownSandi && setDismissedSandi(shownSandi.sandi)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Kata sandi sementara {shownSandi?.nama}</DialogTitle>
+                        <DialogDescription>
+                            Catat sekarang. Kata sandi ini tidak akan ditampilkan lagi setelah jendela ini ditutup. Minta petugas menggantinya di
+                            Pengaturan, tab Profil saya, setelah masuk.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="flex items-center gap-2">
+                        <code className="flex-1 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-primary-soft)] px-3 py-2 font-mono text-base tracking-wide select-all">
+                            {shownSandi?.sandi}
+                        </code>
+                        <Button type="button" variant="outline" onClick={copySandi} aria-label="Salin kata sandi">
+                            {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+                            {copied ? 'Tersalin' : 'Salin'}
+                        </Button>
+                    </div>
+                    <DialogFooter>
+                        <Button onClick={() => shownSandi && setDismissedSandi(shownSandi.sandi)}>Sudah saya catat</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AdminLayout>
     );
 }
@@ -439,11 +642,14 @@ function UnitSelect({
     value,
     onChange,
     units,
+    inactive = null,
     label = 'Unit kerja',
 }: {
     value: string;
     onChange: (v: string) => void;
     units: UnitOption[];
+    /** Unit nonaktif yang masih dipakai petugas: tampil, tetapi tidak bisa dipilih ulang. */
+    inactive?: { id: number; name: string } | null;
     label?: string;
 }) {
     return (
@@ -452,6 +658,11 @@ function UnitSelect({
                 <SelectValue placeholder="Pilih unit" />
             </SelectTrigger>
             <SelectContent>
+                {inactive && (
+                    <SelectItem value={String(inactive.id)} disabled>
+                        {inactive.name}
+                    </SelectItem>
+                )}
                 <SelectItem value={NO_UNIT}>Tanpa unit</SelectItem>
                 {units.map((u) => (
                     <SelectItem key={u.id} value={String(u.id)}>
@@ -476,9 +687,23 @@ function UnitCell({ admin, units }: { admin: Admin; units: UnitOption[] }) {
         );
     };
 
+    // Unit nonaktif tidak ada di pilihan: tampilkan namanya dengan label nonaktif.
+    const inactiveUnit = admin.unit_id && !admin.unit_aktif ? { id: admin.unit_id, name: `${admin.unit ?? 'Unit'} (nonaktif)` } : null;
+
     return (
         <div className={saving ? 'pointer-events-none min-w-44 opacity-60' : 'min-w-44'}>
-            <UnitSelect value={admin.unit_id ? String(admin.unit_id) : NO_UNIT} onChange={save} units={units} label={`Unit kerja ${admin.nama}`} />
+            <UnitSelect
+                value={admin.unit_id ? String(admin.unit_id) : NO_UNIT}
+                onChange={save}
+                units={units}
+                inactive={inactiveUnit}
+                label={`Unit kerja ${admin.nama}`}
+            />
+            {admin.akses.sumber === 'khusus' && (
+                <p className="mt-1 max-w-52 text-[11px] leading-snug text-[var(--adm-text-3)]">
+                    Hak akses diatur khusus: mengganti unit tidak mengubah fiturnya.
+                </p>
+            )}
         </div>
     );
 }

@@ -6,24 +6,22 @@ use App\Models\Portal;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Cek ketersediaan portal tujuan. Portal yang tidak dapat diakses tidak
- * ditawarkan ke warga; percakapan diteruskan ke petugas sebagai gantinya.
+ * Cek ketersediaan portal tujuan. Hasilnya hanya informasi untuk petugas
+ * dan warga: tautan portal tetap ditawarkan walau tidak dapat diakses.
  *
- * Status < 500 dianggap tersedia (403/401 berarti server hidup tapi butuh
- * login). Kegagalan jaringan atau 5xx = tidak tersedia.
+ * - 2xx/3xx, 401, 403, dan 4xx lain = server hidup (mis. butuh login).
+ * - 404/410 = halaman layanan sudah tidak ada → tidak dapat diakses.
+ * - 5xx, waktu habis, atau galat jaringan = tidak dapat diakses.
  */
 class PortalHealthCheck
 {
+    /** Status yang berarti alamat halaman layanan sudah tidak berlaku. */
+    private const GONE = [404, 410];
+
+    /** Cek lalu simpan hasilnya ke katalog. */
     public function check(Portal $portal): bool
     {
-        $status = null;
-        try {
-            $status = Http::timeout(8)->connectTimeout(5)->withHeaders(['User-Agent' => 'ContactCenter-PortalCheck/1.0'])
-                ->get($portal->destination())->status();
-            $reachable = $status < 500;
-        } catch (\Throwable) {
-            $reachable = false;
-        }
+        [$reachable, $status] = $this->probe($portal);
 
         $portal->forceFill([
             'is_reachable' => $reachable,
@@ -32,5 +30,22 @@ class PortalHealthCheck
         ])->save();
 
         return $reachable;
+    }
+
+    /**
+     * Cek tanpa menyimpan.
+     *
+     * @return array{0: bool, 1: int|null} [dapat diakses, status HTTP]
+     */
+    public function probe(Portal $portal): array
+    {
+        try {
+            $status = Http::timeout(8)->connectTimeout(5)->withHeaders(['User-Agent' => 'ContactCenter-PortalCheck/1.0'])
+                ->get($portal->destination())->status();
+        } catch (\Throwable) {
+            return [false, null];
+        }
+
+        return [$status < 500 && ! in_array($status, self::GONE, true), $status];
     }
 }

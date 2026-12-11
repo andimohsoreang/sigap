@@ -54,6 +54,8 @@ class ChatConversation extends Model
         'ai_summary',
         'reference',
         'contact',
+        'resume_contact',
+        'reopened_at',
         'assigned_to',
         'outcome',
         'closed_at',
@@ -73,6 +75,9 @@ class ChatConversation extends Model
             'closed_at' => 'datetime',
             // Kontak warga (WhatsApp/surel) = data pribadi: disimpan terenkripsi.
             'contact' => 'encrypted',
+            // Kontak untuk "Lanjutkan chat dari HP lain"; tidak dikosongkan saat dibuka lagi.
+            'resume_contact' => 'encrypted',
+            'reopened_at' => 'datetime',
         ];
     }
 

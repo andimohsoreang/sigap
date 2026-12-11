@@ -11,6 +11,7 @@ import {
     Headset,
     KeyRound,
     Landmark,
+    Search,
     Ticket,
 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
@@ -543,6 +544,14 @@ export function SystemNotice({ message, onSatisfy }: { message: ChatMessage; onS
                 ) : (
                     <span className="mt-1 block font-semibold">Tautan ini sudah tidak berlaku. Minta tautan baru ke petugas.</span>
                 ))}
+            {message.jenis === 'tiket_terbit' && message.tiket?.url && (
+                <Link
+                    href={message.tiket.url}
+                    className="bg-primary mt-2 flex items-center justify-center gap-1.5 rounded-md px-3 py-2.5 text-[13px] font-semibold text-white hover:opacity-90"
+                >
+                    <Search className="h-4 w-4" aria-hidden="true" /> Lacak tiket
+                </Link>
+            )}
             {message.jenis === 'survei' && message.tiket?.url && (
                 <Link
                     href={message.tiket.url}
@@ -622,27 +631,44 @@ export function PortalCard({ portal, referral }: { portal: PortalCardInfo; refer
                 <a href={referral.url} className="bg-primary block px-2.5 py-1.5 text-center text-[12px] font-semibold text-white hover:opacity-90">
                     Buka pengantar &amp; langkahnya
                 </a>
-            ) : portal.tersedia ? (
-                <a
-                    href={portal.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary flex items-center justify-center gap-1 border-t border-[var(--tcd-border,oklch(0.967_0.003_264.542))] px-2.5 py-1.5 text-[12px] font-semibold hover:underline"
-                >
-                    {portal.tombol} <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    <span className="sr-only">(membuka tab baru)</span>
-                </a>
             ) : (
-                <p className="border-t border-[var(--tcd-border,oklch(0.967_0.003_264.542))] px-2.5 py-1.5 text-center text-[11px] text-[var(--tcd-warning,oklch(0.555_0.163_48.998))]">
-                    Portal sedang tidak dapat diakses.
-                </p>
+                // Tautan selalu ditawarkan; status cek terakhir hanya catatan.
+                <>
+                    <a
+                        href={portal.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary flex items-center justify-center gap-1 border-t border-[var(--tcd-border,oklch(0.967_0.003_264.542))] px-2.5 py-1.5 text-[12px] font-semibold hover:underline"
+                    >
+                        {portal.tombol} <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        <span className="sr-only">(membuka tab baru)</span>
+                    </a>
+                    {!portal.tersedia && (
+                        <p className="px-2.5 pb-1.5 text-center text-[11px] text-[var(--tcd-text-2,oklch(0.446_0.03_256.802))]">
+                            Cek otomatis terakhir belum dapat menjangkau portal ini.
+                        </p>
+                    )}
+                </>
             )}
         </div>
     );
 }
 
-/** Kontak untuk dihubungi petugas di luar jam layanan. */
-export function ContactForm({ reference, onSaved }: { reference: string | null; onSaved: (reply: ChatMessage[], state: Assistant) => void }) {
+/**
+ * Kontak WhatsApp/surel: untuk dihubungi petugas di luar jam layanan, dan
+ * (bersama nomor referensi) untuk melanjutkan chat di HP lain.
+ */
+export function ContactForm({
+    reference,
+    onSaved,
+    note = 'Kontak hanya dipakai petugas untuk menindaklanjuti percakapan ini.',
+    onCancel,
+}: {
+    reference: string | null;
+    onSaved: (reply: ChatMessage[], state: Assistant) => void;
+    note?: string;
+    onCancel?: () => void;
+}) {
     const [value, setValue] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -692,15 +718,22 @@ export function ContactForm({ reference, onSaved }: { reference: string | null; 
                 <button type="submit" disabled={busy} className="bg-primary rounded-lg px-3 text-xs font-bold text-white disabled:opacity-60">
                     {busy ? 'Menyimpan…' : 'Simpan'}
                 </button>
+                {onCancel && (
+                    <button
+                        type="button"
+                        onClick={onCancel}
+                        className="rounded-lg px-2 text-xs text-[var(--tcd-warning,oklch(0.414_0.112_45.904))] hover:bg-[var(--tcd-surface,#fff)]/60"
+                    >
+                        Batal
+                    </button>
+                )}
             </div>
             {error && (
                 <p role="alert" className="text-xs text-[var(--tcd-danger,oklch(0.586_0.253_17.585))]">
                     {error}
                 </p>
             )}
-            <p className="text-[11px] text-[var(--tcd-warning,oklch(0.414_0.112_45.904))]">
-                Kontak hanya dipakai petugas untuk menindaklanjuti percakapan ini.
-            </p>
+            <p className="text-[11px] text-[var(--tcd-warning,oklch(0.414_0.112_45.904))]">{note}</p>
         </form>
     );
 }

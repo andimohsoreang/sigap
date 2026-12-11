@@ -45,6 +45,8 @@ interface Article {
     status_dasar: StatusDasar | null;
     diganti_oleh: string | null;
     review_overdue: boolean;
+    /** Catatan peninjau saat artikel dikembalikan ke draf. */
+    review_note: string | null;
     used_count: number;
     helpful_rate: number | null;
     from_document: boolean;
@@ -66,7 +68,7 @@ interface Probe {
 
 interface Props {
     articles: Article[];
-    stats: { terbit: number; ditinjau: number; draf: number; lewat_tinjau: number };
+    stats: { terbit: number; ditinjau: number; draf: number; lewat_tinjau: number; sumber_menunggu: number };
     categories: string[];
     unanswered: Unanswered[];
     probe: Probe | null;
@@ -165,6 +167,7 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
                             .filter(Boolean)
                             .join(' · ') || 'Sumber belum diisi'}
                         {row.original.from_document && ' · dari dokumen'}
+                        {row.original.review_note && <span className="ml-1 font-semibold text-[var(--adm-warning,#9a6400)]">· perlu diperbaiki</span>}
                         {row.original.source_url && (
                             <a
                                 href={row.original.source_url}
@@ -285,10 +288,10 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
             subtitle="Sumber jawaban asisten AI: artikel berstatus Terbit, ditambah kutipan langsung dari situs dan berkas resmi di Sumber Resmi."
             actions={
                 <div className="flex flex-wrap gap-2">
-                    {canPublish && stats.ditinjau > 0 && (
+                    {canPublish && stats.ditinjau + stats.sumber_menunggu > 0 && (
                         <Button size="sm" asChild>
                             <Link href="/admin/pengetahuan/tinjau">
-                                <ListChecks className="h-4 w-4" /> Tinjau berurutan ({stats.ditinjau})
+                                <ListChecks className="h-4 w-4" /> Tinjau berurutan ({stats.ditinjau + stats.sumber_menunggu})
                             </Link>
                         </Button>
                     )}
@@ -325,7 +328,7 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
             {!canEdit && (
                 <p className="mb-6 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
                     Anda dapat membaca artikel{canPublish ? ' dan menerbitkan artikel yang menunggu tinjauan' : ''}. Menulis dan mengubah artikel
-                    butuh akses Kelola dari Super Admin.
+                    butuh akses Kelola Basis Pengetahuan.
                 </p>
             )}
             {canEdit && !canPublish && (
@@ -355,6 +358,15 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
                             disabled={!canEdit}
                             className="grid flex-1 grid-cols-1 content-start gap-4 overflow-y-auto px-6 py-5 md:grid-cols-3"
                         >
+                            {editing?.review_note && (
+                                <div
+                                    className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 md:col-span-3"
+                                    role="note"
+                                >
+                                    <p className="font-semibold">Catatan peninjau: perlu diperbaiki</p>
+                                    <p className="mt-0.5 whitespace-pre-line">{editing.review_note}</p>
+                                </div>
+                            )}
                             <Field label="Judul (pertanyaan warga)" required error={form.errors.title} className="md:col-span-3">
                                 <Input
                                     value={form.data.title}

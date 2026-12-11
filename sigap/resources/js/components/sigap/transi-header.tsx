@@ -14,7 +14,6 @@ const NAV: { key: TaraNav; label: string; href: string }[] = [
     { key: 'lacak', label: 'Lacak Tiket', href: '/lacak' },
     { key: 'katalog', label: 'Katalog Pengaduan', href: '/katalog' },
     { key: 'peta', label: 'Peta Wilayah', href: '/peta' },
-    { key: 'panduan', label: 'Panduan', href: '/panduan' },
 ];
 
 export default function TransiHeader({

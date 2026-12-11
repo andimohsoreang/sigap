@@ -6,7 +6,6 @@ use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Modules\ContactCenter\ChatService;
 use App\Modules\ContactCenter\ServiceHours;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -15,8 +14,6 @@ use Illuminate\Support\Str;
  */
 final class Handoff
 {
-    private const REFERENCE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-
     public function __construct(
         private readonly ChatService $chat,
         private readonly ServiceHours $hours,
@@ -42,7 +39,7 @@ final class Handoff
             'handoff_at' => now(),
             'handoff_reason' => $reason,
             'ai_summary' => $summary ?? $this->fallbackSummary($conversation),
-            'reference' => $conversation->reference ?? $this->newReference(),
+            'reference' => $conversation->reference ?? $this->chat->newReference(),
         ])->save();
 
         $reference = $conversation->reference;
@@ -70,18 +67,5 @@ final class Handoff
             ->value('body');
 
         return 'Warga menulis: '.Str::limit((string) $last, 300);
-    }
-
-    private function newReference(): string
-    {
-        do {
-            $suffix = '';
-            for ($i = 0; $i < 4; $i++) {
-                $suffix .= self::REFERENCE_ALPHABET[random_int(0, strlen(self::REFERENCE_ALPHABET) - 1)];
-            }
-            $reference = 'REF-'.Carbon::now('Asia/Jakarta')->format('ymd').'-'.$suffix;
-        } while (ChatConversation::query()->where('reference', $reference)->exists());
-
-        return $reference;
     }
 }

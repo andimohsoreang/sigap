@@ -30,26 +30,56 @@ interface Option {
     province?: string | null;
 }
 
-interface Props {
-    categories: Option[];
+/** Data akun warga yang sedang login (NIK sudah tersamar). */
+interface Akun {
+    nik: string | null;
+    nama: string;
+    email: string | null;
+    telepon: string | null;
 }
 
-/** Tenggat mengikuti Pedoman Layanan (SlaCalculator). */
+interface Props {
+    categories: Option[];
+    akun?: Akun | null;
+    /** Kanal internal dibuka di Pengaturan; bila ditutup, tautannya disembunyikan. */
+    internal_aktif?: boolean;
+}
+
+/** Tenggat mengikuti TicketImpact (respons awal dalam jam, penyelesaian dalam hari kerja). */
 const IMPACTS = [
-    { value: 'rendah', label: 'Rendah', sla: 'Ditanggapi paling lambat 5 hari, selesai 14 hari kerja.' },
-    { value: 'sedang', label: 'Sedang', sla: 'Ditanggapi paling lambat 5 hari, selesai 14 hari kerja.' },
-    { value: 'tinggi', label: 'Tinggi', sla: 'Ditanggapi paling lambat 3×24 jam, selesai 7 hari kerja.' },
-    { value: 'kritis', label: 'Kritis', sla: 'Mengancam keselamatan: ditanggapi paling lambat 1×24 jam, selesai 3 hari kerja.' },
+    { value: 'rendah', label: 'Rendah', sla: 'Ditanggapi paling lambat 5×24 jam, selesai paling lama 14 hari kerja.' },
+    { value: 'sedang', label: 'Sedang', sla: 'Ditanggapi paling lambat 5×24 jam, selesai paling lama 14 hari kerja.' },
+    { value: 'tinggi', label: 'Tinggi', sla: 'Ditanggapi paling lambat 3×24 jam, selesai paling lama 7 hari kerja.' },
+    { value: 'kritis', label: 'Kritis', sla: 'Mengancam keselamatan: ditanggapi paling lambat 1×24 jam, selesai paling lama 3 hari kerja.' },
 ];
 
+/**
+ * Sesuai TicketResource (Lacak): siapa pun yang tahu nomor tiket Publik/Anonim
+ * dapat membaca judul dan uraiannya; tiket Rahasia butuh kode akses.
+ */
 const VISIBILITIES = [
-    { value: 'publik', label: 'Publik', desc: 'Nama Anda tidak disembunyikan.' },
-    { value: 'anonim', label: 'Anonim', desc: 'Nama Anda disembunyikan.' },
-    { value: 'rahasia', label: 'Rahasia', desc: 'Identitas dan laporan tidak tampil ke publik.' },
+    {
+        value: 'publik',
+        label: 'Publik',
+        desc: 'Nama tampil tersamar (mis. B*** S***). Judul dan uraian dapat dibaca siapa pun yang mengetahui nomor tiketnya.',
+    },
+    {
+        value: 'anonim',
+        label: 'Anonim',
+        desc: 'Nama tampil sebagai "Anonim". Judul dan uraian tetap dapat dibaca siapa pun yang mengetahui nomor tiketnya.',
+    },
+    {
+        value: 'rahasia',
+        label: 'Rahasia',
+        desc: 'Laporan hanya terbuka dengan nomor tiket dan kode akses. Kode tampil setelah laporan terkirim dan dikirim ke email Anda.',
+    },
 ];
 
 const NEXT_STEPS = [
-    { title: 'Nomor tiket langsung terbit', desc: 'Simpan nomornya untuk memantau laporan di Lacak Tiket.' },
+    {
+        title: 'Nomor tiket langsung terbit',
+        desc: 'Simpan nomornya untuk memantau laporan di Lacak Tiket. Laporan Rahasia juga mendapat kode akses.',
+    },
     { title: 'Petugas memverifikasi', desc: 'Laporan diperiksa petugas Contact Center lalu ditindaklanjuti.' },
     { title: 'Anda menerima kabar', desc: 'Setiap perubahan status dikirim ke email Anda, bila diisi.' },
 ];
@@ -69,15 +99,18 @@ const FIELD_ORDER: [string, string][] = [
     ['koordinat', 'Titik koordinat'],
     ['visibility', 'Privasi'],
     ['attachment', 'Lampiran'],
+    ['agree', 'Persetujuan'],
 ];
 
 /** Formulir pengaduan masyarakat bergaya TARA (tanpa login). */
-export default function FormulirPengaduan({ categories }: Props) {
+export default function FormulirPengaduan({ categories, akun = null, internal_aktif: internalAktif = true }: Props) {
+    // Warga yang login: NIK & nama diambil server dari akun (tidak diketik ulang).
+    const nikAkun = akun?.nik ?? null;
     const { data, setData, post, transform, processing, errors, progress, setError, clearErrors } = useForm({
         nik: '',
-        nama: '',
-        email: '',
-        telepon: '',
+        nama: akun?.nama ?? '',
+        email: akun?.email ?? '',
+        telepon: akun?.telepon ?? '',
         judul: '',
         uraian: '',
         koordinat: '',
@@ -163,32 +196,59 @@ export default function FormulirPengaduan({ categories }: Props) {
                     <RequiredNote />
                     <ErrorSummary errors={errors} order={FIELD_ORDER} />
 
-                    <Section step={1} title="Data pelapor" desc="NIK dipakai untuk verifikasi dan tidak pernah ditampilkan ke publik.">
+                    <Section
+                        step={1}
+                        title="Data pelapor"
+                        desc={
+                            akun
+                                ? 'Anda sedang masuk. Laporan ini tersimpan di akun Anda dan tampil di Portal Warga.'
+                                : 'NIK dipakai untuk verifikasi dan tidak pernah ditampilkan ke publik.'
+                        }
+                    >
                         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                            <Field label="NIK (KTP)" htmlFor="nik" required error={errors.nik} hint="16 digit angka sesuai KTP.">
-                                <input
-                                    id="nik"
-                                    name="nik"
-                                    value={data.nik}
-                                    onChange={(e) => setData('nik', e.target.value.replace(/\D/g, '').slice(0, 16))}
-                                    inputMode="numeric"
-                                    autoComplete="off"
-                                    maxLength={16}
-                                    placeholder="3273xxxxxxxxxxxx"
-                                    className={cn(inputClass, 'font-mono tracking-wider')}
-                                    {...fieldA11y('nik', errors.nik, true)}
-                                />
-                            </Field>
-                            <Field label="Nama Lengkap" htmlFor="nama" required error={errors.nama}>
+                            {nikAkun ? (
+                                <Field label="NIK (KTP)" htmlFor="nik" required error={errors.nik} hint="Diambil dari akun Anda.">
+                                    <input
+                                        id="nik"
+                                        value={nikAkun}
+                                        readOnly
+                                        className={cn(inputClass, 'bg-[var(--tcd-muted,#f1f4f7)] font-mono tracking-wider')}
+                                        {...fieldA11y('nik', errors.nik, true)}
+                                    />
+                                </Field>
+                            ) : (
+                                <Field label="NIK (KTP)" htmlFor="nik" required error={errors.nik} hint="16 digit angka sesuai KTP.">
+                                    <input
+                                        id="nik"
+                                        name="nik"
+                                        value={data.nik}
+                                        onChange={(e) => setData('nik', e.target.value.replace(/\D/g, '').slice(0, 16))}
+                                        inputMode="numeric"
+                                        autoComplete="off"
+                                        maxLength={16}
+                                        placeholder="3273xxxxxxxxxxxx"
+                                        className={cn(inputClass, 'font-mono tracking-wider')}
+                                        {...fieldA11y('nik', errors.nik, true)}
+                                    />
+                                </Field>
+                            )}
+                            <Field
+                                label="Nama Lengkap"
+                                htmlFor="nama"
+                                required
+                                error={errors.nama}
+                                hint={akun ? 'Diambil dari akun Anda.' : undefined}
+                            >
                                 <input
                                     id="nama"
                                     name="nama"
                                     value={data.nama}
                                     onChange={(e) => setData('nama', e.target.value)}
+                                    readOnly={Boolean(akun)}
                                     autoComplete="name"
                                     maxLength={150}
-                                    className={inputClass}
-                                    {...fieldA11y('nama', errors.nama)}
+                                    className={cn(inputClass, akun && 'bg-[var(--tcd-muted,#f1f4f7)]')}
+                                    {...fieldA11y('nama', errors.nama, Boolean(akun))}
                                 />
                             </Field>
                             <Field label="Email" htmlFor="email" error={errors.email} hint="Untuk menerima nomor tiket dan kabar perkembangan.">
@@ -404,7 +464,11 @@ export default function FormulirPengaduan({ categories }: Props) {
                         />
                     </Section>
 
-                    <section className="flex flex-col gap-5 rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-cream,#f7f3ee)] p-6 sm:p-8">
+                    <section
+                        id="agree"
+                        tabIndex={-1}
+                        className="flex flex-col gap-5 rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-cream,#f7f3ee)] p-6 outline-none sm:p-8"
+                    >
                         <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-relaxed text-[var(--tcd-text,#0f2233)]">
                             <input
                                 type="checkbox"
@@ -431,6 +495,7 @@ export default function FormulirPengaduan({ categories }: Props) {
                                 Contact Center.
                             </span>
                         </label>
+                        {errors.agree && <ErrorText id="agree-error">{errors.agree}</ErrorText>}
 
                         <RecaptchaNotice enabled={recaptcha.enabled} error={recaptcha.error ?? errors.recaptcha_token} />
 
@@ -478,18 +543,20 @@ export default function FormulirPengaduan({ categories }: Props) {
                         </button>
                     </section>
 
-                    <Link
-                        href="/pengaduan/internal"
-                        className="group flex items-center gap-3 rounded-[20px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-5 transition-colors hover:border-[var(--tcd-link,var(--t-navy))]"
-                    >
-                        <BriefcaseBusiness className="h-5 w-5 shrink-0 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
-                        <span className="text-sm text-[var(--tcd-text-2,#4a5868)]">
-                            Pegawai Kementerian?{' '}
-                            <span className="font-semibold text-[var(--tcd-link,var(--t-navy))] group-hover:underline">
-                                Gunakan formulir internal
+                    {internalAktif && (
+                        <Link
+                            href="/pengaduan/internal"
+                            className="group flex items-center gap-3 rounded-[20px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-5 transition-colors hover:border-[var(--tcd-link,var(--t-navy))]"
+                        >
+                            <BriefcaseBusiness className="h-5 w-5 shrink-0 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
+                            <span className="text-sm text-[var(--tcd-text-2,#4a5868)]">
+                                Pegawai Kementerian?{' '}
+                                <span className="font-semibold text-[var(--tcd-link,var(--t-navy))] group-hover:underline">
+                                    Gunakan formulir internal
+                                </span>
                             </span>
-                        </span>
-                    </Link>
+                        </Link>
+                    )}
                 </aside>
             </div>
         </TaraPage>

@@ -61,6 +61,8 @@ class SecurityHardeningTest extends TestCase
         ]);
 
         $this->post('/pengaduan/baru', [
+            'provinsi' => 'Jawa Barat',
+            'agree' => '1',
             'nik' => '3171010101010042',
             'nama' => 'Warga Recaptcha',
             'judul' => 'Uji recaptcha',
@@ -81,6 +83,8 @@ class SecurityHardeningTest extends TestCase
         ]);
 
         $this->from('/pengaduan/baru')->post('/pengaduan/baru', [
+            'provinsi' => 'Jawa Barat',
+            'agree' => '1',
             'nik' => '3171010101010043',
             'nama' => 'Warga Gagal',
             'judul' => 'Harus ditolak',
@@ -100,6 +104,8 @@ class SecurityHardeningTest extends TestCase
         ]);
 
         $this->from('/pengaduan/baru')->post('/pengaduan/baru', [
+            'provinsi' => 'Jawa Barat',
+            'agree' => '1',
             'nik' => '3171010101010044',
             'nama' => 'Warga Skor Rendah',
             'judul' => 'Skor rendah',
@@ -116,6 +122,8 @@ class SecurityHardeningTest extends TestCase
         config()->set('services.recaptcha.secret', null);
 
         $this->post('/pengaduan/baru', [
+            'provinsi' => 'Jawa Barat',
+            'agree' => '1',
             'nik' => '3171010101010045',
             'nama' => 'Warga Dev',
             'judul' => 'Tanpa recaptcha',

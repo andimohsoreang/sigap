@@ -145,7 +145,8 @@ class KnowledgeDocumentTest extends TestCase
         // Kutipan tetap dibuat walau AI mati; usulan artikel menyusul.
         $this->assertSame('siap', $document->status);
         $this->assertSame([], $document->proposals);
-        $this->assertStringContainsString('dapat dikutip asisten', (string) $document->error);
+        $this->assertStringContainsString('Usulan artikel belum dapat dibuat', (string) $document->error);
+        $this->assertFalse($document->source->isApproved(), 'kutipan berkas menunggu persetujuan peninjau');
         $this->assertSame(1, $document->source->passages()->count());
 
         $this->app->bind(LlmClient::class, fn () => new FakeLlmClient);

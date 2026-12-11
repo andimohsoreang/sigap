@@ -17,7 +17,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Master Unit Kerja (PRD-UNIT-KERJA F1) — Super Admin saja. Unit yang belum
+ * Master Unit Kerja (PRD-UNIT-KERJA F1), khusus Super Admin. Unit yang belum
  * dipakai boleh dihapus; unit yang punya sub-unit, petugas, atau tiket hanya
  * dinonaktifkan agar riwayat tiket dan akun petugas tetap merujuk unitnya.
  */
@@ -30,7 +30,9 @@ class UnitController extends Controller
         $this->authorize('manageAdmins', User::class);
 
         $units = Unit::query()
-            ->withCount(['users as petugas' => fn ($q) => $q->where('is_active', true)])
+            // Satu aturan hitung dengan penghalang hapus: semua akun yang
+            // terhubung, termasuk yang nonaktif.
+            ->withCount(['users as petugas', 'users as petugas_aktif' => fn ($q) => $q->where('is_active', true)])
             ->orderBy('sort')
             ->orderBy('name')
             ->get();
@@ -52,6 +54,7 @@ class UnitController extends Controller
                     'sort' => $unit->sort,
                     'depth' => $depth,
                     'petugas' => (int) $unit->petugas,
+                    'petugas_aktif' => (int) $unit->petugas_aktif,
                     'anak' => count($byParent[$unit->id] ?? []),
                     'blokir_hapus' => $blockers[$unit->id] ?? null,
                     // Fitur bawaan admin di unit ini; null = mengikuti akses bawaan peran.

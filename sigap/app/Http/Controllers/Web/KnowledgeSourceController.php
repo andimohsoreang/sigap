@@ -23,6 +23,10 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * Sumber Resmi: situs Kementerian Transmigrasi dan berkas unggahan yang
  * dikutip langsung oleh asisten AI, lengkap dengan alamat/halaman asalnya.
  * Situs diambil ulang tiap pekan; sumber bisa dinonaktifkan kapan saja.
+ *
+ * Aturan dua orang: sumber baru (situs yang ditambahkan atau berkas yang
+ * diunggah) baru dikutip asisten setelah disetujui pemegang fitur Terbitkan
+ * Pengetahuan, sama seperti artikel.
  */
 class KnowledgeSourceController extends Controller
 {
@@ -36,7 +40,7 @@ class KnowledgeSourceController extends Controller
     {
         $this->requireFeature(Feature::Pengetahuan, Level::Lihat);
 
-        $sources = KnowledgeSource::query()->with('document:id,path')->orderBy('kind')->orderBy('name')->get();
+        $sources = KnowledgeSource::query()->with(['document:id,path', 'approver:id,name'])->orderBy('kind')->orderBy('name')->get();
         $selected = $request->integer('sumber') ? $sources->firstWhere('id', $request->integer('sumber')) : null;
 
         return Inertia::render('admin/pengetahuan-sumber', [
@@ -54,8 +58,26 @@ class KnowledgeSourceController extends Controller
             'probe' => $this->probe((string) $request->query('uji', '')),
             'allowed_hosts' => config('services.knowledge.allowed_hosts'),
             'can_delete' => $request->user()->canFeature(Feature::TerbitkanPengetahuan, Level::Kelola),
+            'can_approve' => $request->user()->canFeature(Feature::TerbitkanPengetahuan, Level::Kelola),
             'can_edit' => $request->user()->canFeature(Feature::Pengetahuan, Level::Kelola),
         ]);
+    }
+
+    /** POST /admin/pengetahuan/sumber/{source}/setujui — kutipannya mulai dipakai asisten AI. */
+    public function approve(Request $request, KnowledgeSource $source): RedirectResponse
+    {
+        $this->requireFeature(Feature::TerbitkanPengetahuan, Level::Kelola);
+
+        if ($source->isApproved()) {
+            return back()->with('error', 'Sumber ini sudah disetujui.');
+        }
+
+        $source->forceFill(['approved_at' => now(), 'approved_by' => $request->user()->id])->save();
+        $this->audit->safe('knowledge.source_approved', $source, "Sumber Resmi \"{$source->name}\" disetujui untuk dikutip asisten AI.");
+
+        return back()->with('success', $source->is_active
+            ? 'Sumber disetujui. Kutipannya mulai dipakai asisten AI.'
+            : 'Sumber disetujui. Aktifkan sumber agar kutipannya dipakai asisten AI.');
     }
 
     public function store(Request $request): RedirectResponse
@@ -91,7 +113,7 @@ class KnowledgeSourceController extends Controller
         $this->audit->safe('knowledge.source_added', $source, "Sumber Resmi \"{$source->name}\" ({$url}) ditambahkan.");
 
         return redirect("/admin/pengetahuan/sumber?sumber={$source->id}")
-            ->with('success', 'Sumber ditambahkan. Isinya sedang diambil.');
+            ->with('success', 'Sumber ditambahkan dan isinya sedang diambil. Kutipannya dipakai asisten setelah disetujui peninjau.');
     }
 
     public function update(Request $request, KnowledgeSource $source): RedirectResponse
@@ -186,6 +208,8 @@ class KnowledgeSourceController extends Controller
             'berkas_url' => $s->isSite() ? null : "/admin/pengetahuan/dokumen/{$s->knowledge_document_id}/berkas",
             'dokumen_id' => $s->knowledge_document_id,
             'aktif' => $s->is_active,
+            'disetujui' => $s->isApproved(),
+            'disetujui_oleh' => $s->approver?->name,
             'ikuti_tautan' => $s->follow_links,
             'tampil_berkas' => $s->public_file,
             'status' => $s->status,

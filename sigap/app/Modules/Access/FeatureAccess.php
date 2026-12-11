@@ -16,8 +16,8 @@ use App\Models\User;
  *    Admin Kawasan sebelum checklist ini ada, sehingga tidak ada akses yang
  *    berubah sampai Super Admin mencentang ulang.
  *
- * Super Admin selalu memiliki semua fitur pada tingkat tertinggi; warga dan
- * pegawai tidak memiliki fitur panel apa pun.
+ * Super Admin selalu memiliki semua fitur pada tingkat tertinggi; warga tidak
+ * memiliki fitur panel apa pun.
  */
 final class FeatureAccess
 {

@@ -8,8 +8,10 @@ use App\Modules\Access\FeatureAccess;
 use App\Modules\Access\Level;
 use App\Notifications\AturUlangSandi;
 use App\Notifications\VerifikasiEmail;
+use App\Notifications\VerifikasiEmailBaru;
 use App\Support\Nik;
 use Database\Factories\UserFactory;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -87,7 +89,23 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify(new VerifikasiEmail);
+        $this->notify($this->pending_email ? new VerifikasiEmailBaru : new VerifikasiEmail);
+    }
+
+    /** Selama ganti email menunggu verifikasi, tautan dibuat untuk alamat baru. */
+    public function getEmailForVerification(): string
+    {
+        return (string) ($this->pending_email ?: $this->email);
+    }
+
+    /** Surel verifikasi ke alamat baru (bila ada); surel lain tetap ke email aktif. */
+    public function routeNotificationForMail(mixed $notification = null): ?string
+    {
+        if ($notification instanceof VerifyEmail && $this->pending_email) {
+            return $this->pending_email;
+        }
+
+        return $this->email;
     }
 
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void

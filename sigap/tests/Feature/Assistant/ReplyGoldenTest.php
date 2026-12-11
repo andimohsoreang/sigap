@@ -99,7 +99,7 @@ class ReplyGoldenTest extends TestCase
     private function golden(string $name, array $messages): void
     {
         if (ChatConversation::query()->doesntExist()) {
-            $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+            $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
         }
         $reply = null;
         foreach ($messages as $body) {
@@ -326,7 +326,7 @@ class ReplyGoldenTest extends TestCase
     public function test_menunggu_petugas_dijawab(): void
     {
         $this->model(['perlu_petugas' => true, 'alasan_petugas' => 'diminta']);
-        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Saya mau bicara dengan petugas saja'])->assertCreated();
         $this->model(['jawaban' => 'Daftar di dinas kabupaten/kota [1].', 'sumber' => [1]]);
         $this->golden('menunggu_petugas_dijawab', ['Sambil menunggu, bagaimana cara daftar program transmigrasi?']);
@@ -335,7 +335,7 @@ class ReplyGoldenTest extends TestCase
     public function test_menunggu_petugas_tanda_terima(): void
     {
         $this->model(['perlu_petugas' => true, 'alasan_petugas' => 'diminta']);
-        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Saya mau bicara dengan petugas saja'])->assertCreated();
         $this->golden('menunggu_petugas_tanda_terima', ['baik']);
     }
@@ -343,7 +343,7 @@ class ReplyGoldenTest extends TestCase
     public function test_menunggu_petugas_angka_tanpa_dasar(): void
     {
         $this->model(['perlu_petugas' => true, 'alasan_petugas' => 'diminta']);
-        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Saya mau bicara dengan petugas saja'])->assertCreated();
         $this->model(['jawaban' => 'Usia 19 - 49 tahun [1].', 'sumber' => [1]]);
         $this->golden('menunggu_petugas_angka_tanpa_dasar', ['Sambil menunggu, berapa batas usia daftar program transmigrasi?']);

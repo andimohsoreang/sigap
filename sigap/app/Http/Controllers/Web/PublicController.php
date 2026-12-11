@@ -116,19 +116,24 @@ class PublicController extends Controller
                 $request->user(),
                 ['category', 'region', 'channel', 'histories', 'replies'],
                 $kode,
+                allowInternal: true,
             );
 
-            $ticket = $model ? (new TicketResource($model))->resolve() : false;
-
-            if ($model !== null && is_array($ticket)) {
-                $ticket['sudah_disurvei'] = $model->survey()->exists();
-                $ticket['boleh_survei'] = SurveyService::canFill($model, $request->user());
-            }
+            $ticket = match (true) {
+                $model === null => false,
+                (bool) $model->is_internal => self::internalSummary($model),
+                default => (new TicketResource($model))->resolve() + [
+                    'sudah_disurvei' => $model->survey()->exists(),
+                    'boleh_survei' => SurveyService::canFill($model, $request->user()),
+                    'alasan_tolak' => self::rejectionReason($model),
+                ],
+            };
         }
 
         return Inertia::render('public/lacak', [
             'query' => $ticketNo,
-            // Nomor format lama butuh kode akses bagi tamu (anti-enumerasi).
+            // Kode akses: wajib bagi tamu untuk nomor format lama, tiket
+            // Rahasia, dan laporan internal pegawai (anti-enumerasi).
             'kode' => $kode,
             'butuh_kode' => Ticket::isLegacyNo($ticketNo),
             'ticket' => $ticket,
@@ -136,6 +141,64 @@ class PublicController extends Controller
                 fn ($s) => [$s->value => $s->label()]
             ),
         ]);
+    }
+
+    /**
+     * Laporan internal pegawai di Lacak (dibuka dengan kode akses): hanya
+     * status, tenggat, unit penangan, dan riwayat status. Tanpa uraian,
+     * lokasi, identitas pelapor, maupun tanggapan.
+     *
+     * @return array<string, mixed>
+     */
+    private static function internalSummary(Ticket $ticket): array
+    {
+        return [
+            'nomor' => $ticket->ticket_no,
+            'judul' => 'Laporan internal pegawai',
+            'deskripsi' => '',
+            'status' => $ticket->status?->value,
+            'prioritas' => $ticket->priority?->value,
+            'impact' => $ticket->impact?->value,
+            'kategori' => null,
+            'kawasan' => null,
+            'pelapor' => null,
+            'unit_penangan' => $ticket->unit_id ? $ticket->unit?->name : null,
+            'created_at' => $ticket->created_at?->toIso8601String(),
+            'tenggat_sla' => $ticket->sla_due_at?->toIso8601String(),
+            'is_internal' => true,
+            'riwayat' => $ticket->histories->map(fn ($h) => [
+                'dari' => $h->from_status,
+                'ke' => $h->to_status,
+                'pada' => $h->created_at?->toIso8601String(),
+            ])->values()->all(),
+            'tanggapan' => [],
+            'alasan_tolak' => self::rejectionReason($ticket),
+        ];
+    }
+
+    /**
+     * Alasan penolakan yang boleh dilihat pelapor: tanggapan publik petugas
+     * terakhir sejak tiket ditolak. Catatan status tetap internal dan tidak
+     * pernah ditampilkan.
+     */
+    private static function rejectionReason(Ticket $ticket): ?string
+    {
+        if ($ticket->status !== TicketStatus::Ditolak) {
+            return null;
+        }
+
+        $rejectedAt = $ticket->histories
+            ->where('to_status', TicketStatus::Ditolak->value)
+            ->max('created_at');
+
+        $reply = $ticket->replies
+            ->where('is_public', true)
+            ->filter(fn ($r) => $r->author_id !== null && $r->author_id !== $ticket->reporter_id)
+            ->filter(fn ($r) => $rejectedAt === null || ($r->created_at !== null && $r->created_at->gte($rejectedAt)))
+            ->sortByDesc('created_at')
+            ->first();
+
+        return $reply?->body;
     }
 
     /**
@@ -148,7 +211,7 @@ class PublicController extends Controller
         $model = $this->tickets->findForPublicLookup($ticket, $request->user(), ['category', 'channel', 'unit'], $kode);
 
         if ($model === null) {
-            return redirect()->route('lacak')->with('error', 'Tiket tidak ditemukan atau bukan tiket publik.');
+            return redirect()->route('lacak')->with('error', 'Tiket tidak ditemukan. Untuk laporan Rahasia atau nomor format lama, buka survei dengan kode akses dari surel tanda terima.');
         }
 
         $bolehIsi = SurveyService::canFill($model, $request->user());
@@ -167,9 +230,11 @@ class PublicController extends Controller
                 'selesai' => $model->resolved_at?->toIso8601String(),
                 'status' => $model->status->value,
             ],
-            'kode' => Ticket::isLegacyNo($model->ticket_no) ? $kode : null,
+            'kode' => $model->needsAccessCode() ? $kode : null,
             'sudah_disurvei' => $model->survey()->exists(),
             'boleh_isi' => $bolehIsi,
+            // Tiket milik akun: survei hanya dari akun yang sama dengan saat melapor.
+            'masuk_akun_lain' => ! $bolehIsi && $request->user() !== null,
             'kuesioner' => SurveyQuestionnaire::forPage(),
         ]);
     }
@@ -199,7 +264,7 @@ class PublicController extends Controller
         return redirect()
             ->route('lacak.show', array_filter([
                 'ticket' => $ticket->ticket_no,
-                'kode' => Ticket::isLegacyNo($ticket->ticket_no) ? $request->accessCode() : null,
+                'kode' => $ticket->needsAccessCode() ? $request->accessCode() : null,
             ]))
             ->with('success', $ticket->review_reason === Ticket::REVIEW_REQUESTED
                 ? 'Terima kasih! Penilaian Anda kami terima dan permintaan tinjau ulang sudah diteruskan ke petugas.'

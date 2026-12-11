@@ -65,13 +65,21 @@ class KnowledgeSourceTest extends TestCase
             .'<h3>PENDAFTARAN</h3><p>Pelayanan pendaftaran dilaksanakan di Kantor Desa/Kelurahan domisili pendaftar atau di dinas kabupaten/kota.</p>';
     }
 
+    /** Situs yang sudah disetujui peninjau (kutipannya boleh dipakai asisten). */
     private function site(array $attributes = []): KnowledgeSource
     {
-        return KnowledgeSource::create($attributes + [
+        return $this->approved(KnowledgeSource::create($attributes + [
             'kind' => KnowledgeSource::KIND_SITE,
             'name' => 'SIBARDUKTRANS — Tata Cara',
             'url' => self::PAGE,
-        ]);
+        ]));
+    }
+
+    private function approved(KnowledgeSource $source): KnowledgeSource
+    {
+        $source->forceFill(['approved_at' => now()])->save();
+
+        return $source;
     }
 
     public function test_only_official_hosts_are_allowed(): void
@@ -204,7 +212,7 @@ class KnowledgeSourceTest extends TestCase
         $source = $this->site();
         app(SourceIngestor::class)->sync($source);
 
-        $this->postJson('/chat/mulai', ['nama' => 'Pak Darto'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Pak Darto', 'provinsi' => 'Papua'])->assertCreated();
         $response = $this->postJson('/chat/pesan', ['body' => 'Berapa batas usia calon transmigran?'])->assertCreated();
 
         $response->assertJsonPath('balasan.0.jenis', 'jawaban')
@@ -232,7 +240,7 @@ class KnowledgeSourceTest extends TestCase
         ]);
         // Sumber ketiga merayapi halaman yang sama dengan sumber pertama.
         foreach ([self::PAGE, 'https://www.transmigrasi.go.id/layanan/persyaratan-transmigrasi/', self::PAGE] as $i => $url) {
-            app(SourceIngestor::class)->sync(KnowledgeSource::create(['kind' => 'situs', 'name' => "Sumber {$i}", 'url' => $url]));
+            app(SourceIngestor::class)->sync($this->approved(KnowledgeSource::create(['kind' => 'situs', 'name' => "Sumber {$i}", 'url' => $url])));
         }
     }
 
@@ -291,7 +299,7 @@ class KnowledgeSourceTest extends TestCase
         // Model hanya menandai beda sumber; label "belum diketahui" → sistem tetap meneruskan ke petugas.
         $model = $this->conflictModel(['jawaban' => 'Menurut SIBARDUKTRANS 19–53 tahun [1]. Menurut halaman Persyaratan 19–49 tahun [2].', 'sumber' => [1, 2], 'beda_sumber' => true, 'perlu_petugas' => false]);
 
-        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri', 'provinsi' => 'Papua'])->assertCreated();
         $reply = $this->postJson('/chat/pesan', ['body' => 'Berapa batas usia ikut transmigrasi?'])->assertCreated();
 
         $reply->assertJsonPath('balasan.0.jenis', 'jawaban')
@@ -313,7 +321,7 @@ class KnowledgeSourceTest extends TestCase
         $this->twoConflictingSites();
         $this->conflictModel(['jawaban' => 'Menurut SIBARDUKTRANS 19–53 tahun [1]. Menurut halaman Persyaratan 19–49 tahun [2].', 'sumber' => [1, 2], 'beda_sumber' => true, 'perlu_petugas' => true, 'alasan_petugas' => 'sumber_berbeda']);
 
-        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Berapa batas usia ikut transmigrasi?'])
             ->assertCreated()
             ->assertJsonPath('balasan.0.jenis', 'jawaban')
@@ -329,7 +337,7 @@ class KnowledgeSourceTest extends TestCase
         $this->labelConflictingSites();
         $model = $this->conflictModel(['jawaban' => 'Batas usia 19–53 tahun [1]. Ketentuan 19–49 tahun [2] adalah aturan lama yang sudah diganti.', 'sumber' => [1, 2], 'beda_sumber' => true, 'perlu_petugas' => false]);
 
-        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri', 'provinsi' => 'Papua'])->assertCreated();
         $reply = $this->postJson('/chat/pesan', ['body' => 'Berapa batas usia ikut transmigrasi?'])->assertCreated();
 
         $reply->assertJsonPath('balasan.0.jenis', 'jawaban')
@@ -367,7 +375,7 @@ class KnowledgeSourceTest extends TestCase
         // Angka 49 ada di sumber LAIN, bukan di sumber yang dikutip.
         $this->citingFiftyThreeSource('Syarat usia 19–49 tahun [:no].');
 
-        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri', 'provinsi' => 'Papua'])->assertCreated();
         $reply = $this->postJson('/chat/pesan', ['body' => 'Berapa batas usia ikut transmigrasi?'])->assertCreated();
 
         $this->assertNotContains('jawaban', $reply->json('balasan.*.jenis'));
@@ -384,7 +392,7 @@ class KnowledgeSourceTest extends TestCase
         $this->twoConflictingSites();
         $this->citingFiftyThreeSource('Ketentuannya usia 19 - 53 tahun [:no]; usia 50 tahun Anda termasuk di dalamnya menurut ketentuan umum.');
 
-        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Umur 50 tahun, berapa batas usia ikut transmigrasi?'])
             ->assertCreated()
             ->assertJsonPath('balasan.0.jenis', 'jawaban');
@@ -401,7 +409,7 @@ class KnowledgeSourceTest extends TestCase
         Portal::query()->create(['code' => 'contoh', 'name' => 'Portal Contoh', 'url' => 'https://www.transmigrasi.go.id/', 'audience' => Portal::AUDIENCE_PUBLIC, 'purpose' => 'Layanan dengan batas usia 77 tahun', 'is_active' => true]);
         $this->citingFiftyThreeSource('Batas usia 19–53 tahun [:no], atau 77 tahun menurut Portal Contoh.');
 
-        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri', 'provinsi' => 'Papua'])->assertCreated();
         $reply = $this->postJson('/chat/pesan', ['body' => 'Berapa batas usia ikut transmigrasi?'])->assertCreated();
 
         $this->assertNotContains('jawaban', $reply->json('balasan.*.jenis'));
@@ -414,7 +422,7 @@ class KnowledgeSourceTest extends TestCase
         $this->twoConflictingSites();
         $this->citingFiftyThreeSource('Syarat usia 19–49 tahun [:no].', ['jenis' => 'aduan', 'ringkasan' => 'Warga ditolak mendaftar karena usia.']);
 
-        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Bu Sri', 'provinsi' => 'Papua'])->assertCreated();
         $reply = $this->postJson('/chat/pesan', ['body' => 'Berapa batas usia ikut transmigrasi?'])->assertCreated();
 
         $this->assertNotContains('jawaban', $reply->json('balasan.*.jenis'));
@@ -465,7 +473,7 @@ class KnowledgeSourceTest extends TestCase
             }
         });
 
-        $this->postJson('/chat/mulai', ['nama' => 'Pak Darto'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Pak Darto', 'provinsi' => 'Papua'])->assertCreated();
         $reply = $this->postJson('/chat/pesan', ['body' => 'Umur saya 50 tahun, masih bisa ikut?'])->assertCreated();
 
         $reply->assertJsonPath('balasan.0.jenis', 'jawaban')
@@ -537,6 +545,14 @@ class KnowledgeSourceTest extends TestCase
         $passage = $source->passages()->firstOrFail();
         $this->assertSame('Syarat Pendaftaran', $passage->heading);
         $this->assertStringContainsString('Kartu Keluarga', $passage->body);
+
+        // Belum disetujui peninjau: belum dikutip asisten dan berkas belum terbuka untuk publik.
+        $this->assertFalse($source->isApproved());
+        $this->assertEmpty(app(KnowledgeRetriever::class)->passages('syarat pendaftaran kartu keluarga'));
+        $this->assertNull($passage->link());
+        $this->actingAs($this->admin)->post("/admin/pengetahuan/sumber/{$source->id}/setujui")->assertSessionHas('success');
+        $passage = $passage->fresh();
+        $this->assertNotEmpty(app(KnowledgeRetriever::class)->passages('syarat pendaftaran kartu keluarga'));
         $this->assertSame("/sumber/berkas/{$source->id}", $passage->link());
 
         auth()->logout();

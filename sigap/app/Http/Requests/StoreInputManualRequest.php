@@ -14,6 +14,18 @@ use Illuminate\Validation\Rule;
  */
 class StoreInputManualRequest extends FormRequest
 {
+    /** Label sumber laporan untuk riwayat tiket (sama dengan SOURCE_LABEL di admin-format.ts). */
+    public const SOURCE_LABELS = [
+        'tatap_muka' => 'Datang langsung',
+        'call_center' => 'Telepon call center',
+        'surat' => 'Surat / pos',
+        'live_chat' => 'Live chat Contact Center',
+        'instagram' => 'Instagram',
+        'x' => 'X / Twitter',
+        'facebook' => 'Facebook',
+        'tiktok' => 'TikTok',
+    ];
+
     public function authorize(): bool
     {
         return true;
@@ -36,14 +48,14 @@ class StoreInputManualRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'sumber_laporan' => ['required', Rule::in([
-                'tatap_muka', 'call_center', 'surat', 'instagram', 'x', 'facebook', 'tiktok', 'live_chat',
-            ])],
+            'sumber_laporan' => ['required', Rule::in(array_keys(self::SOURCE_LABELS))],
             // Tiket dari percakapan contact center (nomor tiket dikirim balik ke chat).
             'percakapan_id' => ['nullable', 'integer', 'exists:chat_conversations,id'],
             'nik' => ['nullable', 'digits:16'],
             'nama' => ['required', 'string', 'max:150'],
             'telepon' => ['nullable', 'string', 'max:30'],
+            // Surel pelapor (opsional): pelapor menerima nomor tiket, kode akses, dan perkembangannya.
+            'email' => ['nullable', 'string', 'email:rfc', 'max:150'],
             'tautan' => ['nullable', 'url:http,https', 'max:500'],
             'judul' => ['required', 'string', 'max:255'],
             'uraian' => ['required', 'string', 'min:10'],
@@ -86,11 +98,13 @@ class StoreInputManualRequest extends FormRequest
             'reporter_name' => $data['nama'],
             'reporter_nik' => $data['nik'] ?? null,
             'reporter_phone' => $data['telepon'] ?? null,
+            'reporter_email' => filled($data['email'] ?? null) ? mb_strtolower(trim($data['email'])) : null,
             'source' => $data['sumber_laporan'],
             'source_url' => $data['tautan'] ?? null,
             // Admin penerima SELALU akun yang login (nilai kiriman klien diabaikan).
             'received_by' => $actor->name,
             'actor_id' => $actor->id,
+            'history_note' => "Dicatat oleh {$actor->name} dari ".(self::SOURCE_LABELS[$data['sumber_laporan']] ?? $data['sumber_laporan']).'.',
         ];
     }
 }

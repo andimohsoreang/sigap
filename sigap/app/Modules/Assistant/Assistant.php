@@ -149,7 +149,13 @@ final class Assistant
         return $this->handoff->to($conversation, $reason, $summary, $notice);
     }
 
-    /** Percakapan yang sudah ditutup dibuka lagi saat warga menulis pesan baru. */
+    /**
+     * Percakapan yang sudah ditutup dibuka lagi saat warga menulis pesan baru.
+     * Sesi baru mulai bersih (hasil, serah, kontak minta dihubungi, konfirmasi
+     * data), tetapi tautan tiket tetap ada agar panel tiket dan undangan survei
+     * saat tiket selesai masih sampai ke chat ini, dan nomor referensi tetap
+     * berlaku untuk melanjutkan di perangkat lain.
+     */
     public function reopenIfClosed(ChatConversation $conversation): void
     {
         if (! $conversation->isClosed()) {
@@ -164,9 +170,10 @@ final class Assistant
             'handoff_at' => null,
             'handoff_reason' => null,
             'ai_summary' => null,
-            'reference' => null,
             'assigned_to' => null,
-            'ticket_id' => null,
+            'contact' => null,
+            'data_verified_at' => null,
+            'reopened_at' => now(),
         ])->save();
     }
 

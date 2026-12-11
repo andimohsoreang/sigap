@@ -12,6 +12,7 @@ use App\Http\Controllers\Web\KnowledgeDocumentController;
 use App\Http\Controllers\Web\KnowledgeSourceController;
 use App\Http\Controllers\Web\LupaSandiController;
 use App\Http\Controllers\Web\MasukController;
+use App\Http\Controllers\Web\NotifikasiController;
 use App\Http\Controllers\Web\PengaduanFormController;
 use App\Http\Controllers\Web\PortalController;
 use App\Http\Controllers\Web\PublicController;
@@ -132,6 +133,7 @@ Route::post('/rujukan/{token}/bantuan', [ReferralPublicController::class, 'help'
 Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->group(function () {
     Route::get('/', [AdminController::class, 'matriks'])->name('admin.dashboard');
     Route::get('/matriks', [AdminController::class, 'matriks'])->name('admin.matriks');
+    Route::post('/notifikasi/dibaca', [NotifikasiController::class, 'markRead'])->name('admin.notifikasi.dibaca');
 
     Route::get('/tiket', [AdminController::class, 'tickets'])->name('admin.tiket');
     Route::get('/tiket/{ticket:ticket_no}', [AdminController::class, 'showTicket'])->name('admin.tiket.show');
@@ -192,6 +194,7 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::post('/pengetahuan/sumber/sinkron', [KnowledgeSourceController::class, 'syncAll'])->name('admin.pengetahuan.sumber.sinkron-semua');
     Route::put('/pengetahuan/sumber/{source}', [KnowledgeSourceController::class, 'update'])->name('admin.pengetahuan.sumber.update');
     Route::post('/pengetahuan/sumber/{source}/sinkron', [KnowledgeSourceController::class, 'sync'])->name('admin.pengetahuan.sumber.sinkron');
+    Route::post('/pengetahuan/sumber/{source}/setujui', [KnowledgeSourceController::class, 'approve'])->name('admin.pengetahuan.sumber.setujui');
     Route::delete('/pengetahuan/sumber/{source}', [KnowledgeSourceController::class, 'destroy'])->name('admin.pengetahuan.sumber.destroy');
     Route::post('/pengetahuan', [KnowledgeController::class, 'store'])->name('admin.pengetahuan.store');
     Route::put('/pengetahuan/{article}', [KnowledgeController::class, 'update'])->name('admin.pengetahuan.update');
@@ -213,6 +216,7 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::put('/pengaturan/kanal-publik', [AdminController::class, 'updateKanalPublik'])->name('admin.pengaturan.kanal-publik');
     Route::put('/profil', [AdminController::class, 'updateOwnProfile'])->name('admin.profil.update');
     Route::post('/kategori', [AdminController::class, 'storeCategory'])->name('admin.kategori.store');
+    Route::put('/kategori/{category}', [AdminController::class, 'updateCategory'])->name('admin.kategori.update');
     Route::delete('/kategori/{category}', [AdminController::class, 'destroyCategory'])->name('admin.kategori.destroy');
 
     // Khusus Super Admin, tidak dapat dicentang: Daftar Admin, Unit Kerja, hak akses.
@@ -220,6 +224,8 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::middleware('role:super_admin')->group(function () {
         Route::get('/petugas', [AdminController::class, 'admins'])->name('admin.petugas');
         Route::post('/petugas', [AdminController::class, 'storeAdmin'])->name('admin.petugas.store');
+        Route::put('/petugas/{petugas}', [AdminController::class, 'updateAdmin'])->whereNumber('petugas')->name('admin.petugas.update');
+        Route::put('/petugas/{petugas}/sandi', [AdminController::class, 'resetAdminPassword'])->whereNumber('petugas')->name('admin.petugas.sandi');
         Route::put('/petugas/{petugas}/email', [AdminController::class, 'updateAdminEmail'])->whereNumber('petugas')->name('admin.petugas.email');
         Route::put('/petugas/{petugas}/unit', [AdminController::class, 'updateAdminUnit'])->whereNumber('petugas')->name('admin.petugas.unit');
         Route::put('/petugas/{petugas}/status', [AdminController::class, 'updateAdminStatus'])->whereNumber('petugas')->name('admin.petugas.status');
@@ -253,6 +259,7 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
 Route::middleware(['auth', 'role:warga', 'portal.verified'])->prefix('portal-warga')->group(function () {
     Route::get('/', [WargaPortalController::class, 'index'])->name('warga.portal');
     Route::patch('/profil', [WargaPortalController::class, 'updateProfile'])->name('warga.profil.update');
+    Route::post('/tiket/sambungkan', [WargaPortalController::class, 'linkTickets'])->name('warga.tiket.sambungkan');
     Route::get('/tiket/{ticket:ticket_no}/lampiran', [WargaPortalController::class, 'attachment'])->name('warga.tiket.lampiran');
     Route::delete('/tiket/{ticket:ticket_no}', [WargaPortalController::class, 'destroyTicket'])->name('warga.tiket.destroy');
 });

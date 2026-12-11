@@ -35,7 +35,7 @@ class SurveiKepuasanSkmTest extends TestCase
 
     private function guestChat(): ChatConversation
     {
-        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Halo, mau tanya jadwal'])->assertCreated();
 
         return ChatConversation::query()->latest('id')->firstOrFail();
@@ -106,7 +106,7 @@ class SurveiKepuasanSkmTest extends TestCase
         $this->assertSame(['responden' => 1, 'puas' => 1, 'persen' => 100.0, 'rata' => 3.0], ChatSatisfaction::summary());
 
         // Petugas melihat jawaban warga di utas.
-        $this->actingAs($admin)->get("/admin/chat?percakapan={$conversation->id}")
+        $this->actingAs($admin)->get("/admin/chat?conversation={$conversation->id}")
             ->assertInertia(fn (Assert $page) => $page->where('active.messages', fn ($messages) => collect($messages)
                 ->contains(fn ($m) => ($m['kepuasan']['label'] ?? null) === 'Puas')));
     }
@@ -117,7 +117,7 @@ class SurveiKepuasanSkmTest extends TestCase
         $card = app(ChatService::class)->askSatisfaction($conversation);
 
         $this->flushSession();
-        $this->withCookies([])->postJson('/chat/mulai', ['nama' => 'Orang Lain'])->assertCreated();
+        $this->withCookies([])->postJson('/chat/mulai', ['nama' => 'Orang Lain', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson("/chat/kepuasan/{$card->id}", ['nilai' => 4])->assertNotFound();
     }
 
@@ -166,5 +166,47 @@ class SurveiKepuasanSkmTest extends TestCase
         // Status tiket di chat juga menawarkan survei selama belum diisi.
         $reply = app(TicketLookup::class)->reply($conversation, $ticket->ticket_no, null);
         $this->assertSame($ticket->surveyUrl(), $reply->meta['tiket']['survei']);
+    }
+
+    public function test_referral_closure_waits_for_success_before_asking_satisfaction(): void
+    {
+        $conversation = $this->guestChat();
+        $admin = User::factory()->admin(UserRole::SuperAdmin)->create();
+        $chat = app(ChatService::class);
+
+        $chat->close($conversation, 'rujuk_portal', $admin->id);
+        $this->assertNull($this->card($conversation));
+
+        // Modul rujukan memanggil ini saat rujukan dinyatakan berhasil.
+        $this->assertNotNull($chat->askSatisfaction($conversation));
+    }
+
+    public function test_reopened_chat_keeps_its_ticket_so_the_survey_invite_still_arrives(): void
+    {
+        $conversation = $this->guestChat();
+        $admin = User::factory()->admin(UserRole::SuperAdmin)->create();
+        $ticket = app(TicketService::class)->create([
+            'title' => 'Sertifikat belum terbit',
+            'description' => 'Sertifikat lahan belum terbit sejak 2019.',
+            'impact' => 'sedang',
+            'province' => 'Kalimantan Tengah',
+            'reporter_name' => 'Siti Aminah',
+        ]);
+        app(ChatService::class)->close($conversation, 'tiket', $admin->id, $ticket);
+
+        // Warga menulis lagi setelah tiket terbit: percakapan dibuka, tiket tetap terkait.
+        $this->postJson('/chat/pesan', ['body' => 'Terima kasih, Kak.'])->assertCreated();
+        $this->assertNull($conversation->fresh()->closed_at);
+        $this->assertSame($ticket->id, $conversation->fresh()->ticket_id);
+        $this->getJson('/chat/pesan')->assertJsonPath('panel.tiket.nomor', $ticket->ticket_no);
+
+        // Sesi baru tanpa tiket baru tetap ditanya kepuasan singkat saat diakhiri.
+        $this->postJson('/chat/akhiri')->assertOk()->assertJsonPath('balasan.1.jenis', ChatSatisfaction::KIND);
+        $this->assertNotSame('tiket', $conversation->fresh()->outcome);
+
+        app(TicketService::class)->changeStatus($ticket, TicketStatus::Diproses, $admin);
+        app(TicketService::class)->changeStatus($ticket->refresh(), TicketStatus::Selesai, $admin);
+
+        $this->assertTrue(ChatMessage::query()->where('conversation_id', $conversation->id)->where('meta->kind', 'survei')->exists());
     }
 }

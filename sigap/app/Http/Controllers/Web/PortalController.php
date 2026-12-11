@@ -17,7 +17,8 @@ use Inertia\Response;
 
 /**
  * Katalog Portal: portal Kementerian Transmigrasi yang dapat dirujuk AI dan
- * petugas. Semua admin dapat melihat; hanya Super Admin yang mengubah.
+ * petugas. Portal Lihat: melihat katalog dan mengecek tautan tanpa
+ * menyimpan hasilnya. Portal Kelola: mengubah katalog dan menyimpan hasil cek.
  */
 class PortalController extends Controller
 {
@@ -116,14 +117,24 @@ class PortalController extends Controller
         return $referrals > 0 ? "sudah dipakai untuk {$referrals} rujukan warga" : null;
     }
 
-    /** POST /admin/portal/{portal}/cek — cek tautan sekarang. */
-    public function check(Portal $portal): RedirectResponse
+    /**
+     * POST /admin/portal/{portal}/cek — cek tautan sekarang. Hasil hanya
+     * disimpan oleh pemegang Portal Kelola; dengan Lihat hasilnya ditampilkan
+     * saja. Status ini informasi: tautan portal tetap ditawarkan ke warga.
+     */
+    public function check(Request $request, Portal $portal): RedirectResponse
     {
         $this->requireFeature(Feature::Portal, Level::Lihat);
 
-        return $this->health->check($portal)
-            ? back()->with('success', "{$portal->name} dapat diakses.")
-            : back()->with('error', "{$portal->name} tidak dapat diakses. AI tidak akan merujuk warga ke portal ini sampai pulih.");
+        $save = $request->user()->canFeature(Feature::Portal, Level::Kelola);
+        [$reachable, $status] = $save ? [$this->health->check($portal), $portal->last_status] : $this->health->probe($portal);
+
+        $http = $status !== null ? " (HTTP {$status})" : '';
+        $note = $save ? '' : ' Hasil ini tidak disimpan.';
+
+        return $reachable
+            ? back()->with('success', "{$portal->name} dapat diakses{$http}.{$note}")
+            : back()->with('error', "{$portal->name} tidak dapat diakses{$http}. Periksa alamat halaman layanannya.{$note}");
     }
 
     /** @return array<string, mixed> */

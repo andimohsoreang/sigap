@@ -47,6 +47,13 @@ class VerifikasiEmailController extends Controller
     {
         $user = $request->user();
 
+        // Ganti email dari Portal Warga: tautan dikirim ke alamat baru.
+        if ($user->pending_email !== null) {
+            return $this->accounts->confirmPendingEmail($user)
+                ? redirect()->route('warga.portal')->with('success', 'Email baru Anda terverifikasi dan sekarang dipakai untuk akun ini.')
+                : redirect()->route('warga.portal')->with('error', 'Email baru sudah dipakai akun lain, jadi tidak bisa dipakai. Akun Anda tetap memakai email lama.');
+        }
+
         if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
             event(new Verified($user));
             $this->audit->safe('account.email_verified', $user, 'Surel akun terverifikasi.');
@@ -60,6 +67,12 @@ class VerifikasiEmailController extends Controller
     public function resend(Request $request): RedirectResponse
     {
         $user = $request->user();
+
+        if ($user->pending_email !== null) {
+            $this->accounts->sendVerification($user);
+
+            return back()->with('success', 'Tautan verifikasi baru sudah dikirim ke email baru Anda. Periksa juga folder Spam.');
+        }
 
         if ($user->hasVerifiedEmail()) {
             return redirect()->route('warga.portal');

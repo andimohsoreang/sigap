@@ -1,5 +1,5 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, ExternalLink, FileText, Globe, LoaderCircle, Plus, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, FileText, Globe, LoaderCircle, Plus, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 
 import { LegalBasisFields, legalBasisFrom, STATUS_DASAR_LABEL, type StatusDasar } from '@/components/sigap/legal-basis-fields';
@@ -21,6 +21,9 @@ interface SourceRow {
     berkas_url: string | null;
     dokumen_id: number | null;
     aktif: boolean;
+    /** Sudah disetujui peninjau; sebelum itu kutipannya tidak dipakai asisten. */
+    disetujui: boolean;
+    disetujui_oleh: string | null;
     ikuti_tautan: boolean;
     tampil_berkas: boolean;
     status: Status;
@@ -65,6 +68,8 @@ interface Props {
     probe: { question: string; results: ProbeHit[] } | null;
     allowed_hosts: string[];
     can_delete: boolean;
+    /** Fitur Terbitkan Pengetahuan: menyetujui sumber baru. */
+    can_approve: boolean;
     /** Fitur Basis Pengetahuan tingkat Kelola: tambah, ambil ulang, dan ubah sumber. */
     can_edit: boolean;
 }
@@ -77,6 +82,7 @@ export default function PengetahuanSumber({
     probe,
     allowed_hosts: allowedHosts,
     can_delete: canDelete,
+    can_approve: canApprove,
     can_edit: canEdit,
 }: Props) {
     const form = useForm<{ url: string; nama: string; ikuti_tautan: boolean }>({ url: '', nama: '', ikuti_tautan: false });
@@ -96,7 +102,9 @@ export default function PengetahuanSumber({
 
     const sites = sources.filter((s) => s.jenis === 'situs');
     const files = sources.filter((s) => s.jenis === 'berkas');
-    const totalPassages = sources.filter((s) => s.aktif).reduce((n, s) => n + s.jumlah_kutipan, 0);
+    const used = sources.filter((s) => s.aktif && s.disetujui);
+    const totalPassages = used.reduce((n, s) => n + s.jumlah_kutipan, 0);
+    const pending = sources.filter((s) => !s.disetujui).length;
 
     return (
         <AdminLayout
@@ -118,12 +126,19 @@ export default function PengetahuanSumber({
             <div className="mb-6 flex flex-wrap items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
                 <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                 <p className="min-w-0 flex-1">
-                    <strong>{totalPassages.toLocaleString('id-ID')} kutipan aktif</strong> dari {sources.filter((s) => s.aktif).length} sumber. Hanya
-                    situs <span className="font-semibold">{allowedHosts.join(', ')}</span> (dan subdomainnya) yang dapat didaftarkan. Situs diambil
-                    ulang otomatis tiap Senin dini hari; kutipan diganti hanya bila isinya berubah. Artikel Basis Pengetahuan yang sudah terbit tetap
-                    diutamakan.
+                    <strong>{totalPassages.toLocaleString('id-ID')} kutipan aktif</strong> dari {used.length} sumber. Hanya situs{' '}
+                    <span className="font-semibold">{allowedHosts.join(', ')}</span> (dan subdomainnya) yang dapat didaftarkan. Situs diambil ulang
+                    otomatis tiap Senin dini hari; kutipan diganti hanya bila isinya berubah. Artikel Basis Pengetahuan yang sudah terbit tetap
+                    diutamakan. Sumber baru dipakai asisten setelah disetujui peninjau.
                 </p>
             </div>
+
+            {pending > 0 && (
+                <p className="mb-6 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    {pending} sumber menunggu persetujuan peninjau dan belum dipakai asisten AI.
+                </p>
+            )}
 
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
                 <div className="space-y-6">
@@ -192,7 +207,7 @@ export default function PengetahuanSumber({
                 </div>
 
                 <div className="min-w-0 space-y-6">
-                    {selected && <SourceDetail source={selected} canDelete={canDelete} canEdit={canEdit} />}
+                    {selected && <SourceDetail source={selected} canDelete={canDelete} canApprove={canApprove} canEdit={canEdit} />}
                     <ProbeCard probe={probe} />
                 </div>
             </div>
@@ -245,11 +260,13 @@ function SourceList({
                                             {s.nama}
                                         </span>
                                         <span className="block text-xs text-gray-500">
-                                            {!s.aktif
-                                                ? 'Nonaktif'
-                                                : s.status === 'siap' || (s.status === 'gagal' && s.jumlah_kutipan > 0)
-                                                  ? `${s.jumlah_kutipan} kutipan · ${s.halaman} halaman${s.diambil ? ` · ${formatDate(s.diambil)}` : ''}`
-                                                  : STATUS_LABEL[s.status]}
+                                            {!s.disetujui && s.status !== 'antre' && s.status !== 'diproses'
+                                                ? `Menunggu persetujuan · ${s.jumlah_kutipan} kutipan`
+                                                : !s.aktif
+                                                  ? 'Nonaktif'
+                                                  : s.status === 'siap' || (s.status === 'gagal' && s.jumlah_kutipan > 0)
+                                                    ? `${s.jumlah_kutipan} kutipan · ${s.halaman} halaman${s.diambil ? ` · ${formatDate(s.diambil)}` : ''}`
+                                                    : STATUS_LABEL[s.status]}
                                         </span>
                                     </span>
                                 </button>
@@ -293,7 +310,7 @@ function LegalBasisForm({ source }: { source: Selected }) {
     );
 }
 
-function SourceDetail({ source, canDelete, canEdit }: { source: Selected; canDelete: boolean; canEdit: boolean }) {
+function SourceDetail({ source, canDelete, canApprove, canEdit }: { source: Selected; canDelete: boolean; canApprove: boolean; canEdit: boolean }) {
     const [confirmDelete, setConfirmDelete] = useState(false);
     useEffect(() => setConfirmDelete(false), [source.id]);
 
@@ -368,6 +385,23 @@ function SourceDetail({ source, canDelete, canEdit }: { source: Selected; canDel
                             ))}
                     </div>
                 </div>
+
+                {source.disetujui ? (
+                    source.disetujui_oleh && <p className="text-xs text-gray-500">Disetujui {source.disetujui_oleh}.</p>
+                ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                        <span>Menunggu persetujuan peninjau. Kutipannya belum dipakai asisten AI.</span>
+                        {canApprove && (
+                            <Button
+                                size="sm"
+                                disabled={working}
+                                onClick={() => router.post(`/admin/pengetahuan/sumber/${source.id}/setujui`, {}, { preserveScroll: true })}
+                            >
+                                <CheckCircle2 className="h-4 w-4" /> Setujui
+                            </Button>
+                        )}
+                    </div>
+                )}
 
                 {source.error && (
                     <p className="flex items-start gap-2 rounded-md bg-amber-50 p-3 text-xs text-amber-900">

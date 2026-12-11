@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Cache;
 /**
  * Sumber Resmi yang dikutip langsung oleh asisten AI: halaman situs
  * Kementerian Transmigrasi (diambil ulang berkala) atau berkas unggahan.
- * Hanya sumber aktif yang kutipannya dipakai.
+ * Hanya sumber yang aktif DAN sudah disetujui pemegang fitur Terbitkan
+ * Pengetahuan yang kutipannya dipakai (aturan dua orang, seperti artikel).
  */
 class KnowledgeSource extends Model
 {
@@ -57,6 +58,7 @@ class KnowledgeSource extends Model
             'used_count' => 'integer',
             'fetched_at' => 'datetime',
             'changed_at' => 'datetime',
+            'approved_at' => 'datetime',
         ];
     }
 
@@ -67,9 +69,25 @@ class KnowledgeSource extends Model
         static::deleted($forget);
     }
 
+    /** Kutipannya boleh dipakai asisten: aktif dan sudah disetujui. */
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('is_active', true);
+        return $query->where('is_active', true)->whereNotNull('approved_at');
+    }
+
+    public function scopeAwaitingApproval(Builder $query): Builder
+    {
+        return $query->whereNull('approved_at');
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->approved_at !== null;
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 
     public function passages(): HasMany
@@ -90,7 +108,7 @@ class KnowledgeSource extends Model
     /** Berkas unggahan yang boleh dibuka warga dari tautan sumber. */
     public function publicFileUrl(): ?string
     {
-        return $this->kind === self::KIND_FILE && $this->public_file && $this->is_active
+        return $this->kind === self::KIND_FILE && $this->public_file && $this->is_active && $this->isApproved()
             ? "/sumber/berkas/{$this->id}"
             : null;
     }

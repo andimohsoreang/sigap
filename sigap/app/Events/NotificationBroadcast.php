@@ -42,6 +42,8 @@ class NotificationBroadcast implements ShouldBroadcast, ShouldDispatchAfterCommi
     public function broadcastWith(): array
     {
         return [
+            // Id riwayat lonceng (tabel notifications), null bila tidak tersimpan.
+            'id' => $this->payload['id'] ?? null,
             'event' => $this->payload['event'] ?? 'notifikasi',
             'title' => $this->payload['title'] ?? 'Contact Center — Notifikasi',
             'body' => $this->payload['body'] ?? '',

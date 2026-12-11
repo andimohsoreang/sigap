@@ -11,6 +11,7 @@ use App\Modules\Access\Feature;
 use App\Modules\Access\Level;
 use App\Modules\Referral\ReferralService;
 use App\Services\AuditService;
+use App\Support\Search;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,10 +23,11 @@ use Inertia\Response;
 /**
  * Rujukan portal di panel admin: daftar kerja penanggung jawab.
  *
- * Semua admin dapat melihat & mencatat tindak lanjut (seperti Kotak Masuk),
- * tetapi menutup, mencatat berhasil atas nama warga, atau mengalihkan hanya
- * boleh oleh penanggung jawabnya atau Super Admin, agar tanggung jawab tidak
- * berpindah diam-diam.
+ * - Rujukan Lihat: hanya rujukan milik sendiri (daftar, detail, dan aksi).
+ * - Rujukan Kelola: semua rujukan, papan penanggung jawab, dan aksi atas
+ *   rujukan siapa pun.
+ * Aksi (catat, pesan ke warga, berhasil, alihkan, tutup) hanya untuk
+ * rujukan yang masih terbuka, agar tanggung jawab tidak berpindah diam-diam.
  */
 class ReferralController extends Controller
 {
@@ -41,13 +43,15 @@ class ReferralController extends Controller
         $this->requireFeature(Feature::Rujukan, Level::Lihat);
 
         $user = $request->user();
-        // Super admin memantau semua rujukan; petugas mulai dari rujukan miliknya.
-        $mine = $request->query('milik', $user->canFeature(Feature::Rujukan, Level::Kelola) ? 'semua' : 'saya') !== 'semua';
+        $canManage = $user->canFeature(Feature::Rujukan, Level::Kelola);
+        // Kelola memantau semua rujukan; tanpa Kelola selalu rujukan sendiri.
+        $mine = ! $canManage || $request->query('milik', 'semua') !== 'semua';
         $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'perlu_tindakan';
+        $search = trim(mb_substr((string) $request->query('q', ''), 0, 100));
 
         $scope = fn (): Builder => Referral::query()->when($mine, fn ($q) => $q->where('assigned_to', $user->id));
 
-        $list = $this->applyTab($scope(), $tab)
+        $list = $this->search($this->applyTab($scope(), $tab), $search)
             ->with(['portal:id,name', 'assignee:id,name', 'user:id,name'])
             ->orderByRaw("CASE WHEN status = 'butuh_bantuan' THEN 0 ELSE 1 END")
             ->orderBy('follow_up_due_at')
@@ -56,25 +60,30 @@ class ReferralController extends Controller
             ->get();
 
         $active = $request->filled('rujukan')
-            ? Referral::query()->where('code', $request->query('rujukan'))->first()
+            ? Referral::query()->where('code', $request->query('rujukan'))->when(! $canManage, fn ($q) => $q->where('assigned_to', $user->id))->first()
             : $list->first();
 
         return Inertia::render('admin/rujukan', [
             'tab' => $tab,
             'milik' => $mine ? 'saya' : 'semua',
+            'q' => $search,
             'tab_counts' => collect(self::TABS)->mapWithKeys(fn (string $t) => [$t => $this->applyTab($scope(), $t)->count()]),
             'referrals' => $list->map(fn (Referral $r) => $this->row($r))->values(),
             'active' => $active ? $this->detail($active, $user) : null,
             'kpi' => $this->kpi($scope()),
-            'board' => $user->canFeature(Feature::Rujukan, Level::Kelola) ? $this->board() : null,
+            'board' => $canManage ? $this->board() : null,
             'admins' => User::query()->where('is_active', true)->whereIn('role', UserRole::adminValues())->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
     public function note(Request $request, Referral $referral): RedirectResponse
     {
-        $this->requireFeature(Feature::Rujukan, Level::Lihat);
+        $this->authorizeOwner($request->user(), $referral);
         $data = $request->validate(['catatan' => ['required', 'string', 'min:3', 'max:1000']]);
+
+        if (! $referral->isOpen()) {
+            return back()->with('error', 'Rujukan sudah ditutup.');
+        }
 
         $this->referrals->note($referral, $request->user(), $data['catatan']);
 
@@ -83,8 +92,12 @@ class ReferralController extends Controller
 
     public function message(Request $request, Referral $referral): RedirectResponse
     {
-        $this->requireFeature(Feature::Rujukan, Level::Lihat);
+        $this->authorizeOwner($request->user(), $referral);
         $data = $request->validate(['pesan' => ['required', 'string', 'min:2', 'max:2000']]);
+
+        if (! $referral->isOpen()) {
+            return back()->with('error', 'Rujukan sudah ditutup.');
+        }
 
         if (! $this->referrals->message($referral, $request->user(), $data['pesan'])) {
             return back()->with('error', 'Rujukan ini tidak berasal dari chat. Hubungi warga lewat kontak yang tercatat.');
@@ -96,7 +109,7 @@ class ReferralController extends Controller
     public function confirm(Request $request, Referral $referral): RedirectResponse
     {
         $this->authorizeOwner($request->user(), $referral);
-        $data = $request->validate(['bukti' => ['required', 'string', 'min:3', 'max:100']]);
+        $data = $request->validate(['bukti' => ReferralService::PROOF_RULES], [], ['bukti' => $this->referrals->proofLabel($referral)]);
 
         if (! $referral->isOpen()) {
             return back()->with('error', 'Rujukan sudah ditutup.');
@@ -114,6 +127,10 @@ class ReferralController extends Controller
         $data = $request->validate([
             'admin_id' => ['required', Rule::exists('users', 'id')->where('is_active', true)->whereIn('role', UserRole::adminValues())],
         ]);
+
+        if (! $referral->isOpen()) {
+            return back()->with('error', 'Rujukan sudah ditutup.');
+        }
 
         $to = User::findOrFail($data['admin_id']);
         $this->referrals->reassign($referral, $request->user(), $to);
@@ -141,6 +158,20 @@ class ReferralController extends Controller
     {
         $this->requireFeature(Feature::Rujukan, Level::Lihat);
         abort_unless($user->canFeature(Feature::Rujukan, Level::Kelola) || $referral->assigned_to === $user->id, 403, 'Hanya penanggung jawab atau admin dengan akses Kelola Rujukan.');
+    }
+
+    /** Cari kode RJK, nama warga, atau nama portal di seluruh rujukan (bukan hanya 100 baris yang tampil). */
+    private function search(Builder $query, string $term): Builder
+    {
+        if ($term === '') {
+            return $query;
+        }
+        $like = '%'.Search::escape(mb_strtolower($term)).'%';
+        $match = "LIKE ? ESCAPE '!'";
+
+        return $query->where(fn (Builder $q) => Search::apply($q, ['code', 'citizen_name'], $term)
+            ->orWhereHas('user', fn (Builder $u) => $u->whereRaw("LOWER(name) {$match}", [$like]))
+            ->orWhereHas('portal', fn (Builder $p) => $p->whereRaw("LOWER(name) {$match}", [$like])));
     }
 
     private function applyTab(Builder $query, string $tab): Builder

@@ -36,7 +36,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * - Token tamu juga disimpan di cookie terenkripsi 30 hari (terpisah dari
  *   sesi 2 jam), jadi tamu yang kembali besoknya tetap melihat balasan
  *   petugas. Di perangkat lain, tamu dapat melanjutkan dengan nomor
- *   referensi + kontak yang ia tinggalkan.
+ *   referensi + kontak yang ia tinggalkan (kapan saja lewat POST /chat/kontak).
  * - Bila asisten AI aktif (`services.ai.enabled`), percakapan baru dijawab
  *   AI lebih dulu dan diteruskan ke petugas bila perlu.
  */
@@ -176,7 +176,11 @@ class ChatController extends Controller
         ]);
     }
 
-    /** POST /chat/kontak — kontak WhatsApp/surel untuk dihubungi petugas di luar jam layanan. */
+    /**
+     * POST /chat/kontak — kontak WhatsApp/surel. Di luar jam layanan dipakai
+     * petugas untuk menghubungi; kapan saja juga menjadi pasangan nomor
+     * referensi untuk "Lanjutkan chat dari HP lain".
+     */
     public function contact(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -190,17 +194,31 @@ class ChatController extends Controller
         ]);
 
         $conversation = $this->current($request, createForUser: false);
-        if (! $conversation || $conversation->handoff_at === null) {
-            return response()->json(['message' => 'Tidak ada percakapan yang menunggu petugas.'], 422);
+        if (! $conversation || (! $request->user() && ! $conversation->guest_name)) {
+            return response()->json(['message' => 'Mulai chat terlebih dahulu.', 'code' => 'identity_required'], 422);
         }
 
-        $conversation->forceFill(['contact' => trim($data['kontak'])])->save();
+        $contact = trim($data['kontak']);
+        $conversation->forceFill([
+            'contact' => $contact,
+            'resume_contact' => $contact,
+            'reference' => $conversation->reference ?? $this->chat->newReference(),
+        ])->save();
 
-        $message = $this->chat->send($conversation, 'Terima kasih. Petugas akan menghubungi Anda melalui kontak tersebut pada hari kerja berikutnya.', 'system', null, [
+        $withStaff = ! $conversation->isWithAssistant() && ! $conversation->isClosed();
+        $body = match (true) {
+            $withStaff && ! $this->hours->isOpen() => 'Terima kasih. Petugas akan menghubungi Anda melalui kontak tersebut pada hari kerja berikutnya.',
+            $request->user() !== null => 'Kontak tersimpan. Petugas dapat menghubungi Anda melalui kontak tersebut.',
+            default => 'Kontak tersimpan. Untuk melanjutkan chat ini di HP lain, pilih "Lanjutkan chat dari HP lain", lalu isi nomor referensi dan kontak ini.',
+        };
+
+        $message = $this->chat->send($conversation, $body, 'system', null, [
             'kind' => 'kontak_tersimpan',
             'referensi' => $conversation->reference,
         ]);
-        $this->chat->notifyStaff($conversation);
+        if ($withStaff) {
+            $this->chat->notifyStaff($conversation);
+        }
 
         return response()->json([
             'balasan' => [ChatService::present($message)],
@@ -358,7 +376,7 @@ class ChatController extends Controller
 
         $message = $this->chat->endByParticipant($conversation, $request->user()?->id);
         // Sesi tanpa tiket: tanya kepuasan singkat.
-        $card = $message && $conversation->ticket_id === null ? $this->chat->askSatisfaction($conversation) : null;
+        $card = $message && ! $this->chat->hasSessionTicket($conversation) ? $this->chat->askSatisfaction($conversation) : null;
 
         return response()->json([
             'balasan' => array_map(fn ($m) => ChatService::present($m), array_values(array_filter([$message, $card]))),
@@ -373,7 +391,7 @@ class ChatController extends Controller
         $conversation = $this->current($request, createForUser: false);
         abort_unless($conversation !== null, 404);
 
-        $name = 'transkrip-sigap-'.($conversation->reference ?? $conversation->id).'.txt';
+        $name = 'transkrip-contact-center-'.($conversation->reference ?? $conversation->id).'.txt';
 
         return response($this->chat->transcript($conversation), 200, [
             'Content-Type' => 'text/plain; charset=UTF-8',
@@ -412,7 +430,9 @@ class ChatController extends Controller
             ->whereNotNull('guest_token')
             ->first();
 
-        if (! $conversation || ! self::sameContact($data['kontak'], (string) $conversation->contact)) {
+        // Kontak untuk melanjutkan tetap berlaku walau percakapan sudah dibuka lagi.
+        $stored = (string) ($conversation?->resume_contact ?? $conversation?->contact);
+        if (! $conversation || ! self::sameContact($data['kontak'], $stored)) {
             RateLimiter::hit($key, 3600);
 
             return response()->json([
@@ -477,8 +497,6 @@ class ChatController extends Controller
     /** @return array<string, mixed> */
     private function assistantState(?ChatConversation $conversation): array
     {
-        $withStaff = $conversation !== null && ! $conversation->isWithAssistant();
-
         return [
             'aktif' => Assistant::enabled(),
             'mode' => $conversation === null ? ChatService::initialHandler() : $conversation->handled_by,
@@ -487,9 +505,24 @@ class ChatController extends Controller
             'referensi' => $conversation?->reference,
             // TARA sedang menyiapkan jawaban di antrean `ai`.
             'mengetik' => $conversation?->ai_pending_at !== null,
-            // Diteruskan di luar jam layanan dan belum meninggalkan kontak.
-            'butuh_kontak' => $withStaff && $conversation->handoff_at !== null && $conversation->contact === null && ! $this->hours->isOpen(),
+            'butuh_kontak' => $this->needsContact($conversation),
         ];
+    }
+
+    /**
+     * Di luar jam layanan, percakapan yang menunggu petugas dan belum punya
+     * kontak meminta kontak: setelah diteruskan TARA, atau (AI mati / dipegang
+     * petugas sejak awal) setelah penanya menulis pesan.
+     */
+    private function needsContact(?ChatConversation $conversation): bool
+    {
+        if ($conversation === null || $conversation->isWithAssistant() || $conversation->isClosed()
+            || $conversation->contact !== null || $this->hours->isOpen()) {
+            return false;
+        }
+
+        return $conversation->handoff_at !== null
+            || $conversation->messages()->getQuery()->whereIn('sender_type', ['user', 'guest'])->exists();
     }
 
     private function current(Request $request, bool $createForUser): ?ChatConversation

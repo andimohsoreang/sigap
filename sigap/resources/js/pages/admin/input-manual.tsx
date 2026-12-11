@@ -92,6 +92,7 @@ export default function InputManual({ options, impacts = DEFAULT_IMPACTS, prefil
         nik: '',
         nama: prefill?.nama ?? '',
         telepon: prefill?.telepon ?? '',
+        email: '',
         tautan: '',
         judul: prefill?.judul ?? '',
         uraian: prefill?.uraian ?? '',
@@ -190,8 +191,27 @@ export default function InputManual({ options, impacts = DEFAULT_IMPACTS, prefil
                                     placeholder="16 digit NIK"
                                 />
                             </Field>
-                            <Field label="No. telepon / WhatsApp" error={errors.telepon} hint="Opsional. Untuk mengabari perkembangan tiket.">
+                            <Field
+                                label="No. telepon / WhatsApp"
+                                error={errors.telepon}
+                                hint="Opsional. Untuk dihubungi petugas; tidak ada pesan otomatis."
+                            >
                                 <Input value={data.telepon} onChange={(e) => setData('telepon', e.target.value)} inputMode="tel" placeholder="08…" />
+                            </Field>
+                            <Field
+                                label="Email"
+                                error={errors.email}
+                                hint="Opsional. Pelapor menerima nomor tiket, kode akses lacak, dan kabar perkembangan lewat email."
+                            >
+                                <Input
+                                    type="email"
+                                    value={data.email}
+                                    onChange={(e) => setData('email', e.target.value)}
+                                    inputMode="email"
+                                    autoComplete="off"
+                                    maxLength={150}
+                                    placeholder="nama@contoh.com"
+                                />
                             </Field>
                             {medsos && (
                                 <Field label="Tautan unggahan" error={errors.tautan} hint="Tautan ke unggahan atau komentar warga.">
@@ -365,7 +385,7 @@ export default function InputManual({ options, impacts = DEFAULT_IMPACTS, prefil
                         )}
                     </dl>
 
-                    <Button type="submit" disabled={processing} className="mt-5 h-11 w-full">
+                    <Button type="submit" disabled={processing || missing > 0} aria-describedby="kelengkapan-status" className="mt-5 h-11 w-full">
                         {processing ? (
                             <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
                         ) : (
@@ -373,7 +393,7 @@ export default function InputManual({ options, impacts = DEFAULT_IMPACTS, prefil
                         )}
                         Terbitkan tiket
                     </Button>
-                    <p className="mt-2 text-center text-xs text-[var(--adm-text-2)]" aria-live="polite">
+                    <p id="kelengkapan-status" className="mt-2 text-center text-xs text-[var(--adm-text-2)]" aria-live="polite">
                         {missing > 0 ? `${missing} isian wajib belum diisi` : 'Semua isian wajib lengkap'}
                     </p>
                 </aside>

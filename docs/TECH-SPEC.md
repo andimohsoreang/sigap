@@ -121,7 +121,7 @@ sigap/
 ### 3.1 Enum (native PostgreSQL)
 
 ```sql
-CREATE TYPE user_role AS ENUM ('warga','pegawai','admin_kawasan','super_admin');
+CREATE TYPE user_role AS ENUM ('warga','admin_kawasan','super_admin');
 CREATE TYPE ticket_status AS ENUM ('baru','verifikasi','diproses','selesai','ditolak');
 CREATE TYPE ticket_impact AS ENUM ('rendah','sedang','tinggi','kritis');
 CREATE TYPE ticket_priority AS ENUM ('umum','prioritas','darurat');

@@ -39,7 +39,7 @@ class DaftarkanWargaDariChatTest extends TestCase
     /** Tamu memulai chat lewat widget; mengembalikan percakapannya. */
     private function guestChat(string $name = 'Bu Siti'): ChatConversation
     {
-        $this->postJson('/chat/mulai', ['nama' => $name])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => $name, 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson('/chat/pesan', ['body' => 'Sertifikat lahan saya belum keluar'])->assertCreated();
 
         return ChatConversation::query()->latest('id')->firstOrFail();
@@ -123,6 +123,10 @@ class DaftarkanWargaDariChatTest extends TestCase
         $this->assertSame($user->id, $conversation->fresh()->user_id);
         $this->assertDatabaseHas('activity_logs', ['action' => 'account.activated', 'user_id' => $user->id]);
 
+        // Tombol di chat hilang setelah tautan dipakai.
+        $used = collect($this->getJson('/chat/pesan')->json('messages'))->firstWhere('jenis', 'aktivasi');
+        $this->assertNull($used['aktivasi']);
+
         // Tautan sekali pakai.
         auth()->logout();
         $this->get($url)->assertInertia(fn (Assert $page) => $page->where('token', null)->where('akun', null));
@@ -177,6 +181,11 @@ class DaftarkanWargaDariChatTest extends TestCase
         $new = $this->activationUrl();
 
         $this->assertNotSame($old, $new);
+        // Tombol di pesan lama tidak lagi ditawarkan; hanya pesan terbaru yang bisa dipakai.
+        $links = collect($this->getJson('/chat/pesan')->json('messages'))->where('jenis', 'aktivasi')->pluck('aktivasi')->values();
+        $this->assertCount(2, $links);
+        $this->assertNull($links[0]);
+        $this->assertSame($new, $links[1]['url']);
         $this->get($old)->assertInertia(fn (Assert $page) => $page->where('akun', null));
         $this->get($new)->assertInertia(fn (Assert $page) => $page->where('akun.nama', 'Siti Aminah'));
         $this->assertDatabaseHas('activity_logs', ['action' => 'account.activation_resent']);

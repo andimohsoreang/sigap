@@ -9,7 +9,9 @@ use Illuminate\Database\Seeder;
  * Situs resmi Kementerian Transmigrasi untuk Sumber Resmi (diperiksa
  * 25 Okt 2026, semuanya halaman HTML publik). Seeder hanya mendaftarkan;
  * isinya diambil oleh `sigap:sinkron-sumber` atau tombol "Ambil ulang semua
- * situs" — tidak ada akses jaringan saat seeding.
+ * situs" — tidak ada akses jaringan saat seeding. Daftar ini sudah diperiksa,
+ * jadi langsung berstatus disetujui (sumber yang ditambahkan dari panel perlu
+ * disetujui peninjau).
  */
 class OfficialSourceSeeder extends Seeder
 {
@@ -47,10 +49,14 @@ class OfficialSourceSeeder extends Seeder
     public function run(): void
     {
         foreach (self::SOURCES as [$name, $url, $follow]) {
-            KnowledgeSource::query()->firstOrCreate(
+            $source = KnowledgeSource::query()->firstOrCreate(
                 ['kind' => KnowledgeSource::KIND_SITE, 'url' => $url],
                 ['name' => $name, 'follow_links' => $follow, 'status' => KnowledgeSource::STATUS_QUEUED],
             );
+            // Daftar resmi yang sudah diperiksa: langsung disetujui.
+            if (! $source->isApproved()) {
+                $source->forceFill(['approved_at' => now()])->save();
+            }
         }
     }
 }

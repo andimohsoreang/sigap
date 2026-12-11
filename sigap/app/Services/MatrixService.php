@@ -25,8 +25,18 @@ use Illuminate\Support\Collection;
  *
  * D-05: setiap angka dihitung dengan agregat SQL (COUNT/SUM/AVG + GROUP BY);
  * hanya daftar "Perlu tindakan" (maks. 8 baris) yang memuat model. Query
- * masukan SUDAH dibatasi peran (scopedTickets) dan saringan kawasan; periode
- * diterapkan di sini. Ekspresi SQL kompatibel SQLite & PostgreSQL.
+ * masukan SUDAH dibatasi peran & cakupan unit (scopedTickets), hanya tiket
+ * publik, dan saringan klik; periode diterapkan di sini. Ekspresi SQL
+ * kompatibel SQLite & PostgreSQL.
+ *
+ * Definisi yang dipakai di seluruh halaman:
+ * - "Selesai tepat waktu" = tiket selesai yang punya tenggat SLA dan selesai
+ *   sebelum tenggatnya (tiket selesai tanpa tenggat tidak dihitung tepat/telat);
+ * - tahap, KPI, dan kartu menghitung tiket yang MASUK pada periode; hanya tren
+ *   "selesai" yang menghitung tanggal selesai (lihat {@see trend()}).
+ * - Percakapan chat, rujukan, kepuasan chat, dan IKM per tahun tidak terikat
+ *   unit: selalu angka seluruh Contact Center (layar memberi label "Nasional"
+ *   untuk admin bercakupan unit).
  */
 class MatrixService
 {
@@ -246,8 +256,8 @@ class MatrixService
     }
 
     /**
-     * Ditangani tanpa tiket (percakapan & rujukan TIDAK terikat kawasan —
-     * semua admin melihat semua percakapan, lihat AdminController::chat).
+     * Ditangani tanpa tiket: percakapan & rujukan tidak terikat unit kerja,
+     * jadi angkanya selalu seluruh Contact Center.
      *
      * @return array<string, int>
      */
@@ -289,7 +299,7 @@ class MatrixService
      * habis menjadi selesai oleh TARA / ditangani petugas / tanpa jawaban,
      * lalu yang ditangani petugas dibagi habis menurut hasil akhirnya.
      * Definisi "selesai oleh TARA" sama dengan ContactCenterStats. Tidak
-     * terikat kawasan (sama seperti {@see withoutTicket()}).
+     * terikat unit kerja (sama seperti {@see withoutTicket()}).
      *
      * @return array{percakapan: int, tahap: list<array{key: string, label: string, total: int}>, hasil_petugas: list<array{key: string, label: string, total: int}>}
      */
@@ -342,8 +352,9 @@ class MatrixService
 
     /**
      * Kinerja petugas atas tiket dalam periode & cakupan: tiket dibagi habis
-     * menjadi selesai tepat waktu / terlambat, berjalan sesuai jadwal / lewat
-     * tenggat, dan ditolak; ditambah rata-rata respons awal per petugas.
+     * menjadi selesai tepat waktu / terlambat / tanpa tenggat, berjalan sesuai
+     * jadwal / lewat tenggat, dan ditolak; ditambah rata-rata respons awal per
+     * petugas. "Tepat waktu" sama dengan KPI: hanya tiket bertenggat SLA.
      *
      * @return list<array<string, mixed>>
      */
@@ -365,9 +376,10 @@ class MatrixService
                     'label' => $id === '' ? 'Belum ditugaskan' : ($names[(int) $id] ?? 'Petugas #'.$id),
                     'total' => $m['total'],
                     'nilai' => [
-                        // Selesai tanpa tenggat SLA dihitung tepat waktu.
-                        'selesai_tepat' => $c['selesai'] - ($m['selesai_sla'] - $m['tepat']),
+                        'selesai_tepat' => $m['tepat'],
                         'selesai_lambat' => $m['selesai_sla'] - $m['tepat'],
+                        // Selesai tanpa tenggat SLA: bukan tepat, bukan terlambat.
+                        'selesai_tanpa_tenggat' => $c['selesai'] - $m['selesai_sla'],
                         'berjalan' => $berjalan - $m['ews'],
                         'lewat' => $m['ews'],
                         'ditolak' => $c['ditolak'],
@@ -425,7 +437,7 @@ class MatrixService
         return $data
             ->sortByDesc('total')
             ->map(fn (array $metrics, string $province) => $province === ''
-                ? $this->row('', 'Internal / tanpa provinsi', null, $metrics, 'kawasan')
+                ? $this->row('', 'Tanpa provinsi', null, $metrics, 'kawasan')
                 : $this->row($province, $province, ['provinsi' => $province], $metrics, 'kawasan'))
             ->values()
             ->all();
@@ -436,7 +448,7 @@ class MatrixService
         $rows = [];
         foreach (TicketIntake::KANAL as $key => $label) {
             if (in_array($key, TicketIntake::KANAL_UTAMA, true) || $data->has($key)) {
-                // Tiket internal tidak tampil di Manajemen Tiket, jadi barisnya tidak ditautkan.
+                // Tiket internal tidak ikut rekap ini; baris lama tetap tanpa tautan.
                 $param = $key === 'internal' ? null : ['kanal' => $key];
                 $rows[] = $this->row($key, $label, $param, $data[$key] ?? $this->emptyMetrics(), $key);
             }
@@ -516,8 +528,7 @@ class MatrixService
         return $byProvince
             ->map(fn (array $m, string $province) => [
                 'provinsi' => $province === '' ? null : $province,
-                // Tiket internal pegawai tidak berprovinsi.
-                'label' => $province === '' ? 'Internal / tanpa provinsi' : $province,
+                'label' => $province === '' ? 'Tanpa provinsi' : $province,
                 'total' => $m['total'],
                 'ews' => $m['ews'],
             ])

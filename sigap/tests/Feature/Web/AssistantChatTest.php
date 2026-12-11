@@ -52,7 +52,7 @@ class AssistantChatTest extends TestCase
 
     private function startGuest(): ChatConversation
     {
-        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
 
         return ChatConversation::query()->latest('id')->firstOrFail();
     }
@@ -486,7 +486,7 @@ class AssistantChatTest extends TestCase
 
         // Pengunjung lain tidak dapat menilai pesan percakapan ini.
         $this->flushSession();
-        $this->postJson('/chat/mulai', ['nama' => 'Orang Lain'])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => 'Orang Lain', 'provinsi' => 'Papua'])->assertCreated();
         $this->postJson("/chat/pesan/{$answerId}/nilai", ['membantu' => false])->assertNotFound();
     }
 
@@ -500,7 +500,9 @@ class AssistantChatTest extends TestCase
         $conversation->refresh();
         $this->assertSame('ai', $conversation->handled_by);
         $this->assertNull($conversation->outcome);
-        $this->assertNull($conversation->reference);
+        // Nomor referensi tetap berlaku untuk melanjutkan di perangkat lain.
+        $this->assertSame('REF-261013-ABCD', $conversation->reference);
+        $this->assertNotNull($conversation->reopened_at);
     }
 
     public function test_disabled_assistant_keeps_classic_live_chat(): void

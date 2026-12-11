@@ -3,6 +3,7 @@ import {
     ArrowUpRight,
     AtSign,
     Briefcase,
+    ClipboardPen,
     FileSearch,
     Globe,
     Landmark,
@@ -13,6 +14,8 @@ import {
     ShoppingCart,
     UserRound,
 } from 'lucide-react';
+
+import { Link } from '@inertiajs/react';
 
 import { activeLinks, external, type KanalPublik, type KanalTautan, SosmedList } from '@/components/sigap/kanal-resmi';
 import { DIRECTORY_TITLE, type Kantor, KantorAccordion } from '@/components/sigap/kantor-direktori';
@@ -111,6 +114,20 @@ export default function Katalog({ kanal, kantor }: Props) {
                     <TaraEyebrow>
                         <span id="kanal-resmi">Kanal resmi</span>
                     </TaraEyebrow>
+
+                    <article className="flex flex-col gap-4 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+                        <Heading
+                            icon={ClipboardPen}
+                            title="Formulir Pengaduan Contact Center"
+                            desc="Sampaikan pengaduan langsung kepada Kementerian Transmigrasi tanpa perlu membuat akun. Nomor tiket terbit setelah laporan terkirim."
+                        />
+                        <Link
+                            href="/pengaduan/baru"
+                            className="transi-lift flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-6 font-semibold text-white hover:bg-[var(--tcd-primary-hover,#00508a)]"
+                        >
+                            Isi Formulir Pengaduan <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                    </article>
 
                     {kanal.sosmed.aktif && (
                         <article className="flex flex-col gap-5 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:p-7">

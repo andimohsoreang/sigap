@@ -1,7 +1,8 @@
 import AdminLayout from '@/layouts/admin-layout';
+import { useFeature } from '@/lib/fitur';
 import { cn } from '@/lib/utils';
 import { Link, router } from '@inertiajs/react';
-import { ArrowLeft, CheckCircle2, ExternalLink, PartyPopper, Pencil, SkipForward, Undo2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ExternalLink, FileText, Globe, PartyPopper, Pencil, ShieldCheck, SkipForward, Undo2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 
 interface Article {
@@ -16,10 +17,22 @@ interface Article {
     from_document: boolean;
 }
 
+interface PendingSource {
+    id: number;
+    jenis: 'situs' | 'berkas';
+    nama: string;
+    url: string | null;
+    status: 'antre' | 'diproses' | 'siap' | 'gagal';
+    jumlah_kutipan: number;
+    contoh: string[];
+}
+
 interface Props {
     article: Article | null;
     remaining: number;
     skipped: number[];
+    /** Sumber Resmi baru yang belum dikutip asisten sampai disetujui. */
+    sources: PendingSource[];
 }
 
 /**
@@ -27,7 +40,11 @@ interface Props {
  * ditandai agar mudah dicocokkan dengan dokumen sumber. Setelah memutuskan,
  * artikel berikutnya langsung tampil.
  */
-export default function PengetahuanTinjau({ article, remaining, skipped }: Props) {
+export default function PengetahuanTinjau({ article, remaining, skipped, sources }: Props) {
+    const can = useFeature();
+    // Peninjau tanpa akses Basis Pengetahuan tidak dapat membuka halamannya.
+    const canView = can('pengetahuan');
+    const canEdit = can('pengetahuan', 'kelola');
     const [checked, setChecked] = useState(false);
     const [rejecting, setRejecting] = useState(false);
     const [note, setNote] = useState('');
@@ -49,9 +66,13 @@ export default function PengetahuanTinjau({ article, remaining, skipped }: Props
         <AdminLayout title="Tinjau artikel" subtitle="Cocokkan dengan sumbernya, lalu putuskan. Artikel berikutnya langsung tampil.">
             <div className="mx-auto max-w-3xl">
                 <div className="mb-4 flex items-center justify-between text-sm">
-                    <Link href="/admin/pengetahuan" className="flex items-center gap-1.5 text-gray-600 hover:text-gray-900">
-                        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Basis Pengetahuan
-                    </Link>
+                    {canView ? (
+                        <Link href="/admin/pengetahuan" className="flex items-center gap-1.5 text-gray-600 hover:text-gray-900">
+                            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Basis Pengetahuan
+                        </Link>
+                    ) : (
+                        <span />
+                    )}
                     <span className="text-gray-600">
                         Sisa <b className="text-gray-900 tabular-nums">{remaining}</b> artikel
                         {skipped.length > 0 && <> · {skipped.length} dilewati</>}
@@ -75,9 +96,11 @@ export default function PengetahuanTinjau({ article, remaining, skipped }: Props
                                     Tinjau yang dilewati
                                 </Link>
                             )}
-                            <Link href="/admin/pengetahuan" className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700">
-                                Kembali
-                            </Link>
+                            {canView && (
+                                <Link href="/admin/pengetahuan" className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700">
+                                    Kembali
+                                </Link>
+                            )}
                         </div>
                     </div>
                 ) : (
@@ -185,19 +208,96 @@ export default function PengetahuanTinjau({ article, remaining, skipped }: Props
                                     >
                                         <SkipForward className="h-4 w-4" aria-hidden="true" /> Lewati
                                     </button>
-                                    <Link
-                                        href={`/admin/pengetahuan?edit=${article.id}`}
-                                        className={cn('flex h-11 items-center gap-2 rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100')}
-                                    >
-                                        <Pencil className="h-4 w-4" aria-hidden="true" /> Ubah sendiri
-                                    </Link>
+                                    {canEdit && (
+                                        <Link
+                                            href={`/admin/pengetahuan?edit=${article.id}`}
+                                            className={cn('flex h-11 items-center gap-2 rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100')}
+                                        >
+                                            <Pencil className="h-4 w-4" aria-hidden="true" /> Ubah sendiri
+                                        </Link>
+                                    )}
                                 </div>
                             )}
                         </div>
                     </div>
                 )}
+
+                {sources.length > 0 && <PendingSources sources={sources} canView={canView} />}
             </div>
         </AdminLayout>
+    );
+}
+
+/** Situs dan berkas baru: kutipannya baru dipakai asisten setelah disetujui. */
+function PendingSources({ sources, canView }: { sources: PendingSource[]; canView: boolean }) {
+    const [busy, setBusy] = useState<number | null>(null);
+    const approve = (id: number) => {
+        setBusy(id);
+        router.post(`/admin/pengetahuan/sumber/${id}/setujui`, {}, { preserveScroll: true, onFinish: () => setBusy(null) });
+    };
+
+    return (
+        <section aria-labelledby="sumber-menunggu" className="mt-6 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]">
+            <div className="border-b border-gray-100 p-5">
+                <h2 id="sumber-menunggu" className="flex items-center gap-2 text-base font-semibold text-gray-900">
+                    <ShieldCheck className="text-primary h-5 w-5" aria-hidden="true" /> Sumber Resmi menunggu persetujuan ({sources.length})
+                </h2>
+                <p className="mt-1 text-sm text-gray-600">Kutipan sumber baru belum dipakai asisten AI sampai Anda setujui.</p>
+            </div>
+            <ul className="divide-y divide-gray-100">
+                {sources.map((s) => {
+                    const working = s.status === 'antre' || s.status === 'diproses';
+                    return (
+                        <li key={s.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
+                            <div className="min-w-0 text-sm">
+                                <p className="flex items-center gap-2 font-medium text-gray-900">
+                                    {s.jenis === 'situs' ? (
+                                        <Globe className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
+                                    ) : (
+                                        <FileText className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
+                                    )}
+                                    {s.nama}
+                                </p>
+                                {s.url && (
+                                    <a
+                                        href={s.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-primary text-xs break-all hover:underline"
+                                    >
+                                        {s.url}
+                                    </a>
+                                )}
+                                <p className="mt-1 text-xs text-gray-500">
+                                    {working ? 'Isi sedang diambil' : s.status === 'gagal' ? 'Gagal diambil' : `${s.jumlah_kutipan} kutipan`}
+                                    {canView && (
+                                        <>
+                                            {' · '}
+                                            <Link href={`/admin/pengetahuan/sumber?sumber=${s.id}`} className="text-primary hover:underline">
+                                                Lihat semua kutipan
+                                            </Link>
+                                        </>
+                                    )}
+                                </p>
+                                {s.contoh.map((c, i) => (
+                                    <p key={i} className="mt-2 rounded-md bg-gray-50 p-2 text-xs text-gray-700">
+                                        {c}
+                                    </p>
+                                ))}
+                            </div>
+                            <button
+                                type="button"
+                                disabled={busy === s.id || working}
+                                onClick={() => approve(s.id)}
+                                className="bg-primary hover:bg-primary/90 flex h-10 shrink-0 items-center gap-2 rounded-lg px-4 text-sm font-medium text-white disabled:opacity-50"
+                            >
+                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Setujui
+                            </button>
+                        </li>
+                    );
+                })}
+            </ul>
+        </section>
     );
 }
 

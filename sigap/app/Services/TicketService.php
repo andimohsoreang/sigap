@@ -125,14 +125,18 @@ class TicketService
                 }
             }
 
+            $reopened = $from instanceof TicketStatus && ! $from->isOpen() && $status->isOpen();
+
             // Tiket dibuka kembali: pelanggaran SLA berikutnya diberi EWS lagi.
-            if ($from instanceof TicketStatus && ! $from->isOpen() && $status->isOpen()) {
+            if ($reopened) {
                 $locked->ews_notified_at = null;
             }
 
-            // Tiket yang sudah didisposisikan: penanggung jawabnya petugas unit
-            // yang menerima disposisi, bukan siapa pun yang pertama mengubah status.
-            if ($actor !== null && $locked->assignee_id === null && $locked->unit_id === null) {
+            // Tiket publik: penanggung jawab hanya dari petugas unit yang menerima
+            // disposisi, sehingga pemilah yang memverifikasi lebih dulu tidak
+            // tercatat sebagai Petugas. Tiket internal tanpa disposisi tetap
+            // dipegang petugas yang pertama menanganinya.
+            if ($actor !== null && $locked->is_internal && $locked->assignee_id === null && $locked->unit_id === null) {
                 $locked->assignee_id = $actor->id;
             }
 
@@ -140,6 +144,9 @@ class TicketService
 
             if (! $status->isOpen()) {
                 DispositionService::closeActive($locked, $actor);
+            } elseif ($reopened) {
+                // Unit yang menangani sebelum ditutup kembali memegang tiketnya.
+                DispositionService::reopenLast($locked);
             }
 
             TicketHistory::create([
@@ -150,15 +157,27 @@ class TicketService
                 'note' => $note,
             ]);
 
+            // Alasan penolakan ditujukan ke pelapor: disimpan sebagai tanggapan
+            // publik agar terlihat di halaman Lacak dan ikut surel status.
+            if ($status === TicketStatus::Ditolak && filled($note)) {
+                TicketReply::create([
+                    'ticket_id' => $locked->id,
+                    'author_id' => $actor?->id,
+                    'body' => trim($note),
+                    'is_public' => true,
+                ]);
+            }
+
             $ticket->setRawAttributes($locked->getAttributes(), true);
 
             return true;
         });
 
         if ($changed) {
-            $this->broadcastTicket($ticket, 'status', $note);
-            // Catatan status bersifat internal: pelapor hanya menerima status barunya.
-            $this->reporters->statusChanged($ticket);
+            // Catatan status bersifat internal: notifikasi petugas hanya memuat status barunya.
+            $this->broadcastTicket($ticket, 'status', "Status diubah menjadi {$status->label()}.");
+            // Pelapor menerima status baru; alasan hanya untuk penolakan.
+            $this->reporters->statusChanged($ticket, $status === TicketStatus::Ditolak && filled($note) ? trim($note) : null);
 
             if ($ticket->status === TicketStatus::Selesai) {
                 try {
@@ -175,12 +194,16 @@ class TicketService
     /**
      * Cari tiket untuk pelacakan publik (A-02/A-03).
      *
-     * Nomor dinormalisasi (trim + huruf besar). Tiket internal tidak pernah
-     * dikembalikan; tiket `rahasia` hanya untuk pelapor yang login atau admin
-     * yang berwenang (Policy `view`). Nomor format lama `TKT-<n>` untuk tamu
-     * wajib disertai `$accessCode` (kode akses tiket).
+     * Nomor dinormalisasi (trim + huruf besar). Semua kegagalan hasilnya sama
+     * (null = "tidak ditemukan") agar keberadaan tiket tidak bocor.
+     *
+     * - Tiket internal hanya bila `$allowInternal` DAN kode akses benar
+     *   (halaman Lacak, tampilan terbatas). Tanpa kode: tidak pernah.
+     * - Tiket `rahasia`: pelapor yang login, admin berwenang (Policy `view`),
+     *   atau siapa pun yang memegang kode aksesnya (pelapor tamu).
+     * - Nomor format lama `TKT-<n>` untuk tamu wajib disertai kode akses.
      */
-    public function findForPublicLookup(?string $ticketNo, ?User $viewer, array $with = [], ?string $accessCode = null): ?Ticket
+    public function findForPublicLookup(?string $ticketNo, ?User $viewer, array $with = [], ?string $accessCode = null, bool $allowInternal = false): ?Ticket
     {
         $ticketNo = Ticket::normalizeNo($ticketNo);
 
@@ -189,7 +212,6 @@ class TicketService
         }
 
         $ticket = Ticket::query()
-            ->public()
             ->with($with)
             ->where('ticket_no', $ticketNo)
             ->first();
@@ -198,15 +220,21 @@ class TicketService
             return null;
         }
 
+        $codeOk = $ticket->matchesLookupToken($accessCode);
+
+        if ($ticket->is_internal) {
+            return $allowInternal && $codeOk ? $ticket : null;
+        }
+
         $canView = $viewer !== null && $viewer->can('view', $ticket);
 
-        if ($ticket->visibility === TicketVisibility::Rahasia && ! $canView) {
+        if ($ticket->visibility === TicketVisibility::Rahasia && ! $canView && ! $codeOk) {
             return null;
         }
 
         // Nomor format lama mudah ditebak: tamu/pihak lain wajib menyertakan
         // kode akses. Hasil sama dengan "tidak ditemukan" agar tidak bocor.
-        if (Ticket::isLegacyNo($ticketNo) && ! $canView && ! $ticket->matchesLookupToken($accessCode)) {
+        if (Ticket::isLegacyNo($ticketNo) && ! $canView && ! $codeOk) {
             return null;
         }
 
@@ -369,7 +397,8 @@ class TicketService
             'from_status' => null,
             'to_status' => TicketStatus::Baru->value,
             'actor_id' => $data['actor_id'] ?? null,
-            'note' => $isInternal ? 'Laporan internal dibuat.' : 'Tiket dibuat oleh pelapor.',
+            // Input Manual mengirim catatannya sendiri ("Dicatat oleh ... dari ...").
+            'note' => $data['history_note'] ?? ($isInternal ? 'Laporan internal dibuat.' : 'Tiket dibuat oleh pelapor.'),
         ]);
 
         return $ticket;

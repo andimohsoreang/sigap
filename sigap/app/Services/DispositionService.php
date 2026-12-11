@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Disposisi tiket ke Unit Kerja oleh Super Admin (PRD-UNIT-KERJA F2).
+ * Disposisi tiket ke Unit Kerja oleh pemilah, yaitu admin dengan fitur
+ * Disposisi tingkat Kelola (PRD-UNIT-KERJA F2).
  *
  * Aturan:
  * - Paling banyak SATU disposisi aktif (menunggu/diterima) per tiket; dijaga
@@ -25,6 +26,8 @@ use Illuminate\Validation\ValidationException;
  *   disposisi lama ditutup "ditarik", lalu dibuat disposisi baru.
  * - Tiket yang sudah selesai/ditolak tidak bisa didisposisikan.
  * - `tickets.unit_id` selalu mengikuti unit disposisi aktif.
+ * - Mengalihkan, menarik, dan mengembalikan melepas Petugas tiket; petugas
+ *   baru datang dari unit yang menerima disposisi berikutnya.
  */
 class DispositionService
 {
@@ -64,7 +67,12 @@ class DispositionService
                 'due_at' => $dueAt,
             ]);
 
-            $locked->forceFill(['unit_id' => $unit->id, 'disposed_at' => $now])->save();
+            $changes = ['unit_id' => $unit->id, 'disposed_at' => $now];
+            // Dialihkan: petugas unit lama tidak lagi menangani tiket ini.
+            if ($previous !== null) {
+                $changes['assignee_id'] = null;
+            }
+            $locked->forceFill($changes)->save();
             $ticket->setRawAttributes($locked->getAttributes(), true);
 
             return [$disposition, $previous];
@@ -86,6 +94,15 @@ class DispositionService
             'disposisi',
             "Tiket didisposisikan ke {$unit->displayName()}. Terima atau kembalikan bila bukan kewenangan unit Anda.",
         );
+
+        if ($previous !== null) {
+            $this->notifyFormerUnit(
+                $ticket,
+                $previous,
+                'disposisi_dialihkan',
+                "Disposisi dialihkan dari {$this->unitName($previous)} ke {$unit->displayName()}. Unit Anda tidak lagi menangani tiket ini.",
+            );
+        }
 
         return $disposition;
     }
@@ -117,6 +134,19 @@ class DispositionService
         $this->audit->safe('ticket.disposition_accepted', $ticket, "Disposisi tiket {$ticket->ticket_no} diterima {$actor->name} ({$accepted->unit?->name}).", [
             'unit' => $accepted->unit?->code,
         ]);
+
+        // Pemilah yang mendisposisikan tahu tiketnya sudah dipegang unit.
+        $assigner = $accepted->assigner;
+        if ($assigner !== null && $assigner->id !== $actor->id && $assigner->is_active && $assigner->isAdmin()) {
+            try {
+                $this->notifications->notify(
+                    $this->notifications->ticketPayload($ticket, 'disposisi_diterima', "Disposisi diterima {$actor->name} ({$this->unitName($accepted)})."),
+                    $assigner,
+                );
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         return $accepted;
     }
@@ -166,6 +196,36 @@ class DispositionService
         );
     }
 
+    /**
+     * Beri tahu petugas unit yang disposisinya ditarik atau dialihkan. Mereka
+     * tidak lagi bisa membuka tiketnya, jadi tautan menuju daftar tiket.
+     * Petugas yang masih mencakup tiket (mis. induk unit tujuan) dilewati.
+     */
+    private function notifyFormerUnit(Ticket $ticket, TicketDisposition $former, string $event, string $message): void
+    {
+        try {
+            $probe = clone $ticket;
+            $probe->unit_id = $former->unit_id;
+
+            $recipients = $this->notifications->recipientsFor($probe)
+                ->filter(fn (User $u) => FeatureAccess::ticketScope($u) === FeatureAccess::SCOPE_UNIT
+                    && ! FeatureAccess::coversTicket($u, $ticket))
+                ->values();
+
+            $this->notifications->notify(
+                ['cta_url' => '/admin/tiket', 'cta_label' => 'Buka daftar tiket'] + $this->notifications->ticketPayload($ticket, $event, $message),
+                $recipients,
+            );
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function unitName(TicketDisposition $disposition): string
+    {
+        return $disposition->unit?->displayName() ?? 'unit';
+    }
+
     /** Kirim notifikasi tiket hanya ke penerima berwenang yang memenuhi $filter. */
     private function notifyWhere(Ticket $ticket, \Closure $filter, string $event, string $message): void
     {
@@ -197,7 +257,8 @@ class DispositionService
                 'closed_by' => $actor->id,
                 'return_reason' => self::clean($reason),
             ]);
-            $locked->forceFill(['unit_id' => null, 'disposed_at' => null])->save();
+            // Tiket kembali ke antrean pemilah: petugas unit dilepas.
+            $locked->forceFill(['unit_id' => null, 'disposed_at' => null, 'assignee_id' => null])->save();
             $ticket->setRawAttributes($locked->getAttributes(), true);
 
             return $active;
@@ -206,6 +267,13 @@ class DispositionService
         $this->audit->safe('ticket.withdrawn', $ticket, "Disposisi tiket {$ticket->ticket_no} ke {$withdrawn->unit?->name} ditarik.", [
             'unit' => $withdrawn->unit?->code,
         ]);
+
+        $this->notifyFormerUnit(
+            $ticket,
+            $withdrawn,
+            'disposisi_ditarik',
+            "Disposisi ke {$this->unitName($withdrawn)} ditarik pemilah. Unit Anda tidak lagi menangani tiket ini.",
+        );
     }
 
     /**
@@ -220,6 +288,43 @@ class DispositionService
             'closed_at' => Carbon::now(),
             'closed_by' => $actor?->id,
         ]);
+    }
+
+    /**
+     * Dipanggil {@see TicketService::changeStatus} saat tiket yang sudah ditutup
+     * dibuka kembali: disposisi terakhir yang ikut selesai bersama tiket aktif
+     * lagi, sehingga unit yang sama melanjutkan penanganan.
+     */
+    public static function reopenLast(Ticket $ticket): void
+    {
+        if ($ticket->unit_id === null) {
+            return;
+        }
+
+        $last = TicketDisposition::query()->where('ticket_id', $ticket->id)->latest('id')->first();
+
+        if ($last === null || $last->status !== TicketDisposition::STATUS_DONE || $last->unit_id !== $ticket->unit_id) {
+            return;
+        }
+
+        $last->update([
+            'status' => $last->accepted_at !== null ? TicketDisposition::STATUS_ACCEPTED : TicketDisposition::STATUS_WAITING,
+            'closed_at' => null,
+            'closed_by' => null,
+        ]);
+    }
+
+    /**
+     * Tiket berjalan yang disposisi aktifnya melewati tenggat unit (tab
+     * "Disposisi lewat tenggat" untuk pemilah).
+     */
+    public static function scopeOverdue($query)
+    {
+        return $query->whereExists(fn ($q) => $q->from('ticket_dispositions as d')
+            ->whereColumn('d.ticket_id', 'tickets.id')
+            ->whereIn('d.status', TicketDisposition::ACTIVE)
+            ->whereNotNull('d.due_at')
+            ->where('d.due_at', '<', now()));
     }
 
     private static function clean(?string $text): ?string

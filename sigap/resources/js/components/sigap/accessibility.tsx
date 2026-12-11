@@ -310,7 +310,7 @@ export function AccessibilityMenu() {
                             type="button"
                             onClick={() => {
                                 resetA11y();
-                                setTheme('light');
+                                setTheme('system');
                             }}
                             className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-[var(--tcd-border-strong,#d5dee6)] text-sm font-semibold text-[var(--tcd-text,#0f2233)] hover:bg-[var(--tcd-muted,#f2f5f8)]"
                         >

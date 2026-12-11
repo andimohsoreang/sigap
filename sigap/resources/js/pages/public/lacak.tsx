@@ -31,11 +31,15 @@ interface TicketData {
     sudah_disurvei?: boolean;
     /** Tamu tidak boleh menilai tiket milik akun warga; ia diminta masuk dulu. */
     boleh_survei?: boolean;
+    /** Laporan internal pegawai: hanya status dan riwayat yang dikirim server. */
+    is_internal?: boolean;
+    /** Tanggapan publik petugas sejak tiket ditolak, bila ada. */
+    alasan_tolak?: string | null;
 }
 
 interface Props {
     query: string;
-    /** Kode akses yang dikirim (untuk nomor format lama). */
+    /** Kode akses yang dikirim (nomor format lama, tiket Rahasia, laporan internal). */
     kode?: string;
     /** Nomor format lama — tamu wajib menyertakan kode akses. */
     butuh_kode?: boolean;
@@ -44,6 +48,15 @@ interface Props {
 }
 
 const STEPS = ['baru', 'verifikasi', 'diproses', 'selesai'] as const;
+
+/** Tiket ditolak berhenti setelah diterima: Diterima lalu Ditolak. */
+const REJECTED_STEPS = [
+    { key: 'diterima', label: 'Diterima' },
+    { key: 'ditolak', label: 'Ditolak' },
+] as const;
+
+const CODE_HINT =
+    'Kode akses ada di surel tanda terima dan di pesan setelah laporan terkirim. Bila laporan dibuat dengan akun, lihat juga di Portal Warga.';
 
 const PILL: Record<string, string> = {
     baru: 'bg-[var(--tcd-info-soft,#e8f1fa)] text-[var(--tcd-info,#0b5fa5)]',
@@ -72,12 +85,12 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
 
         const code = kodeInput.trim().toUpperCase();
         if (isLegacyTicketNo(nomor) && !code) {
-            setInputError('Nomor tiket format lama memerlukan kode akses. Kode tersedia di portal warga atau dapat diminta ke petugas.');
+            setInputError(`Nomor tiket format lama memerlukan kode akses. ${CODE_HINT}`);
             return;
         }
 
         setInputError(null);
-        router.get(`/lacak/${encodeURIComponent(nomor)}`, isLegacyTicketNo(nomor) ? { kode: code } : {});
+        router.get(`/lacak/${encodeURIComponent(nomor)}`, code ? { kode: code } : {});
     };
 
     const notFound = ticket === false;
@@ -107,26 +120,27 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
                     <Search className="h-5 w-5" aria-hidden="true" /> Cari
                 </button>
             </div>
-            {legacy && (
-                <div className="mt-4 max-w-[420px]">
-                    <label htmlFor="kode-akses" className="mb-1.5 block text-sm font-semibold text-[var(--tcd-warm,#4b3f30)]">
-                        Kode akses
-                    </label>
-                    <input
-                        id="kode-akses"
-                        value={kodeInput}
-                        onChange={(e) => setKodeInput(e.target.value)}
-                        placeholder="8 karakter, mis. 7KQ4MZ2P"
-                        autoCapitalize="characters"
-                        autoComplete="off"
-                        maxLength={16}
-                        className="h-12 w-full rounded-xl border border-[var(--tcd-border-warm,#e6ded1)] bg-[var(--tcd-surface,#fff)] px-4 font-mono uppercase outline-none placeholder:font-sans placeholder:normal-case focus:border-[var(--tcd-link,var(--t-navy))]"
-                    />
-                    <p className="mt-1.5 text-xs text-[var(--tcd-warm,#6b5d4a)]">
-                        Nomor format lama memerlukan kode akses. Lihat di portal warga (jika laporan dibuat dengan akun) atau minta ke petugas.
-                    </p>
-                </div>
-            )}
+            <div className="mt-4 max-w-[420px]">
+                <label htmlFor="kode-akses" className="mb-1.5 block text-sm font-semibold text-[var(--tcd-warm,#4b3f30)]">
+                    Kode akses{' '}
+                    {!legacy && <span className="font-normal text-[var(--tcd-warm,#6b5d4a)]">(untuk laporan Rahasia dan laporan internal)</span>}
+                </label>
+                <input
+                    id="kode-akses"
+                    value={kodeInput}
+                    onChange={(e) => setKodeInput(e.target.value)}
+                    placeholder="8 karakter, mis. 7KQ4MZ2P"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    maxLength={16}
+                    aria-describedby="kode-akses-hint"
+                    className="h-12 w-full rounded-xl border border-[var(--tcd-border-warm,#e6ded1)] bg-[var(--tcd-surface,#fff)] px-4 font-mono uppercase outline-none placeholder:font-sans placeholder:normal-case focus:border-[var(--tcd-link,var(--t-navy))]"
+                />
+                <p id="kode-akses-hint" className="mt-1.5 text-xs text-[var(--tcd-warm,#6b5d4a)]">
+                    {legacy ? 'Nomor format lama memerlukan kode akses. ' : ''}
+                    {CODE_HINT}
+                </p>
+            </div>
             {inputError ? (
                 <p role="alert" className="mt-3 text-sm font-semibold text-[var(--tcd-danger,#b42318)]">
                     {inputError}
@@ -164,14 +178,15 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
                             </span>
                             <h2 className="font-heading mt-3 text-[28px] font-bold text-[var(--tcd-heading,var(--t-deep))]">Tiket Tidak Ditemukan</h2>
                             <p className="mt-3 text-base leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
-                                Nomor <strong className="text-[var(--tcd-heading,var(--t-deep))]">{query}</strong> tidak ditemukan atau merupakan
-                                tiket internal yang tidak dapat diakses publik.
+                                Nomor <strong className="text-[var(--tcd-heading,var(--t-deep))]">{query}</strong> tidak ditemukan, atau laporannya
+                                hanya bisa dibuka dengan kode akses.
                             </p>
-                            {butuhKode && (
-                                <p className="mt-2 text-sm text-[var(--tcd-text-2,#4a5868)]">
-                                    Untuk nomor format lama, pastikan kode akses yang Anda masukkan benar.
-                                </p>
-                            )}
+                            <p className="mt-2 text-sm text-[var(--tcd-text-2,#4a5868)]">
+                                {butuhKode
+                                    ? 'Untuk nomor format lama, pastikan kode akses yang Anda masukkan benar.'
+                                    : 'Laporan Rahasia dan laporan internal pegawai hanya tampil bila kode aksesnya benar.'}{' '}
+                                {CODE_HINT}
+                            </p>
                             <div className="mt-6 flex flex-wrap justify-center gap-3 sm:justify-start">
                                 <button
                                     type="button"
@@ -224,10 +239,24 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
 
 function StatusCard({ data, kode }: { data: TicketData; kode: string }) {
     const rejected = data.status === 'ditolak';
-    const current = rejected ? 2 : Math.max(0, STEPS.indexOf(data.status as (typeof STEPS)[number]));
+    const internal = data.is_internal === true;
+    const current = Math.max(0, STEPS.indexOf(data.status as (typeof STEPS)[number]));
+    const steps = rejected
+        ? REJECTED_STEPS.map((s, i) => ({ key: s.key, label: s.label, done: i === 0, now: false, failed: i === 1 }))
+        : STEPS.map((s, i) => ({
+              key: s,
+              label: statusLabel(s),
+              done: i < current || data.status === 'selesai',
+              now: i === current && data.status !== 'selesai',
+              failed: false,
+          }));
     const meta: [string, string][] = [
-        ['Kategori', data.kategori ?? '—'],
-        ['Wilayah', data.kawasan ?? '—'],
+        ...(internal
+            ? []
+            : ([
+                  ['Kategori', data.kategori ?? '-'],
+                  ['Wilayah', data.kawasan ?? '-'],
+              ] as [string, string][])),
         ['Diajukan', formatDateTime(data.created_at)],
         ['Tenggat SLA', formatDateTime(data.tenggat_sla)],
         ...(data.pelapor ? ([['Pelapor', data.pelapor]] as [string, string][]) : []),
@@ -252,14 +281,10 @@ function StatusCard({ data, kode }: { data: TicketData; kode: string }) {
                 className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-2xl bg-[var(--tcd-muted,#f4f6f9)] px-5 py-4"
                 aria-label="Tahapan penanganan"
             >
-                {STEPS.map((s, i) => {
-                    const isLast = i === STEPS.length - 1;
-                    const label = rejected && isLast ? 'Ditolak' : statusLabel(s);
-                    const done = i < current || (!rejected && data.status === 'selesai');
-                    const now = i === current && data.status !== 'selesai' && !(rejected && isLast);
-                    const failed = rejected && isLast;
+                {steps.map(({ key, label, done, now, failed }, i) => {
+                    const isLast = i === steps.length - 1;
                     return (
-                        <li key={s} className="flex min-w-0 flex-1 items-center gap-2.5" aria-current={now ? 'step' : undefined}>
+                        <li key={key} className="flex min-w-0 flex-1 items-center gap-2.5" aria-current={now ? 'step' : undefined}>
                             <span
                                 className={cn(
                                     'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2',
@@ -294,10 +319,32 @@ function StatusCard({ data, kode }: { data: TicketData; kode: string }) {
                 })}
             </ol>
 
-            <div>
-                <h3 className="font-heading text-[22px] font-bold text-[var(--tcd-heading,var(--t-deep))]">{data.judul}</h3>
-                <p className="mt-2 text-[15.5px] leading-relaxed whitespace-pre-line text-[var(--tcd-text-2,#4a5868)]">{data.deskripsi}</p>
-            </div>
+            {rejected && (
+                <div className="rounded-2xl border border-[var(--tcd-danger-border,#f5c2bd)] bg-[var(--tcd-danger-soft,#fdecea)] p-5">
+                    <p className="font-semibold text-[var(--tcd-danger,#b42318)]">Laporan ini tidak dapat diproses.</p>
+                    {data.alasan_tolak ? (
+                        <p className="mt-1.5 text-[15px] leading-relaxed whitespace-pre-line text-[var(--tcd-text,#22313f)]">
+                            <span className="font-semibold">Alasan dari petugas: </span>
+                            {data.alasan_tolak}
+                        </p>
+                    ) : (
+                        <p className="mt-1.5 text-sm text-[var(--tcd-text-2,#4a5868)]">
+                            Petugas belum menuliskan alasannya di sini. Tanyakan ke TARA bila Anda memerlukan keterangan.
+                        </p>
+                    )}
+                </div>
+            )}
+
+            {internal ? (
+                <p className="text-[15px] leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
+                    Laporan internal pegawai. Demi keamanan, halaman ini hanya menampilkan status dan riwayat penanganan.
+                </p>
+            ) : (
+                <div>
+                    <h3 className="font-heading text-[22px] font-bold text-[var(--tcd-heading,var(--t-deep))]">{data.judul}</h3>
+                    <p className="mt-2 text-[15.5px] leading-relaxed whitespace-pre-line text-[var(--tcd-text-2,#4a5868)]">{data.deskripsi}</p>
+                </div>
+            )}
 
             <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-[var(--tcd-border,#e6ebf0)] pt-5 sm:grid-cols-4">
                 {meta.map(([k, v]) => (
@@ -308,7 +355,7 @@ function StatusCard({ data, kode }: { data: TicketData; kode: string }) {
                 ))}
             </dl>
 
-            {data.status === 'selesai' && (
+            {data.status === 'selesai' && !internal && (
                 <div className="flex flex-col gap-4 rounded-2xl bg-[var(--tcd-muted,#f4f6f9)] p-5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-start gap-3">
                         <Star className="mt-0.5 h-5 w-5 shrink-0 text-[var(--t-gold)]" aria-hidden="true" />

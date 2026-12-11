@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Artikel Basis Pengetahuan. Hanya artikel berstatus `terbit` yang dipakai
- * asisten AI dan ditampilkan di FAQ publik.
+ * asisten AI.
  */
 class KnowledgeArticle extends Model
 {
@@ -43,6 +43,7 @@ class KnowledgeArticle extends Model
         'source_url',
         'status',
         'review_at',
+        'review_note',
         'knowledge_document_id',
         'created_by',
         'updated_by',
@@ -52,6 +53,7 @@ class KnowledgeArticle extends Model
     {
         return [
             'review_at' => 'date',
+            'review_reminded_at' => 'datetime',
             'used_count' => 'integer',
             'helpful_count' => 'integer',
             'unhelpful_count' => 'integer',
@@ -86,6 +88,18 @@ class KnowledgeArticle extends Model
         $label = collect([$this->source, $this->source_ref])->filter()->implode(' · ');
 
         return $label !== '' ? $label : null;
+    }
+
+    /**
+     * Artikel terbit yang lewat tanggal tinjau ulang dan belum diingatkan
+     * untuk tanggal itu.
+     */
+    public function scopeDueForReviewReminder(Builder $query): Builder
+    {
+        return $query->published()
+            ->whereNotNull('review_at')
+            ->whereDate('review_at', '<', now()->toDateString())
+            ->where(fn ($q) => $q->whereNull('review_reminded_at')->orWhereColumn('review_reminded_at', '<', 'review_at'));
     }
 
     public function isOverdueForReview(): bool

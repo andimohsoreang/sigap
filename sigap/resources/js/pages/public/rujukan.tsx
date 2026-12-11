@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { CheckCircle2, ClipboardCheck, Copy, ExternalLink, LifeBuoy, ListChecks, ShieldCheck, TriangleAlert, UserRound } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, Copy, ExternalLink, Info, LifeBuoy, ListChecks, MessageCircle, ShieldCheck, UserRound } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 import { cardClass, ErrorText, fieldA11y, FlashNotice, inputClass, outlineButtonClass, TaraCard, textareaClass } from '@/components/sigap/tara-form';
@@ -18,6 +18,7 @@ interface PortalInfo {
     domain: string;
     pengelola: string | null;
     kontak: string | null;
+    /** Hasil cek otomatis terakhir; hanya catatan, tombol portal tetap aktif. */
     tersedia: boolean;
 }
 
@@ -51,6 +52,8 @@ function csrfToken(): string {
  */
 export default function Rujukan({ portal, rujukan }: Props) {
     const [opened, setOpened] = useState(rujukan.status !== 'dirujuk');
+    const [fillingProof, setFillingProof] = useState(false);
+    const step = !opened ? 1 : fillingProof ? 3 : 2;
     const done = rujukan.status === 'berhasil';
     const closed = rujukan.status === 'gagal';
 
@@ -94,22 +97,20 @@ export default function Rujukan({ portal, rujukan }: Props) {
                 {done ? (
                     <DoneCard portal={portal} rujukan={rujukan} />
                 ) : closed ? (
-                    <div className={cn(cardClass, 'p-6 text-[15px] text-[var(--tcd-text,#0f2233)]')}>
-                        Rujukan ini sudah ditutup petugas. Bila masih membutuhkan bantuan, mulai chat baru di Contact Center.
+                    <div
+                        className={cn(
+                            cardClass,
+                            'flex flex-col gap-4 p-6 text-[15px] text-[var(--tcd-text,#0f2233)] sm:flex-row sm:items-center sm:justify-between',
+                        )}
+                    >
+                        <span>Rujukan ini sudah ditutup petugas. Bila masih membutuhkan bantuan, mulai chat baru di Contact Center.</span>
+                        <a href="/chat" className={cn(outlineButtonClass, 'w-fit shrink-0')}>
+                            <MessageCircle className="h-4 w-4" aria-hidden="true" /> Mulai chat
+                        </a>
                     </div>
                 ) : (
                     <>
-                        <Progress step={opened ? 3 : 1} />
-
-                        {!portal.tersedia && (
-                            <div
-                                className="flex items-start gap-3 rounded-[20px] border border-[var(--tcd-warning-border,#f1d9a6)] bg-[var(--tcd-warning-soft,#fdf6e7)] p-4 text-[15px] text-[var(--tcd-text,#0f2233)]"
-                                role="status"
-                            >
-                                <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-[var(--tcd-warning,#9a6400)]" aria-hidden="true" />
-                                {portal.nama} sedang tidak dapat diakses. Coba beberapa saat lagi, atau beri tahu kami di bagian “Mengalami kendala?”.
-                            </div>
-                        )}
+                        <Progress step={step} />
 
                         {rujukan.status === 'butuh_bantuan' && (
                             <div
@@ -184,7 +185,24 @@ export default function Rujukan({ portal, rujukan }: Props) {
                             </a>
                         </div>
 
-                        <ProofForm token={rujukan.token} label={portal.bukti} portal={portal.nama} highlight={opened} />
+                        {!portal.tersedia && (
+                            <p className="-mt-2 flex items-start gap-2 px-1 text-sm text-[var(--tcd-text-2,#4a5868)]">
+                                <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                Pemeriksaan otomatis terakhir belum dapat menjangkau {portal.nama}. Bila halamannya tidak terbuka, coba lagi nanti
+                                atau minta bantuan petugas di bawah.
+                            </p>
+                        )}
+
+                        <ProofForm
+                            token={rujukan.token}
+                            label={portal.bukti}
+                            portal={portal.nama}
+                            highlight={opened}
+                            onStart={() => {
+                                setOpened(true);
+                                setFillingProof(true);
+                            }}
+                        />
                         <HelpForm token={rujukan.token} askContact={!rujukan.punya_kontak} />
                     </>
                 )}
@@ -192,6 +210,14 @@ export default function Rujukan({ portal, rujukan }: Props) {
                 {portal.kontak && (
                     <p className="mt-3 text-center text-sm text-[var(--tcd-text-2,#4a5868)]">
                         Kontak {portal.nama}: {portal.kontak}
+                    </p>
+                )}
+
+                {!closed && rujukan.ada_chat && (
+                    <p className="text-center text-sm">
+                        <a href="/chat" className="font-semibold text-[var(--tcd-link,var(--t-navy))] underline-offset-2 hover:underline">
+                            Kembali ke chat Contact Center
+                        </a>
                     </p>
                 )}
             </div>
@@ -275,7 +301,19 @@ function SummaryCard({ text }: { text: string }) {
     );
 }
 
-function ProofForm({ token, label, portal, highlight }: { token: string; label: string; portal: string; highlight: boolean }) {
+function ProofForm({
+    token,
+    label,
+    portal,
+    highlight,
+    onStart,
+}: {
+    token: string;
+    label: string;
+    portal: string;
+    highlight: boolean;
+    onStart: () => void;
+}) {
     const form = useForm({ bukti: '' });
 
     const submit = (e: FormEvent) => {
@@ -304,6 +342,7 @@ function ProofForm({ token, label, portal, highlight }: { token: string; label: 
                     id="bukti-rujukan"
                     value={form.data.bukti}
                     onChange={(e) => form.setData('bukti', e.target.value)}
+                    onFocus={onStart}
                     placeholder={label}
                     maxLength={100}
                     className={cn(inputClass, 'font-mono uppercase placeholder:font-sans placeholder:normal-case')}
@@ -371,7 +410,7 @@ function HelpForm({ token, askContact }: { token: string; askContact: boolean })
                                 id="kontak-bantuan"
                                 value={form.data.kontak}
                                 onChange={(e) => form.setData('kontak', e.target.value)}
-                                placeholder="08xxxxxxxxxx"
+                                placeholder="08xx-xxxx-xxxx"
                                 maxLength={100}
                                 className={inputClass}
                                 {...fieldA11y('kontak-bantuan', form.errors.kontak)}
@@ -401,7 +440,7 @@ function DoneCard({ portal, rujukan }: Props) {
                         Simpan kode ini untuk memantau perkembangan aduan langsung di {portal.nama}. Terima kasih sudah melapor.
                     </p>
                     <a href={portal.url} target="_blank" rel="noopener noreferrer" className={cn(outlineButtonClass, 'mt-5 w-fit')}>
-                        Buka {portal.nama} <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                        {portal.tombol} <ExternalLink className="h-4 w-4" aria-hidden="true" />
                         <span className="sr-only">(membuka tab baru)</span>
                     </a>
                 </div>

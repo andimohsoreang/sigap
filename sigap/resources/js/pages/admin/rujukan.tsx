@@ -15,7 +15,7 @@ import {
     SendHorizontal,
     TriangleAlert,
 } from 'lucide-react';
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 type Tab = 'perlu_tindakan' | 'menunggu' | 'selesai';
 type Status = 'dirujuk' | 'dibuka' | 'butuh_bantuan' | 'berhasil' | 'gagal';
@@ -59,6 +59,8 @@ interface Detail extends Row {
 interface Props {
     tab: Tab | 'semua';
     milik: 'saya' | 'semua';
+    /** Kata pencarian (dicari di server, di seluruh rujukan tab ini). */
+    q: string;
     tab_counts: Record<Tab, number>;
     referrals: Row[];
     active: Detail | null;
@@ -80,40 +82,100 @@ const TABS: { value: Tab; label: string }[] = [
  * (apa yang harus dilakukan, dengan satu tombol). Aksi yang jarang dipakai
  * disimpan di menu "Lainnya".
  */
-export default function Rujukan({ tab, milik, tab_counts: counts, referrals, active, kpi, board, admins }: Props) {
+export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, active, kpi, board, admins }: Props) {
     const can = useFeature();
-    // Kelola Rujukan: lihat & tangani rujukan semua petugas (dulu khusus Super Admin).
+    // Kelola Rujukan: lihat & tangani rujukan semua petugas.
     const isSuper = can('rujukan', 'kelola');
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useState(q);
     const [mobileDetail, setMobileDetail] = useState(() =>
         typeof window === 'undefined' ? false : new URLSearchParams(window.location.search).has('rujukan'),
     );
 
-    const filtered = useMemo(() => {
-        const q = search.trim().toLowerCase();
-        if (!q) return referrals;
-        return referrals.filter((r) => [r.nama, r.kode, r.portal ?? ''].some((v) => v.toLowerCase().includes(q)));
-    }, [referrals, search]);
-
+    const query = (params: Record<string, string> = {}) => ({ tab, milik, ...(search.trim() ? { q: search.trim() } : {}), ...params });
     const visit = (params: Record<string, string>, keep = true) =>
-        router.get('/admin/rujukan', { tab, milik, ...params }, { preserveState: keep, preserveScroll: true });
+        router.get('/admin/rujukan', query(params), { preserveState: keep, preserveScroll: true });
     const open = (kode: string) => {
         setMobileDetail(true);
         visit({ rujukan: kode });
     };
 
+    // Pencarian di server (bukan hanya baris yang tampil), setelah berhenti mengetik.
+    const firstRender = useRef(true);
+    useEffect(() => {
+        if (firstRender.current) {
+            firstRender.current = false;
+            return;
+        }
+        const timer = window.setTimeout(() => {
+            if (search.trim() === q) return;
+            router.get('/admin/rujukan', query(), { preserveState: true, preserveScroll: true, replace: true });
+        }, 350);
+        return () => window.clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [search]);
+
     return (
         <AdminLayout title="Rujukan" subtitle="Warga yang dirujuk ke portal lain. Dampingi sampai warga mengirim kode bukti dari portal tujuan.">
             <div
                 className={cn(
-                    'mb-4 grid-cols-3 divide-x divide-gray-200 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]',
+                    'mb-4 grid-cols-2 divide-gray-200 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] sm:grid-cols-3 sm:divide-x lg:grid-cols-5',
                     mobileDetail && active ? 'hidden lg:grid' : 'grid',
                 )}
             >
                 <Kpi label="Perlu tindakan" value={String(kpi.perlu_tindakan)} warn={kpi.perlu_tindakan > 0} />
                 <Kpi label="Sedang didampingi" value={String(kpi.aktif)} />
                 <Kpi label="Berhasil 30 hari" value={String(kpi.berhasil_30)} />
+                <Kpi
+                    label="Tingkat berhasil"
+                    value={kpi.tingkat_berhasil === null ? '—' : `${kpi.tingkat_berhasil}%`}
+                    hint="Dari rujukan yang ditutup 30 hari terakhir"
+                />
+                <Kpi
+                    label="Median sampai berhasil"
+                    value={kpi.median_jam === null ? '—' : `${kpi.median_jam} jam`}
+                    hint="Dari dirujuk sampai kode bukti masuk"
+                />
             </div>
+
+            {board && board.length > 0 && (
+                <details
+                    className={cn(
+                        'group mb-4 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]',
+                        mobileDetail && active && 'hidden lg:block',
+                    )}
+                >
+                    <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-gray-900">
+                        <span>
+                            Papan penanggung jawab <span className="font-normal text-gray-500">· {board.length} petugas</span>
+                        </span>
+                        <ChevronDown className="h-4 w-4 text-gray-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+                    </summary>
+                    <div className="overflow-x-auto border-t border-gray-100">
+                        <table className="w-full text-sm">
+                            <thead className="text-left text-xs text-gray-500">
+                                <tr>
+                                    <th className="px-4 py-2 font-medium">Petugas</th>
+                                    <th className="px-4 py-2 text-right font-medium">Didampingi</th>
+                                    <th className="px-4 py-2 text-right font-medium">Perlu tindakan</th>
+                                    <th className="px-4 py-2 text-right font-medium">Berhasil 30 hari</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100 tabular-nums">
+                                {board.map((b) => (
+                                    <tr key={b.nama}>
+                                        <td className="px-4 py-2 text-gray-800">{b.nama}</td>
+                                        <td className="px-4 py-2 text-right">{b.aktif}</td>
+                                        <td className={cn('px-4 py-2 text-right', b.perlu_tindakan > 0 && 'font-semibold text-red-600')}>
+                                            {b.perlu_tindakan}
+                                        </td>
+                                        <td className="px-4 py-2 text-right">{b.berhasil_30}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            )}
 
             <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
                 <section
@@ -131,7 +193,7 @@ export default function Rujukan({ tab, milik, tab_counts: counts, referrals, act
                                     type="button"
                                     role="tab"
                                     aria-selected={tab === t.value}
-                                    onClick={() => router.get('/admin/rujukan', { tab: t.value, milik }, { preserveScroll: true })}
+                                    onClick={() => router.get('/admin/rujukan', query({ tab: t.value }), { preserveScroll: true })}
                                     className={cn(
                                         'flex flex-col items-center rounded-md px-1 py-1.5 text-xs font-medium transition-colors',
                                         tab === t.value ? 'text-primary bg-[var(--acd-surface,#fff)] shadow-sm' : 'text-gray-600 hover:text-gray-900',
@@ -158,7 +220,7 @@ export default function Rujukan({ tab, milik, tab_counts: counts, referrals, act
                                 id="cari-rujukan"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Cari nama atau RJK-…"
+                                placeholder="Cari nama, portal, atau RJK-…"
                                 className="focus:border-primary focus:ring-primary/20 h-10 w-full rounded-lg border border-gray-300 pr-3 pl-9 text-sm outline-none focus:ring-2"
                             />
                         </div>
@@ -168,7 +230,7 @@ export default function Rujukan({ tab, milik, tab_counts: counts, referrals, act
                                     type="checkbox"
                                     checked={milik === 'semua'}
                                     onChange={(e) =>
-                                        router.get('/admin/rujukan', { tab, milik: e.target.checked ? 'semua' : 'saya' }, { preserveScroll: true })
+                                        router.get('/admin/rujukan', query({ milik: e.target.checked ? 'semua' : 'saya' }), { preserveScroll: true })
                                     }
                                     className="accent-primary h-4 w-4"
                                 />
@@ -178,12 +240,16 @@ export default function Rujukan({ tab, milik, tab_counts: counts, referrals, act
                     </div>
 
                     <ul className="flex-1 divide-y divide-gray-100 overflow-y-auto">
-                        {filtered.length === 0 ? (
+                        {referrals.length === 0 ? (
                             <li className="p-8 text-center text-sm text-gray-500">
-                                {tab === 'perlu_tindakan' ? 'Tidak ada yang perlu dikerjakan sekarang.' : 'Belum ada rujukan di sini.'}
+                                {q
+                                    ? `Tidak ada rujukan yang cocok dengan “${q}” di tab ini.`
+                                    : tab === 'perlu_tindakan'
+                                      ? 'Tidak ada yang perlu dikerjakan sekarang.'
+                                      : 'Belum ada rujukan di sini.'}
                             </li>
                         ) : (
-                            filtered.map((r) => (
+                            referrals.map((r) => (
                                 <li key={r.kode}>
                                     <button
                                         type="button"
@@ -216,34 +282,6 @@ export default function Rujukan({ tab, milik, tab_counts: counts, referrals, act
                     ) : (
                         <div className="flex flex-1 items-center justify-center rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-10 text-center text-sm text-gray-500">
                             Pilih rujukan di sebelah kiri. Kerjakan tab <b className="mx-1 text-gray-800">Perlu tindakan</b> lebih dulu.
-                        </div>
-                    )}
-
-                    {board && board.length > 0 && !active && (
-                        <div className="rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]">
-                            <p className="border-b border-gray-100 px-4 py-3 text-sm font-semibold text-gray-900">Papan penanggung jawab</p>
-                            <table className="w-full text-sm">
-                                <thead className="text-left text-xs text-gray-500">
-                                    <tr>
-                                        <th className="px-4 py-2 font-medium">Petugas</th>
-                                        <th className="px-4 py-2 text-right font-medium">Didampingi</th>
-                                        <th className="px-4 py-2 text-right font-medium">Perlu tindakan</th>
-                                        <th className="px-4 py-2 text-right font-medium">Berhasil 30 hari</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-100 tabular-nums">
-                                    {board.map((b) => (
-                                        <tr key={b.nama}>
-                                            <td className="px-4 py-2 text-gray-800">{b.nama}</td>
-                                            <td className="px-4 py-2 text-right">{b.aktif}</td>
-                                            <td className={cn('px-4 py-2 text-right', b.perlu_tindakan > 0 && 'font-semibold text-red-600')}>
-                                                {b.perlu_tindakan}
-                                            </td>
-                                            <td className="px-4 py-2 text-right">{b.berhasil_30}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
                         </div>
                     )}
                 </section>
@@ -324,7 +362,7 @@ function DetailPanel({ detail: d, admins, onBack }: { detail: Detail; admins: { 
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-60">
-                            {d.terbuka && d.percakapan_id && (
+                            {d.terbuka && d.bisa_kelola && d.percakapan_id && (
                                 <DropdownMenuItem onSelect={() => setExtra('catat')}>Catat tanpa mengirim pesan</DropdownMenuItem>
                             )}
                             {d.terbuka && d.bisa_kelola && (
@@ -333,7 +371,7 @@ function DetailPanel({ detail: d, admins, onBack }: { detail: Detail; admins: { 
                             {d.terbuka && d.bisa_kelola && (
                                 <DropdownMenuItem onSelect={() => setExtra('tutup')}>Tutup tidak berhasil</DropdownMenuItem>
                             )}
-                            {d.terbuka && <DropdownMenuSeparator />}
+                            {d.terbuka && d.bisa_kelola && <DropdownMenuSeparator />}
                             <DropdownMenuItem onSelect={copyLink}>
                                 {copied ? 'Tautan tersalin' : 'Salin tautan pengantar untuk warga'}
                             </DropdownMenuItem>
@@ -473,7 +511,13 @@ function NextStep({ detail: d, onEnterCode }: { detail: Detail; onEnterCode: () 
     return (
         <Box tone={config.tone} icon={config.icon} title={config.title}>
             <p>{config.text}</p>
-            <Composer key={config.template} detail={d} viaChat={viaChat} template={config.template} collapsed={waiting} />
+            {d.bisa_kelola ? (
+                <Composer key={config.template} detail={d} viaChat={viaChat} template={config.template} collapsed={waiting} />
+            ) : (
+                <p className="mt-2 text-xs text-gray-600">
+                    Hanya penanggung jawab atau admin dengan akses Kelola Rujukan yang dapat menghubungi warga.
+                </p>
+            )}
             {d.bisa_kelola && (
                 <button type="button" onClick={onEnterCode} className="text-primary mt-3 text-sm font-medium underline-offset-2 hover:underline">
                     Warga sudah memberi {lcfirst(d.bukti_label)} lewat telepon? Masukkan di sini
@@ -657,9 +701,9 @@ function Box({
     );
 }
 
-function Kpi({ label, value, warn = false }: { label: string; value: string; warn?: boolean }) {
+function Kpi({ label, value, warn = false, hint }: { label: string; value: string; warn?: boolean; hint?: string }) {
     return (
-        <div className="px-4 py-3">
+        <div className="px-4 py-3" title={hint}>
             <p className="text-xs text-gray-600 sm:text-sm">{label}</p>
             <p className={cn('text-lg font-semibold tabular-nums sm:text-xl', warn ? 'text-red-600' : 'text-gray-900')}>{value}</p>
         </div>

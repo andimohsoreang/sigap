@@ -300,7 +300,8 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
             {!canEdit && (
                 <p className="mb-6 flex items-start gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--adm-info)]" aria-hidden="true" />
-                    Anda dapat melihat katalog dan mengecek tautan portal. Mengubah katalog butuh akses Kelola dari Super Admin.
+                    Anda dapat melihat katalog dan mengecek tautan portal. Hasil cek Anda tidak disimpan. Mengubah katalog butuh akses Kelola Katalog
+                    Portal.
                 </p>
             )}
 

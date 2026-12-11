@@ -79,8 +79,8 @@ export default function Peta({ provinsi }: Props) {
                 <section className="rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-5 sm:p-7">
                     <h2 className="font-heading text-2xl font-bold text-[var(--tcd-heading,var(--t-deep))]">Sebaran Pengaduan per Provinsi</h2>
                     <p className="mt-1 text-[var(--tcd-text-2,#5b6b7a)]">
-                        Dihitung dari provinsi asal yang diisi warga saat bertanya ke TARA atau mengirim pengaduan. Klik provinsi untuk melihat
-                        rinciannya.
+                        Dihitung dari tiket pengaduan menurut provinsi asal yang tercatat pada tiket. Pertanyaan di chat yang tidak menjadi tiket
+                        tidak dihitung. Klik provinsi untuk melihat rinciannya.
                     </p>
                     <p className="mt-4 mb-3 flex items-center gap-2 font-semibold text-[var(--tcd-heading,var(--t-deep))]">
                         <MapPinned className="h-5 w-5 text-[var(--tcd-bronze,#8b682b)]" aria-hidden="true" />

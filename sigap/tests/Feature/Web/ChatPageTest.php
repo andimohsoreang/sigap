@@ -9,6 +9,7 @@ use App\Models\ChatMessage;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -22,7 +23,7 @@ class ChatPageTest extends TestCase
 
     private function startGuest(string $name = 'Siti Aminah'): ChatConversation
     {
-        $this->postJson('/chat/mulai', ['nama' => $name])->assertCreated();
+        $this->postJson('/chat/mulai', ['nama' => $name, 'provinsi' => 'Papua'])->assertCreated();
 
         return ChatConversation::query()->latest('id')->firstOrFail();
     }
@@ -40,7 +41,7 @@ class ChatPageTest extends TestCase
 
     public function test_guest_cookie_restores_conversation_after_session_expires(): void
     {
-        $response = $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah'])->assertCreated();
+        $response = $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
         $conversation = ChatConversation::query()->latest('id')->firstOrFail();
         $response->assertCookie(ChatController::COOKIE, $conversation->guest_token);
         $this->postJson('/chat/pesan', ['body' => 'Sertifikat lahan saya belum keluar'])->assertCreated();
@@ -127,6 +128,7 @@ class ChatPageTest extends TestCase
 
         $res = $this->get('/chat/transkrip')->assertOk();
         $this->assertStringContainsString('attachment;', $res->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('filename="transkrip-contact-center-', $res->headers->get('Content-Disposition'));
         $this->assertStringContainsString('Sertifikat lahan saya belum keluar', $res->getContent());
         $this->assertStringContainsString('Anda', $res->getContent());
     }
@@ -178,5 +180,95 @@ class ChatPageTest extends TestCase
             ->assertJsonPath('identitas.tipe', 'warga');
 
         $this->assertSame($warga->id, $guest->fresh()->user_id);
+    }
+
+    public function test_guest_can_leave_contact_any_time_and_resume_on_another_device(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-10-14 10:00', 'Asia/Jakarta')); // Rabu, jam layanan
+        $origin = $this->startGuest();
+        $this->postJson('/chat/pesan', ['body' => 'Sertifikat lahan saya belum keluar'])->assertCreated();
+
+        $res = $this->postJson('/chat/kontak', ['kontak' => '0812-3456-4471'])
+            ->assertOk()
+            ->assertJsonPath('balasan.0.jenis', 'kontak_tersimpan');
+        $reference = $origin->fresh()->reference;
+        $this->assertNotNull($reference);
+        $this->assertSame($reference, $res->json('balasan.0.referensi'));
+        $this->assertStringContainsString('Lanjutkan chat dari HP lain', $res->json('balasan.0.body'));
+
+        $this->flushSession();
+        $this->postJson('/chat/lanjutkan', ['referensi' => $reference, 'kontak' => '081234564471'])
+            ->assertOk()
+            ->assertJsonPath('conversation_id', $origin->id);
+    }
+
+    public function test_reopen_starts_clean_but_the_old_reference_still_resumes(): void
+    {
+        $origin = $this->startGuest();
+        $origin->forceFill([
+            'handled_by' => ChatConversation::HANDLED_STAFF,
+            'handoff_at' => now()->subHour(),
+            'reference' => 'REF-261025-NMAJ',
+            'contact' => '081234564471',
+            'resume_contact' => '081234564471',
+            'data_verified_at' => now()->subMinutes(30),
+            'outcome' => 'terjawab_petugas',
+            'closed_at' => now()->subMinutes(5),
+        ])->save();
+        $card = ChatMessage::create(['conversation_id' => $origin->id, 'sender_type' => 'admin', 'body' => 'Mohon cek data', 'meta' => ['kind' => 'konfirmasi_data', 'status' => 'benar', 'data' => []]]);
+        $card->forceFill(['created_at' => now()->subMinutes(40)])->save();
+        $this->getJson('/chat/pesan')->assertJsonPath('panel.konfirmasi', 'benar');
+
+        $this->postJson('/chat/pesan', ['body' => 'Saya mau tanya hal lain'])->assertCreated();
+
+        $origin->refresh();
+        $this->assertNull($origin->contact);
+        $this->assertNull($origin->data_verified_at);
+        $this->assertSame('REF-261025-NMAJ', $origin->reference);
+        $this->getJson('/chat/pesan')
+            ->assertJsonPath('panel.kontak', null)
+            ->assertJsonPath('panel.konfirmasi', null)
+            ->assertJsonPath('panel.data_diverifikasi_at', null);
+
+        $this->flushSession();
+        $this->postJson('/chat/lanjutkan', ['referensi' => 'REF-261025-NMAJ', 'kontak' => '0812 3456 4471'])
+            ->assertOk()
+            ->assertJsonPath('conversation_id', $origin->id);
+    }
+
+    public function test_out_of_hours_contact_form_also_appears_when_ai_is_off(): void
+    {
+        config(['services.ai.enabled' => false]);
+        Carbon::setTestNow(Carbon::parse('2026-10-17 21:00', 'Asia/Jakarta')); // Sabtu malam
+        $conversation = $this->startGuest();
+
+        $this->getJson('/chat/pesan')->assertJsonPath('asisten.butuh_kontak', false);
+        $this->postJson('/chat/pesan', ['body' => 'Jalan poros SP3 rusak'])
+            ->assertCreated()
+            ->assertJsonPath('asisten.butuh_kontak', true);
+
+        $this->postJson('/chat/kontak', ['kontak' => 'siti@contoh.id'])
+            ->assertOk()
+            ->assertJsonPath('balasan.0.jenis', 'kontak_tersimpan')
+            ->assertJsonPath('asisten.butuh_kontak', false);
+        $this->assertSame('siti@contoh.id', $conversation->fresh()->contact);
+        $this->assertSame(1, $conversation->fresh()->unread_admin > 0 ? 1 : 0);
+    }
+
+    public function test_contact_requires_a_started_chat(): void
+    {
+        $this->postJson('/chat/kontak', ['kontak' => '081234564471'])->assertStatus(422);
+    }
+
+    public function test_panel_shows_rejected_ticket_date(): void
+    {
+        $conversation = $this->startGuest();
+        $staff = User::factory()->admin()->create();
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::Ditolak]);
+        $ticket->histories()->create(['from_status' => 'baru', 'to_status' => 'ditolak', 'actor_id' => $staff->id]);
+        $conversation->forceFill(['ticket_id' => $ticket->id])->save();
+
+        $this->getJson('/chat/pesan')->assertJsonPath('panel.tiket.status', 'ditolak');
+        $this->assertNotNull($this->getJson('/chat/pesan')->json('panel.tiket.ditolak_at'));
     }
 }

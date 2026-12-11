@@ -29,6 +29,8 @@ class ReporterNotificationTest extends TestCase
         Mail::fake();
 
         $this->post('/pengaduan/baru', [
+            'provinsi' => 'Jawa Barat',
+            'agree' => '1',
             'nik' => '3273010101900001',
             'nama' => 'Budi Santoso',
             'email' => 'budi@example.com',
@@ -53,6 +55,8 @@ class ReporterNotificationTest extends TestCase
         Mail::fake();
 
         $this->post('/pengaduan/baru', [
+            'provinsi' => 'Jawa Barat',
+            'agree' => '1',
             'nik' => '3273010101900001',
             'nama' => 'Tanpa Email',
             'judul' => 'Lampu jalan mati',

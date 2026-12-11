@@ -164,12 +164,23 @@ class Ticket extends Model
     }
 
     /** Nomor tiket format lama `TKT-<n>` (butuh kode akses untuk tamu). */
-    /** Tautan halaman survei; nomor format lama butuh kode akses agar bisa dibuka tamu. */
+    /** Tautan halaman survei; tiket yang butuh kode akses menyertakannya agar bisa dibuka tamu. */
     public function surveyUrl(): string
     {
         $url = '/lacak/'.$this->ticket_no.'/survei';
 
-        return self::isLegacyNo($this->ticket_no) && $this->lookup_token ? $url.'?kode='.$this->lookup_token : $url;
+        return $this->needsAccessCode() && $this->lookup_token ? $url.'?kode='.$this->lookup_token : $url;
+    }
+
+    /**
+     * Tamu hanya bisa membuka tiket ini di Lacak/survei dengan kode akses:
+     * nomor format lama, tiket Rahasia, dan tiket internal.
+     */
+    public function needsAccessCode(): bool
+    {
+        return self::isLegacyNo($this->ticket_no)
+            || $this->visibility === TicketVisibility::Rahasia
+            || (bool) $this->is_internal;
     }
 
     public static function isLegacyNo(?string $ticketNo): bool

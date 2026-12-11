@@ -21,7 +21,7 @@ const GROUPS: { key: CatalogItem['group']; label: string }[] = [
     { key: 'kerja', label: 'Kerja harian' },
     { key: 'pengetahuan', label: 'Pengetahuan & wilayah' },
     { key: 'konfigurasi', label: 'Konfigurasi' },
-    { key: 'admin', label: 'Pemantauan' },
+    { key: 'admin', label: 'Administrasi' },
 ];
 
 const SLOTS: { value: '' | FeatureLevel; label: string }[] = [

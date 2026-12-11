@@ -192,17 +192,14 @@ final class ReplyComposer
     }
 
     /**
-     * Rujuk ke portal dengan pengantar. Bila portal sedang tidak dapat
-     * diakses, warga tidak disuruh ke sana: diteruskan ke petugas.
+     * Rujuk ke portal dengan pengantar. Tautan portal selalu ditawarkan,
+     * walau cek ketersediaan terakhir gagal: kartunya membawa status itu
+     * sebagai catatan, dan pendamping membantu bila warga menemui kendala.
      *
      * @return list<ChatMessage>
      */
     private function refer(ChatConversation $conversation, Portal $portal, string $summary): array
     {
-        if (! $portal->is_reachable) {
-            return $this->handoff->to($conversation, 'portal_gangguan', $summary, AssistantText::get('portal_gangguan', ['portal' => $portal->name]));
-        }
-
         // Sudah dirujuk ke portal yang sama: pesan baru dianggap kendala dan
         // diteruskan ke pendamping, bukan rujukan kedua.
         if ($existing = $this->referrals->openFor($conversation, $portal)) {

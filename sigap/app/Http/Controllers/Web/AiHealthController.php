@@ -9,7 +9,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Halaman Kesehatan AI (PRD-AI FR-AI-08) — khusus Super Admin. Hanya angka
+ * Halaman Kesehatan AI (PRD-AI FR-AI-08), untuk admin yang diberi fitur
+ * Kesehatan AI (Super Admin selalu punya). Hanya angka
  * dari `ai_calls`, riwayat uji kualitas, dan status sirkuit/anggaran.
  */
 class AiHealthController extends Controller

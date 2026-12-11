@@ -97,6 +97,8 @@ class AdminEmailTest extends TestCase
         User::factory()->admin(UserRole::AdminKawasan)->create(['region_id' => $region->id, 'email' => 'petugas@example.com']);
 
         $this->post('/pengaduan/baru', [
+            'provinsi' => 'Jawa Barat',
+            'agree' => '1',
             'nik' => '3273010101900001',
             'nama' => 'Budi',
             'judul' => 'Jembatan putus',

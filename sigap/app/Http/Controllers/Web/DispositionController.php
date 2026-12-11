@@ -14,8 +14,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 /**
- * Disposisi tiket ke Unit Kerja (PRD-UNIT-KERJA F2) — Super Admin saja (K2).
- * Terima/kembalikan (F3) oleh petugas bercakupan unit pada tiket unitnya.
+ * Disposisi tiket ke Unit Kerja (PRD-UNIT-KERJA F2) oleh pemilah, yaitu admin
+ * dengan fitur Disposisi tingkat Kelola. Terima/kembalikan (F3) hanya oleh
+ * anggota unit penerima dengan akses Kelola (TicketPolicy::respondDisposition).
  */
 class DispositionController extends Controller
 {

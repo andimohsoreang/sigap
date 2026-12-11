@@ -25,6 +25,7 @@ import {
     MessageCircle,
     MoreVertical,
     Paperclip,
+    Phone,
     Search,
     SendHorizontal,
     ShieldCheck,
@@ -91,6 +92,7 @@ interface TicketPanelData {
     prioritas: string | null;
     dibuat_at: string | null;
     diproses_at: string | null;
+    ditolak_at: string | null;
     selesai_at: string | null;
     target_at: string | null;
     url: string;
@@ -116,18 +118,24 @@ interface Layanan {
     median_menit: number | null;
 }
 
-const TOPICS: { icon: LucideIcon; label: string; question: string }[] = [
+const TOPICS: { icon: LucideIcon; label: string; question: string; guestOnly?: boolean }[] = [
     { icon: Headset, label: 'Lapor masalah', question: 'Saya mau melapor masalah' },
     { icon: Search, label: 'Cek status tiket', question: 'Saya mau cek status tiket' },
     { icon: BookOpen, label: 'Syarat pendaftaran', question: 'Apa saja syarat pendaftaran transmigrasi?' },
-    { icon: UserPlus, label: 'Buatkan akun', question: 'Saya mau dibuatkan akun Contact Center' },
+    { icon: UserPlus, label: 'Buatkan akun', question: 'Saya mau dibuatkan akun Contact Center', guestOnly: true },
 ];
+
+/** Topik pembuka; "Buatkan akun" tidak ditawarkan ke warga yang sudah masuk. */
+function topicsFor(loggedIn: boolean) {
+    return TOPICS.filter((t) => !(loggedIn && t.guestOnly));
+}
 
 /** Tombol kanal lain di atas kolom pesan; tautan ikut Admin → Pengaturan (kanal_publik). */
 function channelLinks(kanal: KanalPublik): { key: string; label: string; href: string; icon: LucideIcon }[] {
     const links: { key: string; label: string; href: string; icon: LucideIcon }[] = [];
     if (kanal.lapor.aktif && kanal.lapor.url) links.push({ key: 'lapor', label: 'SP4N-LAPOR!', href: kanal.lapor.url, icon: Megaphone });
-    if (kanal.sosmed.whatsapp) links.push({ key: 'wa', label: 'Hotline WA', href: waLink(kanal.sosmed.whatsapp), icon: MessageCircle });
+    if (kanal.sosmed.aktif && kanal.sosmed.whatsapp)
+        links.push({ key: 'wa', label: 'Hotline WA', href: waLink(kanal.sosmed.whatsapp), icon: MessageCircle });
     if (kanal.internal.aktif && kanal.internal.url) {
         links.push({ key: 'internal', label: 'Form Pengaduan Internal Pegawai', href: kanal.internal.url, icon: Briefcase });
     }
@@ -169,6 +177,8 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
     const [error, setError] = useState<string | null>(null);
     const [pending, setPending] = useState<string | null>(null);
     const [resumeOpen, setResumeOpen] = useState(false);
+    const [contactOpen, setContactOpen] = useState(false);
+    const [deskMenuOpen, setDeskMenuOpen] = useState(false);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const [confirmEnd, setConfirmEnd] = useState(false);
@@ -189,6 +199,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
     // Diteruskan tetapi petugas tidak sedang membalas: TARA masih menjawab pertanyaan umum.
     const awaitingStaff = Boolean(assistant?.aktif && !withAi && !closed && !staffActive(messages));
     const links = useMemo(() => channelLinks(kanal), [kanal]);
+    const topics = useMemo(() => topicsFor(loggedIn), [loggedIn]);
 
     const load = useCallback(async () => {
         try {
@@ -240,7 +251,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
 
     useEffect(() => {
         threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: 'smooth' });
-    }, [messages.length, sending, needsIdentity, pending, assistant?.butuh_kontak]);
+    }, [messages.length, sending, needsIdentity, pending, assistant?.butuh_kontak, resumeOpen, contactOpen]);
 
     const send = useCallback(
         async (body: string): Promise<boolean> => {
@@ -473,15 +484,22 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
         }
     };
 
-    const satisfy = async (m: ChatMessage, nilai: number) => {
-        setMessages((prev) => prev.map((x) => (x.id === m.id && x.kepuasan ? { ...x, kepuasan: { ...x.kepuasan, nilai } } : x)));
-        await postJson(`/chat/kepuasan/${m.id}`, { nilai }).catch(() => undefined);
+    /** Tampilan diperbarui lebih dulu; bila gagal terkirim, dikembalikan dan warga diberi tahu. */
+    const optimistic = async (m: ChatMessage, patch: Partial<ChatMessage>, url: string, body: unknown) => {
+        setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, ...patch } : x)));
+        setError(null);
+        const res = await postJson(url, body).catch(() => null);
+        if (res?.ok) return;
+        setMessages((prev) => prev.map((x) => (x.id === m.id ? m : x)));
+        setError('Gagal terkirim, coba lagi.');
+        // Mis. sudah dinilai dari tab lain: tampilkan keadaan terbaru dari server.
+        if (res) void load();
     };
 
-    const rate = async (m: ChatMessage, helpful: boolean) => {
-        setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, nilai: helpful ? 1 : -1 } : x)));
-        await postJson(`/chat/pesan/${m.id}/nilai`, { membantu: helpful }).catch(() => undefined);
-    };
+    const satisfy = (m: ChatMessage, nilai: number) =>
+        m.kepuasan ? optimistic(m, { kepuasan: { ...m.kepuasan, nilai } }, `/chat/kepuasan/${m.id}`, { nilai }) : Promise.resolve();
+
+    const rate = (m: ChatMessage, helpful: boolean) => optimistic(m, { nilai: helpful ? 1 : -1 }, `/chat/pesan/${m.id}/nilai`, { membantu: helpful });
 
     const endChat = async () => {
         setConfirmEnd(false);
@@ -502,15 +520,19 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
 
     const hasConversation = conversationId !== null && messages.length > 0;
     const title = staff ? `TARA & ${staff.nama.split(' ')[0]}` : 'TARA';
-    const status = closed
-        ? 'Percakapan diakhiri · tulis pesan untuk melanjutkan'
-        : staff
-          ? `Terhubung ke petugas${panel?.tiket ? ` · Tiket ${panel.tiket.nomor}` : ''}`
-          : withAi || !assistant
-            ? 'Asisten Contact Center · menjawab dari sumber resmi'
-            : layanan.petugas_tersedia
-              ? 'Petugas Contact Center · siap membantu'
-              : `Petugas: ${layanan.jam_label}`;
+    // Tiket terbit bersamaan dengan penutupan percakapan, jadi status tiket dicek lebih dulu.
+    const status =
+        staff && panel?.tiket
+            ? `Terhubung ke petugas · Tiket ${panel.tiket.nomor}`
+            : closed
+              ? 'Percakapan diakhiri · tulis pesan untuk melanjutkan'
+              : staff
+                ? 'Terhubung ke petugas'
+                : withAi || !assistant
+                  ? 'Asisten Contact Center · menjawab dari sumber resmi'
+                  : layanan.petugas_tersedia
+                    ? 'Petugas Contact Center · siap membantu'
+                    : `Petugas: ${layanan.jam_label}`;
 
     const quickReplies: { label: string; onClick: () => void }[] = needsIdentity
         ? []
@@ -527,6 +549,39 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                   { label: 'Terima kasih', onClick: () => askTopic('Terima kasih, Kak.') },
               ]
             : [];
+
+    // Tamu bisa meninggalkan kontak kapan saja: nomor referensi + kontak itu dipakai untuk lanjut di HP lain.
+    const canSaveContact = !loggedIn && hasConversation && Boolean(identity) && !panel?.kontak && !assistant?.butuh_kontak;
+    const menuItem = 'flex w-full items-center gap-2.5 px-4 py-3 text-left hover:bg-[var(--tcd-muted,#f6f8fa)]';
+    const guestMenuItems = (close: () => void) =>
+        loggedIn ? null : (
+            <>
+                {canSaveContact && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            close();
+                            setResumeOpen(false);
+                            setContactOpen(true);
+                        }}
+                        className={menuItem}
+                    >
+                        <Phone className="h-4 w-4 text-[var(--tcd-link,var(--t-navy))]" /> Simpan kontak untuk lanjut di HP lain
+                    </button>
+                )}
+                <button
+                    type="button"
+                    onClick={() => {
+                        close();
+                        setContactOpen(false);
+                        setResumeOpen(true);
+                    }}
+                    className={menuItem}
+                >
+                    <History className="h-4 w-4 text-[var(--tcd-link,var(--t-navy))]" /> Lanjutkan chat dari HP lain
+                </button>
+            </>
+        );
 
     const actions = (
         <>
@@ -548,6 +603,24 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
             >
                 <LogOut className="h-4 w-4" aria-hidden="true" /> Akhiri
             </button>
+            {!loggedIn && (
+                <div className="relative">
+                    <button
+                        type="button"
+                        onClick={() => setDeskMenuOpen((v) => !v)}
+                        aria-expanded={deskMenuOpen}
+                        aria-label="Menu lainnya"
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--tcd-border-strong,#d5dee6)] text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f2f5f8)]"
+                    >
+                        <MoreVertical className="h-4 w-4" />
+                    </button>
+                    {deskMenuOpen && (
+                        <div className="absolute top-11 right-0 z-30 w-72 overflow-hidden rounded-xl border border-[var(--tcd-border,#e8edf2)] bg-[var(--tcd-surface,#fff)] py-1 text-sm shadow-[0_16px_40px_rgba(2,43,74,0.18)]">
+                            {guestMenuItems(() => setDeskMenuOpen(false))}
+                        </div>
+                    )}
+                </div>
+            )}
         </>
     );
 
@@ -565,7 +638,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                 />
 
                 <div className="chat-grid grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[264px_minmax(0,1fr)_300px] xl:grid-cols-[300px_minmax(0,1fr)_340px]">
-                    <LeftPanel layanan={layanan} onTopic={askTopic} />
+                    <LeftPanel layanan={layanan} topics={topics} onTopic={askTopic} />
 
                     {/* Percakapan */}
                     <section className="vt-chat-target flex min-h-0 flex-col bg-[var(--tcd-surface,#fff)]" aria-label="Percakapan dengan TARA">
@@ -597,18 +670,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                 >
                                     <LogOut className="h-4 w-4" /> Akhiri chat
                                 </button>
-                                {!loggedIn && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setMenuOpen(false);
-                                            setResumeOpen(true);
-                                        }}
-                                        className="flex w-full items-center gap-2.5 px-4 py-3 text-left hover:bg-[var(--tcd-muted,#f6f8fa)]"
-                                    >
-                                        <History className="h-4 w-4 text-[var(--tcd-link,var(--t-navy))]" /> Lanjutkan chat dari HP lain
-                                    </button>
-                                )}
+                                {guestMenuItems(() => setMenuOpen(false))}
                                 <button
                                     type="button"
                                     onClick={() => leaveChat()}
@@ -657,18 +719,18 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                     <div className="flex-1" />
                                     {messages.length === 0 && (
                                         <AiBubble time={null}>
-                                            Halo{identity ? `, ${identity.nama.split(' ')[0]}` : ''}! Saya TARA 👋 saya mendengar dan menindaklanjuti
-                                            setiap keluhan, masukan, maupun laporan Anda terkait pelayanan publik, fasilitas umum, maupun hal-hal lain
-                                            yang memerlukan perhatian kami
+                                            Halo{identity ? `, ${identity.nama.split(' ')[0]}` : ''}. Saya TARA. Saya mendengar dan menindaklanjuti
+                                            setiap keluhan, masukan, maupun laporan Anda terkait pelayanan publik, fasilitas umum, maupun hal lain
+                                            yang memerlukan perhatian kami.
                                         </AiBubble>
                                     )}
                                     {messages.length === 0 && (
                                         <AiBubble time={null}>
-                                            Kami menjamin kerahasiaan data pribadi Anda. Laporan yang masuk akan diproses dan tindak lanjut pengaduan
-                                            akan diselesaikan maksimal 7 hari kerja.
+                                            Kami menjamin kerahasiaan data pribadi Anda. Laporan Anda ditanggapi paling lambat 5×24 jam dan
+                                            diselesaikan sesuai tingkat dampak, paling lama 14 hari kerja.
                                             {!needsIdentity && !pending && (
                                                 <span className="mt-3 flex flex-wrap gap-2">
-                                                    {TOPICS.map((t) => (
+                                                    {topics.map((t) => (
                                                         <button
                                                             key={t.label}
                                                             type="button"
@@ -746,6 +808,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
 
                                     {resumeOpen && !loggedIn && (
                                         <ResumeForm
+                                            replacing={hasConversation}
                                             onDone={() => {
                                                 setResumeOpen(false);
                                                 void load();
@@ -755,6 +818,22 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                     )}
 
                                     {((outgoing && !needsIdentity && (withAi || awaitingStaff)) || assistant?.mengetik) && <Typing />}
+
+                                    {contactOpen && !assistant?.butuh_kontak && !loggedIn && (
+                                        <div className="mx-auto w-full max-w-[460px] overflow-hidden rounded-2xl border border-[var(--tcd-warning-border,oklch(0.924_0.12_95.746))]">
+                                            <ContactForm
+                                                reference={panel?.referensi ?? null}
+                                                note="Setelah disimpan, Anda mendapat nomor referensi. Dengan nomor itu dan kontak ini, chat bisa dilanjutkan di HP lain."
+                                                onCancel={() => setContactOpen(false)}
+                                                onSaved={(reply, state) => {
+                                                    setMessages((prev) => merge(prev, reply));
+                                                    setAssistant(state);
+                                                    setContactOpen(false);
+                                                    void load();
+                                                }}
+                                            />
+                                        </div>
+                                    )}
 
                                     {assistant?.butuh_kontak && (
                                         <div className="overflow-hidden rounded-2xl border border-[var(--tcd-warning-border,oklch(0.924_0.12_95.746))]">
@@ -960,6 +1039,9 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                             <p className="mt-2 hidden text-xs text-[var(--tcd-text-3,#6d7681)] sm:block">
                                 TARA bisa keliru. Keputusan resmi selalu disampaikan petugas melalui tiket Anda.
                             </p>
+                            <p className="mt-1.5 text-[11px] text-[var(--tcd-text-3,#6d7681)] sm:hidden">
+                                TARA bisa keliru. Keputusan resmi dari petugas.
+                            </p>
                         </form>
                     </section>
 
@@ -967,7 +1049,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                         className="hidden min-h-0 overflow-y-auto border-l border-[var(--tcd-border,#e8edf2)] bg-[var(--tcd-surface,#fff)] px-6 py-7 lg:block"
                         aria-label="Tiket dari percakapan ini"
                     >
-                        <TicketPanel panel={panel} />
+                        <TicketPanel panel={panel} aiAktif={layanan.ai_aktif} />
                     </aside>
                 </div>
 
@@ -991,7 +1073,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                     <X className="h-5 w-5" />
                                 </button>
                             </div>
-                            <TicketPanel panel={panel} />
+                            <TicketPanel panel={panel} aiAktif={layanan.ai_aktif} />
                             <div className="mt-5 grid grid-cols-2 gap-3">
                                 <a
                                     href="/chat/transkrip"
@@ -1021,7 +1103,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
 
 /* ------------------------------------------------------------- left panel */
 
-function LeftPanel({ layanan, onTopic }: { layanan: Layanan; onTopic: (q: string) => void }) {
+function LeftPanel({ layanan, topics, onTopic }: { layanan: Layanan; topics: typeof TOPICS; onTopic: (q: string) => void }) {
     return (
         <aside
             className="hidden min-h-0 flex-col gap-7 overflow-y-auto px-6 py-7 text-white lg:flex"
@@ -1071,7 +1153,7 @@ function LeftPanel({ layanan, onTopic }: { layanan: Layanan; onTopic: (q: string
             </div>
             <div className="flex flex-col gap-2.5">
                 <p className="text-[11px] font-semibold tracking-[0.12em] text-[#8fa9bf] uppercase">Mulai topik baru</p>
-                {TOPICS.map((t) => (
+                {topics.map((t) => (
                     <button
                         key={t.label}
                         type="button"
@@ -1085,8 +1167,8 @@ function LeftPanel({ layanan, onTopic }: { layanan: Layanan; onTopic: (q: string
                 ))}
             </div>
             <p className="mt-auto flex gap-2 text-xs leading-relaxed text-[#8fa9bf]">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> NIK dan nomor HP disamarkan otomatis. Percakapan tersimpan dan
-                bisa dilanjutkan kapan saja.
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> NIK dan nomor HP disamarkan sebelum dibaca TARA. Percakapan
+                tersimpan dan bisa dilanjutkan kapan saja.
             </p>
         </aside>
     );
@@ -1213,7 +1295,7 @@ function TicketStrip({ panel, onDetail }: { panel: Panel; onDetail: () => void }
 
 /* ------------------------------------------------------------- ticket panel */
 
-function TicketPanel({ panel }: { panel: Panel | null }) {
+function TicketPanel({ panel, aiAktif }: { panel: Panel | null; aiAktif: boolean }) {
     const [copied, setCopied] = useState(false);
     const t = panel?.tiket ?? null;
 
@@ -1233,8 +1315,9 @@ function TicketPanel({ panel }: { panel: Panel | null }) {
     }
 
     const done = t?.status === 'selesai';
-    const steps: { label: string; at: string | null; done: boolean; sub?: string | null }[] = [
-        { label: 'Laporan diterima TARA', at: panel.dimulai_at, done: true },
+    const rejected = t?.status === 'ditolak';
+    const steps: { label: string; at: string | null; done: boolean; sub?: string | null; danger?: boolean }[] = [
+        { label: aiAktif ? 'Laporan diterima TARA' : 'Laporan diterima', at: panel.dimulai_at, done: true },
         ...(panel.konfirmasi
             ? [
                   {
@@ -1253,17 +1336,22 @@ function TicketPanel({ panel }: { panel: Panel | null }) {
         {
             label: 'Diteruskan ke petugas',
             at: panel.diteruskan_at,
-            done: Boolean(panel.diteruskan_at),
+            done: Boolean(panel.diteruskan_at || panel.petugas || t),
             sub: panel.petugas?.nama.split(' ')[0] ?? null,
         },
         { label: 'Tiket diterbitkan', at: t?.dibuat_at ?? null, done: Boolean(t) },
-        {
-            label: 'Ditindaklanjuti',
-            at: t?.diproses_at ?? null,
-            done: Boolean(t?.diproses_at) || done,
-            sub: !t?.diproses_at && t?.target_at ? `Target selesai ${tanggalPendek(t.target_at)}` : null,
-        },
-        { label: 'Selesai & penilaian', at: t?.selesai_at ?? null, done },
+        // Tiket ditolak berhenti di sini: alasannya disampaikan petugas di halaman lacak tiket.
+        ...(rejected
+            ? [{ label: 'Ditolak', at: t?.ditolak_at ?? null, done: true, sub: 'Lihat tanggapan petugas di halaman lacak tiket', danger: true }]
+            : [
+                  {
+                      label: 'Ditindaklanjuti',
+                      at: t?.diproses_at ?? null,
+                      done: Boolean(t?.diproses_at) || done,
+                      sub: !t?.diproses_at && t?.target_at ? `Target selesai ${tanggalPendek(t.target_at)}` : null,
+                  },
+                  { label: 'Selesai & penilaian', at: t?.selesai_at ?? null, done },
+              ]),
     ];
     const current = steps.findIndex((s) => !s.done);
 
@@ -1327,14 +1415,18 @@ function TicketPanel({ panel }: { panel: Panel | null }) {
                                 <span
                                     className={cn(
                                         'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2',
-                                        s.done
-                                            ? 'border-[var(--tcd-success,#0d7a5f)] bg-[#0d7a5f] text-white'
-                                            : isCurrent
-                                              ? 'border-[var(--t-gold)] bg-[var(--tcd-surface,#fff)]'
-                                              : 'border-[var(--tcd-border-strong,#d5dee6)] bg-[var(--tcd-surface,#fff)]',
+                                        s.danger
+                                            ? 'border-[var(--tcd-danger,#b42318)] bg-[#b42318] text-white'
+                                            : s.done
+                                              ? 'border-[var(--tcd-success,#0d7a5f)] bg-[#0d7a5f] text-white'
+                                              : isCurrent
+                                                ? 'border-[var(--t-gold)] bg-[var(--tcd-surface,#fff)]'
+                                                : 'border-[var(--tcd-border-strong,#d5dee6)] bg-[var(--tcd-surface,#fff)]',
                                     )}
                                 >
-                                    {s.done ? (
+                                    {s.danger ? (
+                                        <X className="h-3.5 w-3.5" />
+                                    ) : s.done ? (
                                         <Check className="h-3.5 w-3.5" />
                                     ) : isCurrent ? (
                                         <span className="h-2 w-2 rounded-full bg-[var(--t-gold)]" />
@@ -1437,6 +1529,11 @@ function MessageList({
     onStaff: () => void;
     onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string) => Promise<boolean>;
 }) {
+    // "Tanyakan ke petugas" hanya di jawaban "belum tahu/kurang jelas" yang terakhir.
+    const lastUnknownId = useMemo(
+        () => [...messages].reverse().find((m) => m.sender_type === 'ai' && (m.jenis === 'tidak_tahu' || m.jenis === 'tidak_jelas'))?.id ?? null,
+        [messages],
+    );
     const rows = useMemo(() => {
         const out: ({ type: 'day'; key: string; label: string } | { type: 'msg'; m: ChatMessage })[] = [];
         let lastDay = '';
@@ -1466,7 +1563,7 @@ function MessageList({
                     <MessageRow
                         key={r.m.id}
                         m={r.m}
-                        canAskStaff={withAi && !closed}
+                        canAskStaff={withAi && !closed && r.m.id === lastUnknownId}
                         onRate={onRate}
                         onSatisfy={onSatisfy}
                         onStaff={onStaff}
@@ -1626,7 +1723,8 @@ function ConfirmationCard({
                 editing ? (
                     <span className="mt-2.5 flex flex-col gap-2">
                         <label htmlFor={`koreksi-${card.id}`} className="text-xs font-semibold text-[var(--tcd-text-2,#3d4b59)]">
-                            Apa yang perlu diubah?
+                            Apa yang perlu diubah?{' '}
+                            <span className="font-normal text-[var(--tcd-text-3,#6d7681)]">(boleh dijelaskan di pesan berikutnya)</span>
                         </label>
                         <textarea
                             id={`koreksi-${card.id}`}
@@ -1647,7 +1745,7 @@ function ConfirmationCard({
                             </button>
                             <button
                                 type="button"
-                                disabled={busy || koreksi.trim() === ''}
+                                disabled={busy}
                                 onClick={() => void answer('ubah')}
                                 className="rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                             >
@@ -1908,15 +2006,24 @@ function IdentityCard({
 
 /* -------------------------------------------------------------- resume form */
 
-function ResumeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+/**
+ * `replacing`: perangkat ini sudah punya percakapan tamu. Melanjutkan
+ * percakapan lain menggantinya, jadi warga diminta memastikan dulu.
+ */
+function ResumeForm({ replacing, onDone, onCancel }: { replacing: boolean; onDone: () => void; onCancel: () => void }) {
     const [ref, setRef] = useState('');
     const [kontak, setKontak] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [confirming, setConfirming] = useState(false);
 
     const submit = async (e: FormEvent) => {
         e.preventDefault();
         if (busy) return;
+        if (replacing && !confirming) {
+            setConfirming(true);
+            return;
+        }
         setBusy(true);
         setError(null);
         try {
@@ -1941,14 +2048,17 @@ function ResumeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
         >
             <p className="font-heading text-base font-bold text-[var(--tcd-heading,var(--t-deep))]">Lanjutkan chat dari HP lain</p>
             <p className="text-sm leading-relaxed text-[var(--tcd-text-2,#5b6b7a)]">
-                Masukkan nomor referensi (REF-…) dan nomor WhatsApp atau surel yang Anda tinggalkan di chat sebelumnya.
+                Masukkan nomor referensi (REF-…) dan nomor WhatsApp atau surel yang Anda simpan di chat sebelumnya.
             </p>
             <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--tcd-text-2,#3d4b59)]" htmlFor="lanjut-ref">
                 Nomor referensi
                 <input
                     id="lanjut-ref"
                     value={ref}
-                    onChange={(e) => setRef(e.target.value)}
+                    onChange={(e) => {
+                        setRef(e.target.value);
+                        setConfirming(false);
+                    }}
                     placeholder="REF-261025-NMAJ"
                     autoComplete="off"
                     className={cn(field, 'font-mono uppercase')}
@@ -1970,10 +2080,19 @@ function ResumeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
                     {error}
                 </p>
             )}
+            {confirming && (
+                <p
+                    role="alert"
+                    className="rounded-xl border border-[var(--tcd-warning-border,oklch(0.924_0.12_95.746))] bg-[var(--tcd-warning-soft,oklch(0.987_0.022_95.277))] px-3 py-2.5 text-xs leading-relaxed text-[var(--tcd-warning,oklch(0.414_0.112_45.904))]"
+                >
+                    Percakapan di perangkat ini akan diganti dan tidak tampil lagi di sini. Bila ingin membukanya lagi nanti, simpan dulu nomor
+                    referensi dan kontaknya.
+                </p>
+            )}
             <div className="flex justify-end gap-2">
                 <button
                     type="button"
-                    onClick={onCancel}
+                    onClick={confirming ? () => setConfirming(false) : onCancel}
                     className="rounded-full px-4 py-2 text-sm text-[var(--tcd-text-2,#5b6b7a)] hover:bg-[var(--tcd-muted,#f2f5f8)]"
                 >
                     Batal
@@ -1983,7 +2102,7 @@ function ResumeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
                     disabled={busy || ref.trim() === '' || kontak.trim() === ''}
                     className="rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
                 >
-                    {busy ? 'Mencocokkan…' : 'Lanjutkan'}
+                    {busy ? 'Mencocokkan…' : confirming ? 'Ya, ganti percakapan' : 'Lanjutkan'}
                 </button>
             </div>
         </form>

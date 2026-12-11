@@ -19,18 +19,18 @@ const GAMBAR = { src: '/images/maklumat/maklumat-pelayanan.svg?v=2', width: 1262
 const NILAI: { icon: LucideIcon; title: string; desc: string }[] = [
     {
         icon: TicketCheck,
-        title: 'Tiket selesai, survei dikirim',
-        desc: 'Saat laporan Anda dinyatakan selesai, kami kirimkan tautan survei kepuasan. Pengisiannya kurang dari 2 menit.',
+        title: 'Tiket selesai, survei dibuka',
+        desc: 'Saat laporan Anda dinyatakan selesai, survei kepuasan dapat diisi dari halaman Lacak Tiket. Bila Anda mengisi email, tautannya juga kami kirim. Pengisiannya kurang dari 2 menit.',
     },
     {
         icon: ClipboardList,
-        title: 'Nilai 9 aspek layanan',
-        desc: 'Mulai dari kemudahan melapor, kecepatan tanggapan, sampai kejelasan informasi, dengan skala 1 sampai 4.',
+        title: 'Nilai 9 unsur pelayanan',
+        desc: 'Unsur U1 sampai U9: persyaratan, prosedur, waktu penyelesaian, biaya, produk layanan, kompetensi dan perilaku petugas, penanganan pengaduan, serta sarana dan prasarana. Skala 1 sampai 4.',
     },
     {
         icon: Gauge,
         title: 'Diolah menjadi indeks kepuasan',
-        desc: 'Jawaban dihitung menjadi indeks 0–100 sesuai Permenpan RB Nomor 14 Tahun 2017. Bila masalah Anda belum teratasi, tiket ditinjau ulang petugas.',
+        desc: 'Jawaban dihitung menjadi indeks 25 sampai 100 sesuai Permenpan RB Nomor 14 Tahun 2017. Bila masalah Anda belum teratasi, tiket ditinjau ulang petugas.',
     },
 ];
 
@@ -76,7 +76,7 @@ function HasilIkm({ ikm }: { ikm: IkmPublik }) {
                         )}
                     </p>
                     <p className="mt-1 text-sm text-[var(--tcd-text-2,#4a5a68)]">
-                        Dari {now.responden.toLocaleString('id-ID')} responden, skala 0 sampai 100.
+                        Dari {now.responden.toLocaleString('id-ID')} responden, skala 25 sampai 100.
                     </p>
                 </>
             )}

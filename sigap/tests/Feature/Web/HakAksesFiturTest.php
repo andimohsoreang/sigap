@@ -310,6 +310,8 @@ class HakAksesFiturTest extends TestCase
         $exempt = [
             // Beranda mengarahkan ke fitur pertama; profil sendiri selalu boleh.
             'AdminController@matriks', 'AdminController@pengaturan', 'AdminController@updateOwnProfile',
+            // Lonceng notifikasi milik sendiri.
+            'NotifikasiController@markRead',
         ];
         $checks = '/requireFeature\(|authorize\(\'(view|update|reply|viewInternal|create|updateRegion|respondDisposition)\'|authorizeOwner\(/';
 
