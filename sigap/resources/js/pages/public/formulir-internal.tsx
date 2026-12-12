@@ -319,11 +319,11 @@ function InternalForm({ units, categories }: Pick<Props, 'units' | 'categories'>
                             Pelanggaran atau etik?
                         </h2>
                         <p className="mt-3 text-sm leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
-                            Untuk indikasi pelanggaran/etik, laporkan ke Inspektorat Jenderal (
-                            <a href="mailto:itjen@transmigrasi.go.id" className="font-semibold text-[var(--tcd-link,var(--t-navy))] hover:underline">
-                                itjen@transmigrasi.go.id
-                            </a>
-                            ) atau lewat PPID.
+                            Dugaan pelanggaran atau etik dilaporkan lewat{' '}
+                            <Link href="/wbs" className="font-semibold text-[var(--tcd-link,var(--t-navy))] hover:underline">
+                                Lapor Pelanggaran (WBS)
+                            </Link>
+                            . Laporan hanya ditangani Inspektorat.
                         </p>
                     </section>
 

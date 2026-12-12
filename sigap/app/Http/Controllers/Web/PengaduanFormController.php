@@ -93,18 +93,10 @@ class PengaduanFormController extends Controller
 
         $data = $request->validated();
 
-        // A-12: NIP, unit & lokasi ikut disimpan.
-        $ticket = $this->tickets->create([
-            'title' => 'Pengaduan internal ('.$data['urgensi'].') — '.$data['kategori'],
-            'description' => $data['deskripsi'],
-            'impact' => $request->impact(),
-            'is_internal' => true,
+        // A-12: NIP, unit & lokasi ikut disimpan. Bentuk data yang sama dipakai
+        // Input Manual jenis "Internal pegawai".
+        $ticket = $this->tickets->create(StorePengaduanInternalRequest::ticketData($data) + [
             'attachment' => $request->file('attachment'),
-            'reporter_name' => $data['nama'],
-            'reporter_phone' => $data['kontak'],
-            'reporter_nip' => $data['nip'],
-            'reporter_unit' => $data['unit'],
-            'location' => $data['lokasi'],
         ]);
 
         // Pegawai memantau laporannya di Lacak dengan nomor + kode akses

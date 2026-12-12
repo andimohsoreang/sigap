@@ -259,6 +259,7 @@ const ROW_ICON: Record<string, LucideIcon> = {
     call_center: Phone,
     tatap_muka: Users,
     surat: Mail,
+    lapor: Landmark,
     internal: Building2,
     kanal: RadioTower,
     lainnya: Tag,

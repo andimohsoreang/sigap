@@ -24,6 +24,11 @@ const GROUPS: { key: CatalogItem['group']; label: string }[] = [
     { key: 'admin', label: 'Administrasi' },
 ];
 
+/** Catatan tetap per fitur, tampil di bawah arti tingkatnya. */
+const FEATURE_NOTE: Record<string, string> = {
+    wbs: 'Rahasia. Super Admin tidak otomatis punya akses ini.',
+};
+
 const SLOTS: { value: '' | FeatureLevel; label: string }[] = [
     { value: '', label: 'Tidak' },
     { value: 'lihat', label: 'Lihat' },
@@ -85,6 +90,11 @@ export function FeatureChecklist({
                                             <p className="mt-0.5 text-xs leading-snug text-[var(--adm-text-3)]">
                                                 {meaning ?? 'Tidak tampil di menu.'}
                                             </p>
+                                            {FEATURE_NOTE[item.key] && (
+                                                <p className="mt-0.5 text-xs leading-snug font-medium text-[var(--adm-warning)]">
+                                                    {FEATURE_NOTE[item.key]}
+                                                </p>
+                                            )}
                                         </div>
                                         {readOnly ? (
                                             <LevelTag level={current} />

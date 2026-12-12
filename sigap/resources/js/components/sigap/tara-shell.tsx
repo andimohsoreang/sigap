@@ -102,6 +102,7 @@ export function TaraFooter() {
             [
                 ['Lacak Tiket', '/lacak'],
                 ['Katalog Pengaduan', '/katalog'],
+                ['Lapor Pelanggaran (WBS)', '/wbs'],
                 ['Portal Warga', '/portal-warga'],
             ],
         ],
@@ -203,10 +204,13 @@ export default function TaraPage({
     breadcrumb,
     compact = false,
     flash = true,
+    launcher = true,
     children,
 }: {
     title: string;
     description?: string;
+    /** Tombol TARA melayang; dimatikan di halaman rahasia (WBS) agar isi laporan tidak diketik ke chat. */
+    launcher?: boolean;
     /** Menu yang disorot; tanpa nilai = tidak ada menu yang disorot. */
     active?: TaraNav | null;
     eyebrow: string;
@@ -307,7 +311,7 @@ export default function TaraPage({
                     {children}
                 </main>
                 <TaraFooter />
-                <TaraLauncher />
+                {launcher && <TaraLauncher />}
             </div>
         </>
     );

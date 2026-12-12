@@ -7,6 +7,7 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreInputManualRequest;
+use App\Http\Requests\StorePengaduanInternalRequest;
 use App\Http\Requests\UpdateTicketStatusRequest;
 use App\Models\AccountActivation;
 use App\Models\ActivityLog;
@@ -434,10 +435,23 @@ class AdminController extends Controller
             return redirect()->route('admin.chat', ['conversation' => $conversation->id])->with('error', $refusal);
         }
 
+        $bolehInternal = StoreInputManualRequest::mayRecordInternal($user);
+
         return Inertia::render('admin/input-manual', [
             'options' => $this->formOptions(),
-            // A-11: admin kawasan selalu menerbitkan tiket ke kawasannya sendiri.
-            'own_region' => $user->region ? ['id' => $user->region->id, 'name' => $user->region->name] : null,
+            // Jenis laporan (SPEC-WBS §8). Jenis yang tidak boleh dipakai tetap tampil.
+            'jenis_opsi' => StoreInputManualRequest::jenisOptions($user),
+            // Pilihan formulir internal pegawai, hanya untuk yang boleh mencatatnya.
+            'internal' => $bolehInternal ? [
+                'units' => StorePengaduanInternalRequest::units(),
+                'categories' => StorePengaduanInternalRequest::CATEGORIES,
+            ] : null,
+            // Laporan WBS tidak dicatat di sini: pemegang fitur WBS (Kelola) diarahkan
+            // ke formulirnya, admin lain mendapat tautan formulir publik untuk pelapor.
+            'wbs' => [
+                'boleh_catat' => $user->canFeature(Feature::Wbs, Level::Kelola),
+                'url_publik' => url('/wbs'),
+            ],
             // Tiket dari percakapan contact center: formulir diisi dari ringkasan AI.
             'prefill' => $conversation ? $this->ticketPrefill($conversation) : null,
             // Target SLA per dampak (Pedoman Layanan) untuk panduan petugas di formulir.
@@ -457,11 +471,12 @@ class AdminController extends Controller
         $conversationId = $request->validated('percakapan_id');
         if (! $conversationId) {
             // A-11: admin kawasan dipaksa ke kawasannya; lampiran & sumber disimpan.
+            // Jenis "Internal pegawai" menjadi tiket internal (izin dicek di request).
             $ticket = $this->tickets->create($request->ticketData($request->user()));
             $this->audit->safe('ticket.created_manual', $ticket, "Tiket {$ticket->ticket_no} dibuat lewat input manual.");
 
             // Langsung ke tiket barunya (kode akses bisa disalin untuk pelapor);
-            // petugas tanpa akses Manajemen Tiket kembali ke formulir kosong.
+            // petugas tanpa akses melihat tiket itu kembali ke formulir kosong.
             return ($request->user()->can('view', $ticket)
                 ? redirect()->route('admin.tiket.show', $ticket->ticket_no)
                 : redirect()->route('admin.input-manual'))
@@ -1780,6 +1795,8 @@ class AdminController extends Controller
             'unit' => $t->reporter_unit,
             'lokasi' => $t->location,
             'sumber_laporan' => $t->source,
+            // Nomor tracking LAPOR (aduan yang dicatat dari SP4N-LAPOR).
+            'external_ref' => $t->external_ref,
             'tautan' => $t->source_url,
             'admin_penerima' => $t->received_by,
             // A-20: status tujuan yang diizinkan dari status saat ini.

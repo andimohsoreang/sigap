@@ -45,6 +45,8 @@ export interface SharedData {
     chat_unread?: number | null;
     /** Rujukan portal milik admin ini yang perlu tindakan (badge menu Rujukan). */
     rujukan_perlu?: number | null;
+    /** Laporan WBS yang perlu ditindaklanjuti (badge menu Laporan WBS; null tanpa fitur wbs). */
+    wbs_baru?: number | null;
     flash?: {
         status?: string | null;
         success?: string | null;

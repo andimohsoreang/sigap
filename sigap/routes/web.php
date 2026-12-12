@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Web\Admin\WbsController as AdminWbsController;
 use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AiHealthController;
 use App\Http\Controllers\Web\AktivasiAkunController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\Web\ReferralPublicController;
 use App\Http\Controllers\Web\UnitController;
 use App\Http\Controllers\Web\VerifikasiEmailController;
 use App\Http\Controllers\Web\WargaPortalController;
+use App\Http\Controllers\Web\WbsController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -65,6 +67,16 @@ Route::get('/pengaduan/baru', [PengaduanFormController::class, 'create'])->name(
 Route::post('/pengaduan/baru', [PengaduanFormController::class, 'store'])->middleware('throttle:pengaduan')->name('pengaduan.store');
 Route::get('/pengaduan/internal', [PengaduanFormController::class, 'createInternal'])->name('pengaduan.internal');
 Route::post('/pengaduan/internal', [PengaduanFormController::class, 'storeInternal'])->middleware('throttle:pengaduan')->name('pengaduan.internal.store');
+
+// Laporan WBS (whistleblowing): formulir, tanda terima sekali tampil, dan
+// Pantau Laporan dengan nomor + kode akses (docs/SPEC-WBS.md).
+Route::get('/wbs', [WbsController::class, 'create'])->name('wbs.form');
+Route::post('/wbs', [WbsController::class, 'store'])->middleware('throttle:pengaduan')->name('wbs.store');
+Route::get('/wbs/terkirim', [WbsController::class, 'terkirim'])->name('wbs.terkirim');
+Route::get('/wbs/pantau', [WbsController::class, 'pantau'])->name('wbs.pantau');
+Route::post('/wbs/pantau', [WbsController::class, 'masuk'])->middleware('throttle:lookup')->name('wbs.pantau.masuk');
+Route::post('/wbs/pantau/pesan', [WbsController::class, 'pesan'])->middleware('throttle:pengaduan')->name('wbs.pantau.pesan');
+Route::post('/wbs/pantau/keluar', [WbsController::class, 'keluar'])->name('wbs.pantau.keluar');
 
 // Alias path lama (04 Okt 2026) — jangan sampai tautan lama 404.
 Route::redirect('/lacak-tiket', '/lacak', 301);
@@ -164,6 +176,19 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::get('/chat/lampiran/{message}', [ContactCenterController::class, 'attachment'])->whereNumber('message')->name('admin.chat.lampiran');
     Route::post('/chat/{conversation}/akun/pulihkan', [ContactCenterController::class, 'recover'])->name('admin.chat.akun.pulihkan');
     Route::post('/chat/{conversation}/akun/kirim-ulang', [ContactCenterController::class, 'resendActivation'])->name('admin.chat.akun.ulang');
+
+    // Laporan WBS: khusus pemegang fitur `wbs` (dijaga di controller; Super
+    // Admin tidak otomatis memegangnya). Sengaja tanpa rute hapus.
+    Route::get('/wbs', [AdminWbsController::class, 'index'])->name('admin.wbs');
+    Route::get('/wbs/baru', [AdminWbsController::class, 'create'])->name('admin.wbs.baru');
+    Route::post('/wbs', [AdminWbsController::class, 'store'])->name('admin.wbs.store');
+    Route::prefix('/wbs/{nomor}')->where(['nomor' => '[Ww][Bb][Ss]-[0-9]{6}-[A-Za-z0-9]{6}'])->group(function () {
+        Route::get('/', [AdminWbsController::class, 'show'])->name('admin.wbs.show');
+        Route::post('/status', [AdminWbsController::class, 'updateStatus'])->name('admin.wbs.status');
+        Route::post('/pesan', [AdminWbsController::class, 'message'])->name('admin.wbs.pesan');
+        Route::post('/penelaah', [AdminWbsController::class, 'assign'])->name('admin.wbs.penelaah');
+        Route::get('/bukti/{attachment}', [AdminWbsController::class, 'attachment'])->whereNumber('attachment')->name('admin.wbs.bukti');
+    });
 
     // Rujukan portal: penanggung jawab mendampingi warga sampai berhasil.
     Route::get('/rujukan', [ReferralController::class, 'index'])->name('admin.rujukan');

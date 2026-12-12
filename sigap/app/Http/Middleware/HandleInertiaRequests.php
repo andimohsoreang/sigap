@@ -6,6 +6,7 @@ use App\Models\ChatConversation;
 use App\Models\Referral;
 use App\Modules\Access\Feature;
 use App\Modules\Access\FeatureAccess;
+use App\Modules\Wbs\WbsService;
 use App\Services\Notifications\AdminNotifications;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -71,6 +72,9 @@ class HandleInertiaRequests extends Middleware
             'notifikasi' => fn () => $user?->isAdmin() ? AdminNotifications::summary($user) : null,
             // Rujukan milik admin ini yang perlu tindakan (badge menu Rujukan).
             'rujukan_perlu' => fn () => $user?->canFeature(Feature::Rujukan) ? Referral::query()->needsAction()->where('assigned_to', $user->id)->count() : null,
+            // Laporan WBS yang perlu perhatian (baru, atau ada pesan pelapor yang belum
+            // dibuka). Hanya untuk pemegang fitur `wbs`; null untuk semua yang lain.
+            'wbs_baru' => fn () => $user?->canFeature(Feature::Wbs) ? WbsService::perluPerhatian() : null,
             // reCAPTCHA v3 (SEC-10): hanya site key publik; kosong = lewati (lokal).
             'recaptcha' => [
                 'site_key' => config('services.recaptcha.site_key') ?: null,

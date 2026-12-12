@@ -10,7 +10,9 @@ namespace App\Support;
  *   live chat) ATAU tiket ditautkan ke percakapan (`chat_conversations.ticket_id`,
  *   diisi saat petugas menerbitkan tiket dari Pesan Masuk).
  * - Input manual petugas: `source` terisi (tatap_muka, call_center, surat,
- *   instagram, x, facebook, tiktok) — hanya Input Manual yang mengisi kolom ini.
+ *   instagram, x, facebook, tiktok, lapor) — hanya Input Manual yang mengisi
+ *   kolom ini. `lapor` = aduan yang diteruskan dari SP4N-LAPOR (jenis laporan
+ *   "Aduan dari SP4N-LAPOR", nomor tracking di `tickets.external_ref`).
  * - Formulir web        : `source` kosong (formulir publik `/pengaduan/baru`,
  *   formulir internal pegawai, dan API pengaduan).
  *
@@ -40,6 +42,7 @@ final class TicketIntake
         'call_center' => 'Call center',
         'tatap_muka' => 'Tatap muka',
         'surat' => 'Surat',
+        'lapor' => 'SP4N-LAPOR',
         'internal' => 'Formulir internal pegawai',
         'kanal' => 'Kanal terhubung',
         'lainnya' => 'Lainnya',
@@ -58,6 +61,7 @@ final class TicketIntake
         'call_center' => self::PINTU_MANUAL,
         'tatap_muka' => self::PINTU_MANUAL,
         'surat' => self::PINTU_MANUAL,
+        'lapor' => self::PINTU_MANUAL,
         'lainnya' => self::PINTU_MANUAL,
     ];
 
@@ -71,7 +75,7 @@ final class TicketIntake
         return 'CASE'
             ." WHEN tickets.source = 'live_chat' OR EXISTS (SELECT 1 FROM chat_conversations cc WHERE cc.ticket_id = tickets.id) THEN 'chat'"
             ." WHEN tickets.source IN ({$medsos}) THEN 'medsos'"
-            ." WHEN tickets.source IN ('call_center', 'tatap_muka', 'surat') THEN tickets.source"
+            ." WHEN tickets.source IN ('call_center', 'tatap_muka', 'surat', 'lapor') THEN tickets.source"
             ." WHEN tickets.source IS NOT NULL THEN 'lainnya'"
             ." WHEN tickets.is_internal = TRUE THEN 'internal'"
             ." WHEN tickets.channel_id IS NOT NULL THEN 'kanal'"

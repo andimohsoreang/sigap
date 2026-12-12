@@ -60,6 +60,8 @@ interface Detail {
     unit?: string | null;
     lokasi?: string | null;
     sumber_laporan?: string | null;
+    /** Nomor tracking LAPOR (aduan yang dicatat dari SP4N-LAPOR). */
+    external_ref?: string | null;
     tautan?: string | null;
     admin_penerima?: string | null;
     riwayat: { dari: string | null; ke: string; catatan: string | null; oleh: string | null; pada: string | null }[];
@@ -260,6 +262,7 @@ export default function TiketDetail({
                             <Item label="Wilayah asal" value={ticket.kawasan} />
                             {ticket.kanal && <Item label="Kanal" value={ticket.kanal} />}
                             {sumber && <Item label="Sumber laporan" value={sumber} />}
+                            {ticket.external_ref && <Item label="Nomor tracking LAPOR" value={ticket.external_ref} mono />}
                             <Item label="Tanggal masuk" value={formatDateTime(ticket.created_at)} />
                             {ticket.admin_penerima && <Item label="Diterima oleh" value={ticket.admin_penerima} />}
                             {ticket.tautan && (

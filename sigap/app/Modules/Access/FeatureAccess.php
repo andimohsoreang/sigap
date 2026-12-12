@@ -196,6 +196,10 @@ final class FeatureAccess
     {
         $all = [];
         foreach (Feature::cases() as $feature) {
+            // Fitur rahasia (WBS) tidak ikut "semua fitur" Super Admin.
+            if ($feature->restricted()) {
+                continue;
+            }
             $all[$feature->value] = $feature->highest()->value;
         }
 

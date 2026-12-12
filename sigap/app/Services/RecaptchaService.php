@@ -32,6 +32,8 @@ class RecaptchaService
 
     public const ACTION_LUPA_SANDI = 'lupa_sandi';
 
+    public const ACTION_WBS = 'wbs';
+
     public function enabled(): bool
     {
         return ! empty(config('services.recaptcha.secret'));

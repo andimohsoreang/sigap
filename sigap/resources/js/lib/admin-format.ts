@@ -42,4 +42,5 @@ export const SOURCE_LABEL: Record<string, string> = {
     x: 'X / Twitter',
     facebook: 'Facebook',
     tiktok: 'TikTok',
+    lapor: 'SP4N-LAPOR',
 };

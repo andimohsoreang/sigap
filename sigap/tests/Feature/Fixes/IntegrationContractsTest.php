@@ -37,7 +37,8 @@ class IntegrationContractsTest extends TestCase
         $this->actingAs($admin)->get('/admin/input-manual')
             ->assertInertia(fn (Assert $page) => $page
                 ->missing('region_locked')
-                ->where('own_region.id', $own->id));
+                // Kawasan admin tidak dikirim ke formulir; server yang memasangnya saat menyimpan.
+                ->missing('own_region'));
 
         $this->actingAs($admin)->post('/admin/input-manual', [
             'sumber_laporan' => 'tatap_muka',

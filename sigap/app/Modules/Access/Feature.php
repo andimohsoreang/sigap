@@ -18,6 +18,7 @@ enum Feature: string
     case PesanMasuk = 'pesan_masuk';
     case Rujukan = 'rujukan';
     case InputManual = 'input_manual';
+    case Wbs = 'wbs';
     case Pengetahuan = 'pengetahuan';
     case TerbitkanPengetahuan = 'terbitkan_pengetahuan';
     case Wilayah = 'wilayah';
@@ -37,6 +38,7 @@ enum Feature: string
             self::PesanMasuk => 'Pesan Masuk',
             self::Rujukan => 'Rujukan',
             self::InputManual => 'Input Manual',
+            self::Wbs => 'Laporan WBS',
             self::Pengetahuan => 'Basis Pengetahuan',
             self::TerbitkanPengetahuan => 'Terbitkan Pengetahuan',
             self::Wilayah => 'Sebaran Wilayah',
@@ -52,7 +54,7 @@ enum Feature: string
     public function group(): string
     {
         return match ($this) {
-            self::Matriks, self::Tiket, self::Disposisi, self::TiketInternal, self::PesanMasuk, self::Rujukan, self::InputManual => 'kerja',
+            self::Matriks, self::Tiket, self::Disposisi, self::TiketInternal, self::PesanMasuk, self::Rujukan, self::InputManual, self::Wbs => 'kerja',
             self::Pengetahuan, self::TerbitkanPengetahuan, self::Wilayah => 'pengetahuan',
             self::Kanal, self::Portal, self::Pengaturan => 'konfigurasi',
             self::KesehatanAi, self::LogAktivitas => 'admin',
@@ -70,9 +72,10 @@ enum Feature: string
             self::PesanMasuk => $level === Level::Lihat ? 'Baca percakapan chat' : 'Balas, ambil alih, tutup, rujuk, daftarkan akun warga',
             self::Rujukan => $level === Level::Lihat ? 'Daftar rujukan, catatan dan pesan; tandai berhasil, alihkan, atau tutup rujukan milik sendiri' : 'Tandai berhasil, alihkan, atau tutup semua rujukan; papan beban petugas',
             self::InputManual => $level === Level::Kelola ? 'Catat tiket dari kanal lain' : null,
+            self::Wbs => $level === Level::Lihat ? 'Daftar dan detail laporan WBS, identitas pelapor disamarkan' : 'Telaah, ubah status, balas pelapor, catat laporan, lihat identitas pelapor',
             self::Pengetahuan => $level === Level::Lihat ? 'Daftar artikel, dokumen, dan sumber resmi' : 'Tulis draf artikel, unggah dokumen, tambah dan sinkron sumber',
             self::TerbitkanPengetahuan => $level === Level::Kelola ? 'Tinjau, terbitkan, kembalikan, dan hapus artikel, dokumen, sumber' : null,
-            self::Wilayah => $level === Level::Lihat ? 'Peta dan daftar kawasan (Admin Kawasan tetap bisa mengubah kawasannya sendiri)' : 'Tambah, ubah, dan hapus semua kawasan',
+            self::Wilayah => $level === Level::Lihat ? 'Peta dan daftar kawasan' : 'Tambah, ubah, dan hapus semua kawasan',
             self::Kanal => $level === Level::Lihat ? 'Daftar kanal dan riwayat sinkron' : 'Tambah kanal dan sinkron integrasi',
             self::Portal => $level === Level::Lihat ? 'Daftar portal dan cek tautan' : 'Tambah, ubah, dan hapus portal',
             self::Pengaturan => $level === Level::Lihat ? 'Lihat SLA, kategori, notifikasi, kanal publik' : 'Ubah pengaturan, kanal publik, dan kategori',
@@ -88,6 +91,15 @@ enum Feature: string
     }
 
     /** Tingkat tertinggi fitur ini (yang dimiliki Super Admin). */
+    /**
+     * Fitur rahasia: TIDAK otomatis dimiliki Super Admin. Hanya unit atau
+     * admin yang dicentang khusus (Inspektorat) yang bisa membukanya.
+     */
+    public function restricted(): bool
+    {
+        return $this === self::Wbs;
+    }
+
     public function highest(): Level
     {
         $levels = $this->levels();
@@ -105,6 +117,7 @@ enum Feature: string
             self::PesanMasuk => '/admin/chat',
             self::Rujukan => '/admin/rujukan',
             self::InputManual => '/admin/input-manual',
+            self::Wbs => '/admin/wbs',
             self::Pengetahuan => '/admin/pengetahuan',
             self::TerbitkanPengetahuan => '/admin/pengetahuan/tinjau',
             self::Wilayah => '/admin/kawasan',

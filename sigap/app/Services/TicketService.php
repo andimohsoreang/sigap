@@ -382,6 +382,7 @@ class TicketService
             'location' => $data['location'] ?? null,
             'source' => $data['source'] ?? null,
             'source_url' => $data['source_url'] ?? null,
+            'external_ref' => $data['external_ref'] ?? null,
             'received_by' => $data['received_by'] ?? null,
             // D-06: SLA berlaku untuk tiket publik MAUPUN internal; tenggat
             // memakai nilai yang lebih ketat antara dampak & kategori.

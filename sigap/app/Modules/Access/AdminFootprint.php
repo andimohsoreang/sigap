@@ -25,6 +25,9 @@ final class AdminFootprint
         'rujukan' => [
             ['referrals', 'assigned_to'], ['referrals', 'closed_by'], ['referrals', 'created_by'], ['referral_events', 'user_id'],
         ],
+        'laporan WBS' => [
+            ['wbs_reports', 'dicatat_oleh'], ['wbs_reports', 'penelaah_id'], ['wbs_events', 'user_id'],
+        ],
         'basis pengetahuan' => [
             ['knowledge_articles', 'created_by'], ['knowledge_articles', 'updated_by'],
             ['knowledge_documents', 'uploaded_by'], ['knowledge_sources', 'created_by'],

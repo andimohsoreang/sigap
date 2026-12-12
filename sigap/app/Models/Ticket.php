@@ -80,6 +80,7 @@ class Ticket extends Model
         'location',
         'source',
         'source_url',
+        'external_ref',
         'received_by',
         'sla_due_at',
         'responded_at',

@@ -71,7 +71,7 @@ class ContactCenterController extends Controller
 
         $notice = match ($data['hasil']) {
             'lapor' => 'Petugas menyarankan laporan Anda disampaikan melalui SP4N-LAPOR! (www.lapor.go.id) karena juga menyangkut instansi lain. Anda dapat memakai ringkasan percakapan ini saat melapor.',
-            'wbs' => 'Untuk dugaan pungutan liar, penyalahgunaan wewenang, atau pelanggaran oleh pegawai Kementerian Transmigrasi, laporkan ke PPID (ppid.transmigrasi.go.id · ppid@transmigrasi.go.id · WhatsApp 0812-9001-9358). Laporan diteruskan ke Inspektorat Jenderal paling lambat 30 hari kerja. Anda juga dapat melapor lewat SP4N-LAPOR! dan memilih agar identitas dirahasiakan. Untuk gratifikasi, gunakan Gratifikasi Online KPK (gol.kpk.go.id).',
+            'wbs' => 'Untuk dugaan pungutan liar, penyalahgunaan wewenang, atau pelanggaran lain oleh pegawai Kementerian Transmigrasi, sampaikan lewat formulir Laporan WBS: '.url('/wbs').'. Laporan hanya ditangani Inspektorat dan Anda dapat melapor tanpa menyebut nama.',
             'terjawab_petugas' => 'Percakapan ditutup oleh petugas. Tulis pesan baru bila masih ada yang ingin ditanyakan.',
             'tidak_selesai' => 'Percakapan ini kami tutup karena belum ada balasan dari Anda. Bila masih perlu bantuan, tulis pesan baru di sini.',
             default => null,

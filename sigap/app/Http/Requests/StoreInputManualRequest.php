@@ -5,15 +5,45 @@ namespace App\Http\Requests;
 use App\Enums\TicketImpact;
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Support\Provinces;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
  * Input manual tiket oleh petugas (kanal offline/medsos) — Web & API.
+ *
+ * Isian mengikuti `jenis_laporan` (docs/SPEC-WBS.md §8); tanpa isian itu
+ * jenisnya "pengaduan" sehingga klien lama tetap berjalan.
  */
 class StoreInputManualRequest extends FormRequest
 {
+    public const JENIS_PENGADUAN = 'pengaduan';
+
+    public const JENIS_LAPOR = 'lapor';
+
+    public const JENIS_INTERNAL = 'internal';
+
+    public const JENIS_WBS = 'wbs';
+
+    /** Pilihan "Jenis laporan" (urutan tampil). */
+    public const JENIS_LABELS = [
+        self::JENIS_PENGADUAN => 'Pengaduan masyarakat',
+        self::JENIS_LAPOR => 'Aduan dari SP4N-LAPOR',
+        self::JENIS_INTERNAL => 'Internal pegawai',
+        self::JENIS_WBS => 'Laporan WBS',
+    ];
+
+    /**
+     * Jenis yang menjadi tiket. Laporan WBS tidak pernah disimpan sebagai
+     * tiket: dicatat Inspektorat di `/admin/wbs/baru`.
+     */
+    public const JENIS_TIKET = [self::JENIS_PENGADUAN, self::JENIS_LAPOR, self::JENIS_INTERNAL];
+
+    /** Sumber yang dipasang server untuk jenis "Aduan dari SP4N-LAPOR". */
+    public const SOURCE_LAPOR = 'lapor';
+
     /** Label sumber laporan untuk riwayat tiket (sama dengan SOURCE_LABEL di admin-format.ts). */
     public const SOURCE_LABELS = [
         'tatap_muka' => 'Datang langsung',
@@ -24,11 +54,55 @@ class StoreInputManualRequest extends FormRequest
         'x' => 'X / Twitter',
         'facebook' => 'Facebook',
         'tiktok' => 'TikTok',
+        self::SOURCE_LAPOR => 'SP4N-LAPOR',
     ];
+
+    /**
+     * Sumber yang boleh dipilih petugas di pemilih "Sumber laporan".
+     * `lapor` hanya lewat jenis laporannya sendiri (wajib nomor tracking).
+     *
+     * @return list<string>
+     */
+    public static function sourceChoices(): array
+    {
+        return array_values(array_diff(array_keys(self::SOURCE_LABELS), [self::SOURCE_LAPOR]));
+    }
+
+    /**
+     * Pilihan jenis laporan untuk formulir; `boleh` = false bila admin tidak
+     * punya akses yang dibutuhkan jenis itu (pilihan tetap tampil).
+     *
+     * @return list<array{value: string, label: string, boleh: bool}>
+     */
+    public static function jenisOptions(User $user): array
+    {
+        return collect(self::JENIS_LABELS)
+            ->map(fn (string $label, string $value) => [
+                'value' => $value,
+                'label' => $label,
+                'boleh' => $value !== self::JENIS_INTERNAL || self::mayRecordInternal($user),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** Mencatat tiket internal butuh fitur Tiket Internal tingkat Kelola. */
+    public static function mayRecordInternal(?User $user): bool
+    {
+        return $user instanceof User && $user->canFeature(Feature::TiketInternal, Level::Kelola);
+    }
+
+    /** Jenis laporan kiriman; kosong berarti pengaduan masyarakat. */
+    public function jenis(): string
+    {
+        $jenis = $this->input('jenis_laporan');
+
+        return is_string($jenis) && $jenis !== '' ? $jenis : self::JENIS_PENGADUAN;
+    }
 
     public function authorize(): bool
     {
-        return true;
+        return $this->jenis() !== self::JENIS_INTERNAL || self::mayRecordInternal($this->user());
     }
 
     /**
@@ -39,18 +113,56 @@ class StoreInputManualRequest extends FormRequest
     {
         $user = $this->user();
 
+        if (! $this->filled('jenis_laporan')) {
+            $this->merge(['jenis_laporan' => self::JENIS_PENGADUAN]);
+        }
+
         if ($user instanceof User && $user->role === UserRole::AdminKawasan) {
             $this->merge(['region_id' => $user->region_id]);
+        }
+
+        // Aduan dari SP4N-LAPOR: sumber dipasang server, pilihan kiriman klien diabaikan.
+        if ($this->jenis() === self::JENIS_LAPOR) {
+            $ref = $this->input('external_ref');
+            $this->merge([
+                'sumber_laporan' => self::SOURCE_LAPOR,
+                'external_ref' => is_string($ref) ? trim($ref) : $ref,
+            ]);
         }
     }
 
     /** @return array<string, mixed> */
     public function rules(): array
     {
+        $jenis = ['jenis_laporan' => ['required', 'string', Rule::in(self::JENIS_TIKET)]];
+
+        return match ($this->jenis()) {
+            self::JENIS_PENGADUAN => $jenis + $this->pengaduanRules(self::sourceChoices()) + [
+                // Tiket dari percakapan contact center (nomor tiket dikirim balik ke chat).
+                'percakapan_id' => ['nullable', 'integer', 'exists:chat_conversations,id'],
+            ],
+            self::JENIS_LAPOR => $jenis + $this->pengaduanRules([self::SOURCE_LAPOR]) + [
+                'external_ref' => ['required', 'string', 'max:60'],
+            ],
+            self::JENIS_INTERNAL => $jenis + StorePengaduanInternalRequest::fieldRules() + [
+                // Opsional: pegawai menerima nomor tiket dan kode aksesnya lewat surel.
+                'email' => ['nullable', 'string', 'email:rfc', 'max:150'],
+            ],
+            // WBS atau nilai tak dikenal: ditolak oleh aturan jenis di atas.
+            default => $jenis,
+        };
+    }
+
+    /**
+     * Isian pengaduan masyarakat (dipakai juga aduan dari SP4N-LAPOR).
+     *
+     * @param  list<string>  $sources  sumber laporan yang diterima
+     * @return array<string, mixed>
+     */
+    private function pengaduanRules(array $sources): array
+    {
         return [
-            'sumber_laporan' => ['required', Rule::in(array_keys(self::SOURCE_LABELS))],
-            // Tiket dari percakapan contact center (nomor tiket dikirim balik ke chat).
-            'percakapan_id' => ['nullable', 'integer', 'exists:chat_conversations,id'],
+            'sumber_laporan' => ['required', Rule::in($sources)],
             'nik' => ['nullable', 'digits:16'],
             'nama' => ['required', 'string', 'max:150'],
             'telepon' => ['nullable', 'string', 'max:30'],
@@ -70,6 +182,17 @@ class StoreInputManualRequest extends FormRequest
         ];
     }
 
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'jenis_laporan.in' => 'Jenis laporan ini tidak dicatat lewat Input Manual. Laporan WBS dicatat lewat menu Laporan WBS.',
+            'external_ref.required' => 'Nomor tracking LAPOR wajib diisi.',
+            'external_ref.max' => 'Nomor tracking LAPOR maksimal 60 karakter.',
+            ...($this->jenis() === self::JENIS_INTERNAL ? StorePengaduanInternalRequest::fieldMessages() : []),
+        ];
+    }
+
     /**
      * Data untuk TicketService::create (A-11).
      *
@@ -82,11 +205,29 @@ class StoreInputManualRequest extends FormRequest
     {
         $data = $this->validated();
 
+        // Admin penerima SELALU akun yang login (nilai kiriman klien diabaikan).
+        $recorder = [
+            'attachment' => $this->file('attachment'),
+            'reporter_email' => filled($data['email'] ?? null) ? mb_strtolower(trim($data['email'])) : null,
+            'received_by' => $actor->name,
+            'actor_id' => $actor->id,
+        ];
+
+        // Tiket internal: bentuk data yang sama dengan formulir internal pegawai.
+        if ($data['jenis_laporan'] === self::JENIS_INTERNAL) {
+            return StorePengaduanInternalRequest::ticketData($data) + $recorder + [
+                'history_note' => "Dicatat oleh {$actor->name} atas laporan pegawai.",
+            ];
+        }
+
         $regionId = $actor->role === UserRole::AdminKawasan
             ? $actor->region_id
             : ($data['region_id'] ?? null);
 
-        return [
+        $externalRef = $data['external_ref'] ?? null;
+        $sumber = self::SOURCE_LABELS[$data['sumber_laporan']] ?? $data['sumber_laporan'];
+
+        return $recorder + [
             'title' => $data['judul'],
             'description' => $data['uraian'],
             'impact' => $data['impact'],
@@ -94,17 +235,13 @@ class StoreInputManualRequest extends FormRequest
             'province' => $data['provinsi'] ?? null,
             'location' => $data['lokasi'] ?? null,
             'category_id' => $data['category_id'],
-            'attachment' => $this->file('attachment'),
             'reporter_name' => $data['nama'],
             'reporter_nik' => $data['nik'] ?? null,
             'reporter_phone' => $data['telepon'] ?? null,
-            'reporter_email' => filled($data['email'] ?? null) ? mb_strtolower(trim($data['email'])) : null,
             'source' => $data['sumber_laporan'],
             'source_url' => $data['tautan'] ?? null,
-            // Admin penerima SELALU akun yang login (nilai kiriman klien diabaikan).
-            'received_by' => $actor->name,
-            'actor_id' => $actor->id,
-            'history_note' => "Dicatat oleh {$actor->name} dari ".(self::SOURCE_LABELS[$data['sumber_laporan']] ?? $data['sumber_laporan']).'.',
+            'external_ref' => $externalRef,
+            'history_note' => "Dicatat oleh {$actor->name} dari {$sumber}".($externalRef !== null ? ", nomor tracking {$externalRef}." : '.'),
         ];
     }
 }

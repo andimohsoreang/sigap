@@ -11,6 +11,7 @@ import {
     type LucideIcon,
     MessageCircle,
     Scale,
+    ShieldAlert,
     ShoppingCart,
     UserRound,
 } from 'lucide-react';
@@ -126,6 +127,20 @@ export default function Katalog({ kanal, kantor }: Props) {
                             className="transi-lift flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-6 font-semibold text-white hover:bg-[var(--tcd-primary-hover,#00508a)]"
                         >
                             Isi Formulir Pengaduan <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                    </article>
+
+                    <article className="flex flex-col gap-4 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+                        <Heading
+                            icon={ShieldAlert}
+                            title="Lapor Pelanggaran (WBS)"
+                            desc="Laporkan dugaan korupsi, pungutan liar, atau penyalahgunaan wewenang oleh pegawai. Laporan hanya ditangani Inspektorat dan dapat dikirim tanpa identitas."
+                        />
+                        <Link
+                            href="/wbs"
+                            className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-full border-[1.5px] border-[var(--tcd-link,var(--t-navy))] px-6 font-semibold text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f2f5f8)]"
+                        >
+                            Buat Laporan WBS <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </Link>
                     </article>
 

@@ -37,6 +37,7 @@ import {
     RadioTower,
     ScrollText,
     Settings,
+    ShieldAlert,
     Ticket,
     Users,
     Waypoints,
@@ -97,6 +98,7 @@ const NAV: NavEntry[] = [
         match: '/admin/tiket-internal',
         fitur: 'tiket_internal',
     },
+    { group: 'kerja', label: 'Laporan WBS', href: '/admin/wbs', icon: ShieldAlert, match: '/admin/wbs', fitur: 'wbs' },
     {
         group: 'pengetahuan',
         label: 'Basis Pengetahuan',
@@ -144,7 +146,7 @@ function roleLabelFor(isSuper: boolean, user: AdminUser | undefined): string {
 }
 
 export default function AdminLayout({ children, title, subtitle, actions, badge }: AdminLayoutProps) {
-    const { auth, flash, chat_waiting: waiting, rujukan_perlu: rujukanPerlu } = usePage<SharedData>().props;
+    const { auth, flash, chat_waiting: waiting, rujukan_perlu: rujukanPerlu, wbs_baru: wbsBaru } = usePage<SharedData>().props;
     const url = usePage().url;
     const chatUnread = useChatUnread();
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -221,7 +223,13 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                                             compact={compact}
                                             onNavigate={onNavigate}
                                             count={
-                                                item.href === '/admin/chat' ? chatUnread : item.href === '/admin/rujukan' ? (rujukanPerlu ?? 0) : 0
+                                                item.href === '/admin/chat'
+                                                    ? chatUnread
+                                                    : item.href === '/admin/rujukan'
+                                                      ? (rujukanPerlu ?? 0)
+                                                      : item.href === '/admin/wbs'
+                                                        ? (wbsBaru ?? 0)
+                                                        : 0
                                             }
                                         />
                                     </li>
