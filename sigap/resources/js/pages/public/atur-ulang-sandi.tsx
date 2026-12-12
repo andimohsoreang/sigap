@@ -32,22 +32,26 @@ export default function AturUlangSandi({ token, email }: { token: string; email:
             </AuthHeading>
 
             <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
-                <AuthField id="email" label="Email akun" error={errors.email}>
-                    <input id="email" type="email" value={data.email} readOnly className={authInputClass} {...authA11y('email', errors.email)} />
-                </AuthField>
+                <div data-tour="akun.atur-email">
+                    <AuthField id="email" label="Email akun" error={errors.email}>
+                        <input id="email" type="email" value={data.email} readOnly className={authInputClass} {...authA11y('email', errors.email)} />
+                    </AuthField>
+                </div>
 
-                <AuthField id="password" label="Kata Sandi Baru" error={errors.password} hint="Minimal 8 karakter, berisi huruf dan angka.">
-                    <input
-                        id="password"
-                        type="password"
-                        value={data.password}
-                        onChange={(e) => setData('password', e.target.value)}
-                        autoComplete="new-password"
-                        className={authInputClass}
-                        required
-                        {...authA11y('password', errors.password, true)}
-                    />
-                </AuthField>
+                <div data-tour="akun.atur-sandi">
+                    <AuthField id="password" label="Kata Sandi Baru" error={errors.password} hint="Minimal 8 karakter, berisi huruf dan angka.">
+                        <input
+                            id="password"
+                            type="password"
+                            value={data.password}
+                            onChange={(e) => setData('password', e.target.value)}
+                            autoComplete="new-password"
+                            className={authInputClass}
+                            required
+                            {...authA11y('password', errors.password, true)}
+                        />
+                    </AuthField>
+                </div>
 
                 <AuthField id="password_confirmation" label="Ulangi Kata Sandi Baru" error={errors.password_confirmation}>
                     <input
@@ -62,7 +66,7 @@ export default function AturUlangSandi({ token, email }: { token: string; email:
                     />
                 </AuthField>
 
-                <button type="submit" disabled={processing} className={`${authPrimaryButtonClass} mt-1`}>
+                <button type="submit" disabled={processing} data-tour="akun.atur-simpan" className={`${authPrimaryButtonClass} mt-1`}>
                     {processing ? (
                         <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
                     ) : (
@@ -73,7 +77,7 @@ export default function AturUlangSandi({ token, email }: { token: string; email:
             </form>
 
             <AuthFooter>
-                <p>
+                <p data-tour="akun.atur-kedaluwarsa">
                     Tautan kedaluwarsa?{' '}
                     <Link href="/lupa-sandi" className={authLinkClass}>
                         Minta tautan baru

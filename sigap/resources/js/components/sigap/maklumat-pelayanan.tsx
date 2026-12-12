@@ -56,6 +56,7 @@ function HasilIkm({ ikm }: { ikm: IkmPublik }) {
             style={delay(0.36)}
             aria-labelledby="hasil-ikm"
             role="group"
+            data-tour="beranda.ikm"
             className="rounded-2xl border border-[var(--tcd-border,#dfe6ec)] bg-[var(--tcd-muted,#f2f5f8)] p-5"
         >
             <p id="hasil-ikm" className="text-sm font-semibold text-[var(--tcd-text-2,#4a5a68)]">
@@ -97,7 +98,7 @@ export default function MaklumatPelayanan({ ikm }: { ikm?: IkmPublik }) {
     return (
         <section aria-labelledby="maklumat-pelayanan" className="bg-[var(--tcd-surface,#fff)] py-14 sm:py-24">
             <div className="mx-auto grid max-w-[1312px] items-center gap-12 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16 lg:px-16">
-                <figure data-reveal className="mx-auto w-full max-w-[640px] lg:max-w-none">
+                <figure data-tour="beranda.maklumat" data-reveal className="mx-auto w-full max-w-[640px] lg:max-w-none">
                     <button
                         type="button"
                         onClick={() => setOpen(true)}
@@ -158,7 +159,7 @@ export default function MaklumatPelayanan({ ikm }: { ikm?: IkmPublik }) {
                         </p>
                     </div>
 
-                    <ol className="flex flex-col gap-6">
+                    <ol data-tour="beranda.penilaian" className="flex flex-col gap-6">
                         {NILAI.map((n, i) => (
                             <li
                                 key={n.title}

@@ -226,7 +226,10 @@ export default function InputManual({
     return (
         <AdminLayout title="Input Manual" subtitle="Catat pengaduan yang masuk lewat telepon, surat, tatap muka, atau media sosial menjadi tiket.">
             {prefill && (
-                <p className="mb-6 flex items-start gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
+                <p
+                    data-tour="inputmanual.prefill"
+                    className="mb-6 flex items-start gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]"
+                >
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--adm-info)]" aria-hidden="true" />
                     {jenis === 'pengaduan' ? (
                         <span>
@@ -245,7 +248,7 @@ export default function InputManual({
 
             <form onSubmit={submit} className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
                 <div className="min-w-0 space-y-6">
-                    <section className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
+                    <section data-tour="inputmanual.jenis" className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
                         <header className="border-b border-[var(--adm-border)] px-5 py-4">
                             <h2 className="text-[15px] font-semibold text-[var(--adm-text)]">Jenis laporan</h2>
                             <p className="text-[13px] text-[var(--adm-text-2)]">Pilih jenisnya dulu. Isian di bawah menyesuaikan.</p>
@@ -265,6 +268,17 @@ export default function InputManual({
                                             aria-pressed={on}
                                             disabled={!o.boleh}
                                             onClick={() => pilihJenis(o.value as Jenis)}
+                                            data-tour={
+                                                o.value === 'pengaduan'
+                                                    ? 'inputmanual.jenis-pengaduan'
+                                                    : o.value === 'lapor'
+                                                      ? 'inputmanual.jenis-lapor'
+                                                      : o.value === 'internal'
+                                                        ? 'inputmanual.jenis-internal'
+                                                        : o.value === 'wbs'
+                                                          ? 'inputmanual.jenis-wbs'
+                                                          : undefined
+                                            }
                                             className={cn(
                                                 'rounded-lg border p-3 text-left transition-colors',
                                                 on
@@ -297,7 +311,7 @@ export default function InputManual({
 
                     {isInternal && (
                         <>
-                            <Step no={1} title="Data pegawai" hint="Siapa yang melapor dan bagaimana menghubunginya?">
+                            <Step no={1} title="Data pegawai" hint="Siapa yang melapor dan bagaimana menghubunginya?" data-tour="inputmanual.pegawai">
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <Field label="NIP / ID pegawai" required error={errors.nip}>
                                         <Input
@@ -358,7 +372,12 @@ export default function InputManual({
                                 </div>
                             </Step>
 
-                            <Step no={2} title="Detail gangguan" hint="Apa yang terganggu, di mana, dan sejak kapan?">
+                            <Step
+                                no={2}
+                                title="Detail gangguan"
+                                hint="Apa yang terganggu, di mana, dan sejak kapan?"
+                                data-tour="inputmanual.gangguan"
+                            >
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <Field label="Kategori gangguan" required error={errors.kategori}>
                                         <Select value={data.kategori} onValueChange={(v) => setData('kategori', v)}>
@@ -419,7 +438,12 @@ export default function InputManual({
                     {!isWbs && !isInternal && (
                         <>
                             {isLapor ? (
-                                <Step no={1} title="Nomor tracking LAPOR" hint="Salin nomor tracking dari aduan yang diteruskan.">
+                                <Step
+                                    no={1}
+                                    title="Nomor tracking LAPOR"
+                                    hint="Salin nomor tracking dari aduan yang diteruskan."
+                                    data-tour="inputmanual.tracking-lapor"
+                                >
                                     <Field
                                         label="Nomor tracking LAPOR"
                                         required
@@ -437,7 +461,7 @@ export default function InputManual({
                                     </Field>
                                 </Step>
                             ) : (
-                                <Step no={1} title="Sumber laporan" hint="Dari mana pengaduan ini diterima?">
+                                <Step no={1} title="Sumber laporan" hint="Dari mana pengaduan ini diterima?" data-tour="inputmanual.sumber">
                                     <fieldset className="@container">
                                         <legend className="sr-only">Sumber laporan</legend>
                                         <div className="space-y-4">
@@ -476,7 +500,7 @@ export default function InputManual({
                                 </Step>
                             )}
 
-                            <Step no={2} title="Pelapor" hint="Siapa yang melapor dan bagaimana menghubunginya?">
+                            <Step no={2} title="Pelapor" hint="Siapa yang melapor dan bagaimana menghubunginya?" data-tour="inputmanual.pelapor">
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <Field label={medsos ? 'Nama / username akun' : 'Nama lengkap'} required error={errors.nama}>
                                         <Input
@@ -502,6 +526,7 @@ export default function InputManual({
                                         label="No. telepon / WhatsApp"
                                         error={errors.telepon}
                                         hint="Opsional. Untuk dihubungi petugas; tidak ada pesan otomatis."
+                                        data-tour="inputmanual.telepon"
                                     >
                                         <Input
                                             value={data.telepon}
@@ -514,6 +539,7 @@ export default function InputManual({
                                         label="Email"
                                         error={errors.email}
                                         hint="Opsional. Pelapor menerima nomor tiket, kode akses lacak, dan kabar perkembangan lewat email."
+                                        data-tour="inputmanual.email"
                                     >
                                         <Input
                                             type="email"
@@ -538,7 +564,12 @@ export default function InputManual({
                                 </div>
                             </Step>
 
-                            <Step no={3} title="Laporan" hint="Apa masalahnya, di mana, dan seberapa besar dampaknya?">
+                            <Step
+                                no={3}
+                                title="Laporan"
+                                hint="Apa masalahnya, di mana, dan seberapa besar dampaknya?"
+                                data-tour="inputmanual.laporan"
+                            >
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <Field label="Judul keluhan" required error={errors.judul} className="sm:col-span-2">
                                         <Input
@@ -613,7 +644,10 @@ export default function InputManual({
 
                 {/* Ringkasan & kirim: menempel di layar lebar. Laporan WBS tidak punya isian. */}
                 {!isWbs && (
-                    <aside className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] p-5 lg:sticky lg:top-[88px]">
+                    <aside
+                        data-tour="inputmanual.kelengkapan"
+                        className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] p-5 lg:sticky lg:top-[88px]"
+                    >
                         <h2 className="text-[15px] font-semibold text-[var(--adm-text)]">Kelengkapan</h2>
                         <ul className="mt-3 space-y-1.5 text-sm">
                             {checklist.map((c) => (
@@ -632,7 +666,7 @@ export default function InputManual({
                             ))}
                         </ul>
 
-                        <dl className="mt-4 space-y-2 border-t border-[var(--adm-border)] pt-4 text-[13px]">
+                        <dl data-tour="inputmanual.target" className="mt-4 space-y-2 border-t border-[var(--adm-border)] pt-4 text-[13px]">
                             <div>
                                 <dt className="text-xs text-[var(--adm-text-3)]">Diterima oleh</dt>
                                 <dd className="font-medium text-[var(--adm-text)]">{auth?.user?.name ?? '—'}</dd>
@@ -650,7 +684,13 @@ export default function InputManual({
                             )}
                         </dl>
 
-                        <Button type="submit" disabled={processing || missing > 0} aria-describedby="kelengkapan-status" className="mt-5 h-11 w-full">
+                        <Button
+                            type="submit"
+                            disabled={processing || missing > 0}
+                            aria-describedby="kelengkapan-status"
+                            className="mt-5 h-11 w-full"
+                            data-tour="inputmanual.terbitkan"
+                        >
                             {processing ? (
                                 <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
                             ) : (
@@ -668,9 +708,9 @@ export default function InputManual({
     );
 }
 
-function Step({ no, title, hint, children }: { no: number; title: string; hint: string; children: ReactNode }) {
+function Step({ no, title, hint, children, ...rest }: { no: number; title: string; hint: string; children: ReactNode; 'data-tour'?: string }) {
     return (
-        <section className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
+        <section {...rest} className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
             <header className="flex items-start gap-3 border-b border-[var(--adm-border)] px-5 py-4">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--adm-primary)] text-sm font-semibold text-white">
                     {no}
@@ -692,6 +732,7 @@ function Field({
     hint,
     className,
     children,
+    ...rest
 }: {
     label: string;
     required?: boolean;
@@ -699,10 +740,11 @@ function Field({
     hint?: string;
     className?: string;
     children: ReactNode;
+    'data-tour'?: string;
 }) {
     return (
         // <label> pembungkus: label tertaut ke isian di dalamnya.
-        <label className={cn('block space-y-1.5', className)}>
+        <label {...rest} className={cn('block space-y-1.5', className)}>
             <span className="block text-[13px] font-semibold text-[var(--adm-text)]">
                 {label} {required && <span className="text-[var(--adm-danger)]">*</span>}
             </span>
@@ -732,7 +774,7 @@ function ImpactPicker({
     error?: string;
 }) {
     return (
-        <fieldset className="@container mt-5">
+        <fieldset data-tour="inputmanual.dampak" className="@container mt-5">
             <legend className="mb-2 text-[13px] font-semibold text-[var(--adm-text)]">
                 {legend} <span className="text-[var(--adm-danger)]">*</span>
             </legend>
@@ -822,7 +864,7 @@ function WbsPanel({ wbs }: { wbs: NonNullable<Props['wbs']> }) {
     };
 
     return (
-        <section className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] p-5">
+        <section data-tour="inputmanual.wbs-panel" className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] p-5">
             <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[var(--adm-text)]">
                 <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--adm-text-2)]" aria-hidden="true" />
                 Laporan WBS

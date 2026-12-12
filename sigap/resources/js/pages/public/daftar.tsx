@@ -65,39 +65,43 @@ export default function Daftar() {
             <AuthHeading title="Daftar Akun Warga">Isi data di bawah. Kolom bertanda * wajib diisi.</AuthHeading>
 
             <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
-                <AuthField
-                    id="nik"
-                    label="NIK (KTP)"
-                    required
-                    error={errors.nik}
-                    hint="16 digit angka. NIK dipakai untuk masuk dan disimpan terenkripsi."
-                >
-                    <input
+                <div data-tour="daftar.nik">
+                    <AuthField
                         id="nik"
-                        inputMode="numeric"
-                        maxLength={16}
-                        value={data.nik}
-                        onChange={(e) => setData('nik', e.target.value.replace(/\D/g, ''))}
-                        autoComplete="username"
-                        className={`${authInputClass} font-mono tracking-wider`}
+                        label="NIK (KTP)"
                         required
-                        {...authA11y('nik', errors.nik, true)}
-                    />
-                </AuthField>
+                        error={errors.nik}
+                        hint="16 digit angka. NIK dipakai untuk masuk dan disimpan terenkripsi."
+                    >
+                        <input
+                            id="nik"
+                            inputMode="numeric"
+                            maxLength={16}
+                            value={data.nik}
+                            onChange={(e) => setData('nik', e.target.value.replace(/\D/g, ''))}
+                            autoComplete="username"
+                            className={`${authInputClass} font-mono tracking-wider`}
+                            required
+                            {...authA11y('nik', errors.nik, true)}
+                        />
+                    </AuthField>
+                </div>
 
-                <AuthField id="nama" label="Nama Lengkap" required error={errors.nama}>
-                    <input
-                        id="nama"
-                        value={data.nama}
-                        onChange={(e) => setData('nama', e.target.value)}
-                        autoComplete="name"
-                        className={authInputClass}
-                        required
-                        {...authA11y('nama', errors.nama)}
-                    />
-                </AuthField>
+                <div data-tour="daftar.nama">
+                    <AuthField id="nama" label="Nama Lengkap" required error={errors.nama}>
+                        <input
+                            id="nama"
+                            value={data.nama}
+                            onChange={(e) => setData('nama', e.target.value)}
+                            autoComplete="name"
+                            className={authInputClass}
+                            required
+                            {...authA11y('nama', errors.nama)}
+                        />
+                    </AuthField>
+                </div>
 
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div data-tour="daftar.kontak" className="grid gap-5 sm:grid-cols-2">
                     <AuthField id="email" label="Email" required error={errors.email} hint="Kami kirim tautan verifikasi ke email ini.">
                         <input
                             id="email"
@@ -126,7 +130,7 @@ export default function Daftar() {
                     </AuthField>
                 </div>
 
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div data-tour="daftar.sandi" className="grid gap-5 sm:grid-cols-2">
                     <AuthField id="password" label="Kata Sandi" required error={errors.password} hint="Minimal 8 karakter, berisi huruf dan angka.">
                         <input
                             id="password"
@@ -156,7 +160,7 @@ export default function Daftar() {
 
                 <RecaptchaNotice enabled={recaptcha.enabled} error={recaptcha.error ?? errors.recaptcha_token} />
 
-                <div>
+                <div data-tour="daftar.setuju">
                     <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
                         <input
                             type="checkbox"
@@ -185,7 +189,7 @@ export default function Daftar() {
                     )}
                 </div>
 
-                <button type="submit" disabled={busy || !data.setuju} className={`${authPrimaryButtonClass} mt-1`}>
+                <button type="submit" disabled={busy || !data.setuju} data-tour="daftar.tombol" className={`${authPrimaryButtonClass} mt-1`}>
                     {busy ? (
                         <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
                     ) : (

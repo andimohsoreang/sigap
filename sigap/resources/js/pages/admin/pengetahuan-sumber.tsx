@@ -113,7 +113,13 @@ export default function PengetahuanSumber({
             actions={
                 <div className="flex flex-wrap gap-2">
                     {canEdit && (
-                        <Button variant="outline" size="sm" onClick={() => router.post('/admin/pengetahuan/sumber/sinkron')} disabled={busy}>
+                        <Button
+                            data-tour="sumber.ambil-ulang-semua"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => router.post('/admin/pengetahuan/sumber/sinkron')}
+                            disabled={busy}
+                        >
                             <RefreshCw className={cn('h-4 w-4', busy && 'animate-spin')} /> Ambil ulang semua situs
                         </Button>
                     )}
@@ -123,7 +129,10 @@ export default function PengetahuanSumber({
                 </div>
             }
         >
-            <div className="mb-6 flex flex-wrap items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+            <div
+                data-tour="sumber.ringkasan"
+                className="mb-6 flex flex-wrap items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+            >
                 <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                 <p className="min-w-0 flex-1">
                     <strong>{totalPassages.toLocaleString('id-ID')} kutipan aktif</strong> dari {used.length} sumber. Hanya situs{' '}
@@ -134,7 +143,11 @@ export default function PengetahuanSumber({
             </div>
 
             {pending > 0 && (
-                <p className="mb-6 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+                <p
+                    data-tour="sumber.menunggu"
+                    className="mb-6 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+                    role="status"
+                >
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     {pending} sumber menunggu persetujuan peninjau dan belum dipakai asisten AI.
                 </p>
@@ -143,7 +156,7 @@ export default function PengetahuanSumber({
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
                 <div className="space-y-6">
                     {canEdit && (
-                        <Card className="border-gray-200">
+                        <Card data-tour="sumber.tambah" className="border-gray-200">
                             <CardHeader className="border-b border-gray-100 pb-3">
                                 <CardTitle className="flex items-center gap-2 text-sm font-bold text-gray-800">
                                     <Plus className="text-brand-light h-4 w-4" /> Tambah situs resmi
@@ -196,7 +209,9 @@ export default function PengetahuanSumber({
                         </Card>
                     )}
 
-                    <SourceList title="Situs resmi" icon={Globe} items={sites} selectedId={selected?.id} empty="Belum ada situs." />
+                    <div data-tour="sumber.daftar-situs">
+                        <SourceList title="Situs resmi" icon={Globe} items={sites} selectedId={selected?.id} empty="Belum ada situs." />
+                    </div>
                     <SourceList
                         title="Berkas unggahan"
                         icon={FileText}
@@ -320,7 +335,7 @@ function SourceDetail({ source, canDelete, canApprove, canEdit }: { source: Sele
     const working = source.status === 'antre' || source.status === 'diproses';
 
     return (
-        <Card className="border-gray-200">
+        <Card data-tour="sumber.detail" className="border-gray-200">
             <CardContent className="space-y-4 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -389,7 +404,10 @@ function SourceDetail({ source, canDelete, canApprove, canEdit }: { source: Sele
                 {source.disetujui ? (
                     source.disetujui_oleh && <p className="text-xs text-gray-500">Disetujui {source.disetujui_oleh}.</p>
                 ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    <div
+                        data-tour="sumber.persetujuan"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+                    >
                         <span>Menunggu persetujuan peninjau. Kutipannya belum dipakai asisten AI.</span>
                         {canApprove && (
                             <Button
@@ -413,7 +431,11 @@ function SourceDetail({ source, canDelete, canApprove, canEdit }: { source: Sele
                     </p>
                 )}
 
-                <fieldset disabled={!canEdit} className="flex flex-wrap gap-x-6 gap-y-2 border-y border-gray-100 py-3 text-sm text-gray-700">
+                <fieldset
+                    data-tour="sumber.sakelar"
+                    disabled={!canEdit}
+                    className="flex flex-wrap gap-x-6 gap-y-2 border-y border-gray-100 py-3 text-sm text-gray-700"
+                >
                     <label className="flex items-center gap-2">
                         <Checkbox checked={source.aktif} onCheckedChange={(v) => toggle('aktif', v === true)} /> Dipakai asisten AI
                     </label>
@@ -478,7 +500,7 @@ function ProbeCard({ probe }: { probe: Props['probe'] }) {
     };
 
     return (
-        <Card className="border-gray-200">
+        <Card data-tour="sumber.uji" className="border-gray-200">
             <CardHeader className="border-b border-gray-100 pb-3">
                 <CardTitle className="flex items-center gap-2 text-sm font-semibold text-gray-900">
                     <Search className="text-brand-light h-4 w-4" /> Uji pertanyaan warga

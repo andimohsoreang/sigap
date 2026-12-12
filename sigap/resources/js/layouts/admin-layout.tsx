@@ -11,6 +11,7 @@ import {
 import { useChatUnread } from '@/hooks/use-chat-unread';
 import { useFeature, type FeatureKey } from '@/lib/fitur';
 import { cn } from '@/lib/utils';
+import { TombolPanduanAdmin } from '@/tur/tombol-panduan';
 import { type FeatureLevel, type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
@@ -68,6 +69,8 @@ interface NavEntry {
     level?: FeatureLevel;
     /** Daftar Admin & Unit Kerja: khusus Super Admin, tidak dapat dicentang. */
     superAdminOnly?: boolean;
+    /** Penanda tur interaktif (`data-tour`), ditulis sebagai teks tetap (SPEC-TUR §4). */
+    tour: string;
 }
 
 /**
@@ -85,11 +88,35 @@ const GROUPS: { key: NavGroup; label: string }[] = [
 ];
 
 const NAV: NavEntry[] = [
-    { group: 'kerja', label: 'Matriks Rekapan', href: '/admin/matriks', icon: LayoutGrid, match: '/admin/matriks', fitur: 'matriks' },
-    { group: 'kerja', label: 'Manajemen Tiket', href: '/admin/tiket', icon: Ticket, match: '/admin/tiket', fitur: 'tiket' },
-    { group: 'kerja', label: 'Pesan Masuk', href: '/admin/chat', icon: MessagesSquare, match: '/admin/chat', fitur: 'pesan_masuk' },
-    { group: 'kerja', label: 'Rujukan', href: '/admin/rujukan', icon: Waypoints, match: '/admin/rujukan', fitur: 'rujukan' },
-    { group: 'kerja', label: 'Input Manual', href: '/admin/input-manual', icon: FilePenLine, match: '/admin/input-manual', fitur: 'input_manual' },
+    {
+        group: 'kerja',
+        label: 'Matriks Rekapan',
+        href: '/admin/matriks',
+        icon: LayoutGrid,
+        match: '/admin/matriks',
+        fitur: 'matriks',
+        tour: 'menu.matriks',
+    },
+    { group: 'kerja', label: 'Manajemen Tiket', href: '/admin/tiket', icon: Ticket, match: '/admin/tiket', fitur: 'tiket', tour: 'menu.tiket' },
+    {
+        group: 'kerja',
+        label: 'Pesan Masuk',
+        href: '/admin/chat',
+        icon: MessagesSquare,
+        match: '/admin/chat',
+        fitur: 'pesan_masuk',
+        tour: 'menu.pesan_masuk',
+    },
+    { group: 'kerja', label: 'Rujukan', href: '/admin/rujukan', icon: Waypoints, match: '/admin/rujukan', fitur: 'rujukan', tour: 'menu.rujukan' },
+    {
+        group: 'kerja',
+        label: 'Input Manual',
+        href: '/admin/input-manual',
+        icon: FilePenLine,
+        match: '/admin/input-manual',
+        fitur: 'input_manual',
+        tour: 'menu.input_manual',
+    },
     {
         group: 'kerja',
         label: 'Tiket Internal',
@@ -97,8 +124,9 @@ const NAV: NavEntry[] = [
         icon: Building2,
         match: '/admin/tiket-internal',
         fitur: 'tiket_internal',
+        tour: 'menu.tiket_internal',
     },
-    { group: 'kerja', label: 'Laporan WBS', href: '/admin/wbs', icon: ShieldAlert, match: '/admin/wbs', fitur: 'wbs' },
+    { group: 'kerja', label: 'Laporan WBS', href: '/admin/wbs', icon: ShieldAlert, match: '/admin/wbs', fitur: 'wbs', tour: 'menu.wbs' },
     {
         group: 'pengetahuan',
         label: 'Basis Pengetahuan',
@@ -106,6 +134,7 @@ const NAV: NavEntry[] = [
         icon: Library,
         match: '/admin/pengetahuan',
         fitur: 'pengetahuan',
+        tour: 'menu.pengetahuan',
     },
     {
         group: 'pengetahuan',
@@ -115,16 +144,81 @@ const NAV: NavEntry[] = [
         match: '/admin/pengetahuan/tinjau',
         fitur: 'terbitkan_pengetahuan',
         level: 'kelola',
+        tour: 'menu.terbitkan_pengetahuan',
     },
-    { group: 'pengetahuan', label: 'Sebaran Wilayah', href: '/admin/kawasan', icon: Map, match: '/admin/kawasan', fitur: 'wilayah' },
-    { group: 'pengetahuan', label: 'Panduan Layanan', href: '/panduan', icon: BookOpen, match: '/panduan' },
-    { group: 'konfigurasi', label: 'Manajemen Kanal', href: '/admin/kanal', icon: RadioTower, match: '/admin/kanal', fitur: 'kanal' },
-    { group: 'konfigurasi', label: 'Katalog Portal', href: '/admin/portal', icon: Globe, match: '/admin/portal', fitur: 'portal' },
-    { group: 'konfigurasi', label: 'Pengaturan', href: '/admin/pengaturan', icon: Settings, match: '/admin/pengaturan', fitur: 'pengaturan' },
-    { group: 'admin', label: 'Daftar Admin', href: '/admin/petugas', icon: Users, match: '/admin/petugas', superAdminOnly: true },
-    { group: 'admin', label: 'Unit Kerja', href: '/admin/unit-kerja', icon: Network, match: '/admin/unit-kerja', superAdminOnly: true },
-    { group: 'admin', label: 'Kesehatan AI', href: '/admin/kesehatan-ai', icon: Activity, match: '/admin/kesehatan-ai', fitur: 'kesehatan_ai' },
-    { group: 'admin', label: 'Log Aktivitas', href: '/admin/log-aktivitas', icon: ScrollText, match: '/admin/log-aktivitas', fitur: 'log_aktivitas' },
+    {
+        group: 'pengetahuan',
+        label: 'Sebaran Wilayah',
+        href: '/admin/kawasan',
+        icon: Map,
+        match: '/admin/kawasan',
+        fitur: 'wilayah',
+        tour: 'menu.wilayah',
+    },
+    { group: 'pengetahuan', label: 'Panduan Layanan', href: '/panduan', icon: BookOpen, match: '/panduan', tour: 'menu.panduan' },
+    {
+        group: 'konfigurasi',
+        label: 'Manajemen Kanal',
+        href: '/admin/kanal',
+        icon: RadioTower,
+        match: '/admin/kanal',
+        fitur: 'kanal',
+        tour: 'menu.kanal',
+    },
+    {
+        group: 'konfigurasi',
+        label: 'Katalog Portal',
+        href: '/admin/portal',
+        icon: Globe,
+        match: '/admin/portal',
+        fitur: 'portal',
+        tour: 'menu.portal',
+    },
+    {
+        group: 'konfigurasi',
+        label: 'Pengaturan',
+        href: '/admin/pengaturan',
+        icon: Settings,
+        match: '/admin/pengaturan',
+        fitur: 'pengaturan',
+        tour: 'menu.pengaturan',
+    },
+    {
+        group: 'admin',
+        label: 'Daftar Admin',
+        href: '/admin/petugas',
+        icon: Users,
+        match: '/admin/petugas',
+        superAdminOnly: true,
+        tour: 'menu.petugas',
+    },
+    {
+        group: 'admin',
+        label: 'Unit Kerja',
+        href: '/admin/unit-kerja',
+        icon: Network,
+        match: '/admin/unit-kerja',
+        superAdminOnly: true,
+        tour: 'menu.unit_kerja',
+    },
+    {
+        group: 'admin',
+        label: 'Kesehatan AI',
+        href: '/admin/kesehatan-ai',
+        icon: Activity,
+        match: '/admin/kesehatan-ai',
+        fitur: 'kesehatan_ai',
+        tour: 'menu.kesehatan_ai',
+    },
+    {
+        group: 'admin',
+        label: 'Log Aktivitas',
+        href: '/admin/log-aktivitas',
+        icon: ScrollText,
+        match: '/admin/log-aktivitas',
+        fitur: 'log_aktivitas',
+        tour: 'menu.log_aktivitas',
+    },
 ];
 
 const COLLAPSE_KEY = 'sigap-admin-sidebar';
@@ -205,7 +299,7 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                 </Link>
             </div>
 
-            <nav className={cn('flex-1 overflow-y-auto pb-4', compact ? 'px-2.5' : 'px-3.5')} aria-label="Menu admin">
+            <nav data-tour="admin.menu" className={cn('flex-1 overflow-y-auto pb-4', compact ? 'px-2.5' : 'px-3.5')} aria-label="Menu admin">
                 {GROUPS.map((g) => {
                     const items = nav.filter((n) => n.group === g.key);
                     if (items.length === 0) return null;
@@ -242,7 +336,7 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                 {/* Antrean chat: hanya untuk admin dengan Pesan Masuk (server mengirim null bila tidak). */}
                 {waiting &&
                     (compact ? (
-                        <div className="mt-3 border-t border-white/10 pt-3">
+                        <div data-tour="admin.antrean" className="mt-3 border-t border-white/10 pt-3">
                             <Link
                                 href="/admin/chat?tab=menunggu"
                                 onClick={onNavigate}
@@ -262,7 +356,7 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                             </Link>
                         </div>
                     ) : (
-                        <div className="mt-6">
+                        <div data-tour="admin.antrean" className="mt-6">
                             <p className="px-2.5 pb-2 text-[10.5px] font-semibold tracking-[0.12em] text-[#7f97ab] uppercase">Menunggu petugas</p>
                             {waitingShown.length > 0 ? (
                                 <ul className="space-y-0.5">
@@ -320,6 +414,7 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                         className="hidden h-9 w-9 items-center justify-center rounded-lg text-[#9fb2c3] hover:bg-white/10 hover:text-white md:flex"
                         aria-label="Ciutkan menu"
                         title="Ciutkan menu"
+                        data-tour="admin.ciutkan"
                     >
                         <ChevronsLeft className="h-4 w-4" />
                     </button>
@@ -330,6 +425,7 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                         onClick={toggleCollapsed}
                         className="hidden w-full items-center justify-center rounded-lg py-2.5 text-[#9fb2c3] hover:bg-white/10 hover:text-white md:flex"
                         aria-label="Lebarkan menu"
+                        data-tour="admin.ciutkan"
                     >
                         <ChevronsRight className="h-4 w-4" />
                     </button>
@@ -386,7 +482,7 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                         >
                             <Menu className="h-6 w-6" />
                         </button>
-                        <nav aria-label="Remah roti" className="flex min-w-0 items-center gap-2 text-[13.5px]">
+                        <nav aria-label="Remah roti" data-tour="admin.judul" className="flex min-w-0 items-center gap-2 text-[13.5px]">
                             <Link href="/admin" className="hidden text-[var(--adm-text-3)] hover:text-[var(--adm-text)] sm:inline">
                                 Panel Admin
                             </Link>
@@ -397,12 +493,18 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                         </nav>
 
                         <div className="ml-auto flex items-center gap-2 md:gap-3">
-                            <ThemeToggle tone="admin" />
-                            <NotificationBell buttonClassName="relative flex h-9 w-9 items-center justify-center rounded-lg text-[var(--adm-text-3)] hover:bg-[var(--adm-surface-2)] hover:text-[var(--adm-text)]" />
+                            <TombolPanduanAdmin />
+                            <div data-tour="admin.tema" className="flex shrink-0">
+                                <ThemeToggle tone="admin" />
+                            </div>
+                            <div data-tour="admin.lonceng" className="flex shrink-0">
+                                <NotificationBell buttonClassName="relative flex h-9 w-9 items-center justify-center rounded-lg text-[var(--adm-text-3)] hover:bg-[var(--adm-surface-2)] hover:text-[var(--adm-text)]" />
+                            </div>
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <button
                                         type="button"
+                                        data-tour="admin.akun"
                                         className="flex items-center gap-2.5 rounded-lg py-1 pr-1 pl-1 hover:bg-[var(--adm-surface-2)] md:pr-2"
                                     >
                                         {/* Nama tombol = "Menu akun" + nama & peran yang terlihat (WCAG 2.5.3). */}
@@ -461,6 +563,7 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                         {unitMissing && (
                             <div
                                 role="status"
+                                data-tour="admin.peringatan-unit"
                                 className="mb-5 rounded-xl border border-[var(--adm-warning)]/30 bg-[var(--adm-warning-soft)] px-4 py-3 text-sm text-[var(--adm-text)]"
                             >
                                 Akun Anda belum terhubung ke unit kerja, jadi belum ada tiket yang bisa ditampilkan. Hubungi Super Admin.
@@ -508,6 +611,7 @@ function NavLink({
             onClick={onNavigate}
             aria-current={active ? 'page' : undefined}
             title={compact ? item.label : undefined}
+            data-tour={item.tour}
             className={cn(
                 'relative flex h-[38px] items-center gap-3 rounded-lg px-2.5 text-[13.5px] transition-colors',
                 active ? 'bg-white/[0.09] font-semibold text-white' : 'font-medium text-[#c9d6e2] hover:bg-white/[0.06] hover:text-white',

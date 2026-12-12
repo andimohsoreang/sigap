@@ -41,7 +41,10 @@ export default function Peta({ provinsi }: Props) {
             eyebrow="Peta Wilayah"
             heading="Peta Sebaran Pengaduan"
             subtitle={
-                <span className="flex flex-wrap items-center gap-x-6 gap-y-2 font-medium text-[var(--tcd-heading,var(--t-deep))]">
+                <span
+                    data-tour="peta.ringkasan"
+                    className="flex flex-wrap items-center gap-x-6 gap-y-2 font-medium text-[var(--tcd-heading,var(--t-deep))]"
+                >
                     <span className="flex items-center gap-2">
                         <MessageSquareText className="h-5 w-5 text-[var(--tcd-bronze,#8b682b)]" aria-hidden="true" /> {nf(totalPengaduan)} Pengaduan
                     </span>
@@ -51,7 +54,7 @@ export default function Peta({ provinsi }: Props) {
                 </span>
             }
             heroAside={
-                <div className="w-full lg:w-[300px]">
+                <div data-tour="peta.pilih-provinsi" className="w-full lg:w-[300px]">
                     <label id="label-wilayah" className="mb-2 block text-sm font-semibold text-[var(--tcd-heading,var(--t-deep))]">
                         Provinsi
                     </label>
@@ -76,7 +79,10 @@ export default function Peta({ provinsi }: Props) {
             }
         >
             <div className="mx-auto flex max-w-[1312px] flex-col gap-6 px-4 py-12 sm:px-6 lg:px-16 lg:py-14">
-                <section className="rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-5 sm:p-7">
+                <section
+                    data-tour="peta.peta"
+                    className="rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-5 sm:p-7"
+                >
                     <h2 className="font-heading text-2xl font-bold text-[var(--tcd-heading,var(--t-deep))]">Sebaran Pengaduan per Provinsi</h2>
                     <p className="mt-1 text-[var(--tcd-text-2,#5b6b7a)]">
                         Dihitung dari tiket pengaduan menurut provinsi asal yang tercatat pada tiket. Pertanyaan di chat yang tidak menjadi tiket
@@ -120,7 +126,7 @@ export default function Peta({ provinsi }: Props) {
                     )}
                 </section>
 
-                <section aria-labelledby="judul-peringkat" className="flex flex-col gap-4">
+                <section data-tour="peta.daftar" aria-labelledby="judul-peringkat" className="flex flex-col gap-4">
                     <h2 id="judul-peringkat" className="font-heading text-xl font-bold text-[var(--tcd-heading,var(--t-deep))]">
                         {province === 'all' ? 'Provinsi asal pengaduan' : `Rincian ${province}`}
                     </h2>

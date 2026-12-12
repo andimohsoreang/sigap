@@ -54,7 +54,11 @@ export default function WbsTerkirim({ nomor, kode }: Props) {
             compact
         >
             <div className="mx-auto flex max-w-[860px] flex-col gap-6 px-4 py-10 sm:px-6 lg:py-14">
-                <section aria-labelledby="simpan" className={cn(cardClass, 'flex flex-col gap-5 p-6 shadow-[0_10px_30px_rgba(2,43,74,0.04)] sm:p-8')}>
+                <section
+                    data-tour="wbsform.tanda-terima"
+                    aria-labelledby="simpan"
+                    className={cn(cardClass, 'flex flex-col gap-5 p-6 shadow-[0_10px_30px_rgba(2,43,74,0.04)] sm:p-8')}
+                >
                     <h2 id="simpan" className="font-heading text-xl leading-tight font-bold text-[var(--tcd-heading,var(--t-deep))]">
                         Nomor laporan dan kode akses
                     </h2>

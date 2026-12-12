@@ -132,26 +132,40 @@ export default function LogAktivitas({ logs, filters, actions }: Props) {
         {
             accessorKey: 'created_at',
             header: 'Waktu',
-            cell: ({ getValue }) => (
-                <span className="text-[13px] text-[var(--adm-text-2)] tabular-nums">{formatDateTime(getValue<string | null>())}</span>
+            cell: ({ getValue, row }) => (
+                <span data-tour={row.index === 0 ? 'log.waktu' : undefined} className="text-[13px] text-[var(--adm-text-2)] tabular-nums">
+                    {formatDateTime(getValue<string | null>())}
+                </span>
             ),
         },
         {
             accessorKey: 'username',
             header: 'Pengguna',
-            cell: ({ getValue }) => <span className="font-medium">{getValue<string>()}</span>,
+            cell: ({ getValue, row }) => (
+                <span data-tour={row.index === 0 ? 'log.pengguna' : undefined} className="font-medium">
+                    {getValue<string>()}
+                </span>
+            ),
         },
         {
             accessorKey: 'action',
             header: 'Aksi',
             meta: { mobile: 'title' },
-            cell: ({ getValue }) => <Pill tone={actionTone(getValue<string>())}>{ACTION_LABEL[getValue<string>()] ?? getValue<string>()}</Pill>,
+            cell: ({ getValue, row }) => (
+                <span data-tour={row.index === 0 ? 'log.aksi' : undefined}>
+                    <Pill tone={actionTone(getValue<string>())}>{ACTION_LABEL[getValue<string>()] ?? getValue<string>()}</Pill>
+                </span>
+            ),
         },
         {
             accessorKey: 'description',
             header: 'Keterangan',
-            cell: ({ getValue }) => (
-                <span className="block text-[13px] md:line-clamp-2" title={getValue<string | null>() ?? undefined}>
+            cell: ({ getValue, row }) => (
+                <span
+                    data-tour={row.index === 0 ? 'log.keterangan' : undefined}
+                    className="block text-[13px] md:line-clamp-2"
+                    title={getValue<string | null>() ?? undefined}
+                >
                     {getValue<string | null>() ?? '—'}
                 </span>
             ),
@@ -167,25 +181,27 @@ export default function LogAktivitas({ logs, filters, actions }: Props) {
 
     return (
         <AdminLayout title="Log Aktivitas" subtitle="Jejak audit: siapa melakukan apa dan kapan. Tidak dapat diubah.">
-            <DataTable<LogEntry>
-                columns={columns}
-                data={logs.data}
-                searchPlaceholder="Cari pengguna atau keterangan..."
-                itemLabel="aktivitas"
-                emptyMessage="Belum ada aktivitas tercatat."
-                filters={[
-                    {
-                        columnId: 'action',
-                        placeholder: 'Semua aksi',
-                        options: actions.map((a) => ({ value: a, label: ACTION_LABEL[a] ?? a })),
-                    },
-                ]}
-                serverSide={{
-                    url: '/admin/log-aktivitas',
-                    meta: logs.meta,
-                    currentValues: { action: filters.action, q: filters.q },
-                }}
-            />
+            <div data-tour="log.tabel">
+                <DataTable<LogEntry>
+                    columns={columns}
+                    data={logs.data}
+                    searchPlaceholder="Cari pengguna atau keterangan..."
+                    itemLabel="aktivitas"
+                    emptyMessage="Belum ada aktivitas tercatat."
+                    filters={[
+                        {
+                            columnId: 'action',
+                            placeholder: 'Semua aksi',
+                            options: actions.map((a) => ({ value: a, label: ACTION_LABEL[a] ?? a })),
+                        },
+                    ]}
+                    serverSide={{
+                        url: '/admin/log-aktivitas',
+                        meta: logs.meta,
+                        currentValues: { action: filters.action, q: filters.q },
+                    }}
+                />
+            </div>
         </AdminLayout>
     );
 }

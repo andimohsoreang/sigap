@@ -86,7 +86,7 @@ export default function WargaPortal({ profile, tickets, laporan_belum_tersambung
                 </span>
             }
             heroChildren={
-                <div className="flex flex-wrap gap-3">
+                <div data-tour="portal.aksi" className="flex flex-wrap gap-3">
                     <Link
                         href="/pengaduan/baru"
                         className="transi-lift font-heading flex h-12 items-center gap-2 rounded-full bg-[var(--t-deep)] px-6 font-bold text-white hover:bg-[var(--tcd-primary,var(--t-navy))]"
@@ -96,7 +96,7 @@ export default function WargaPortal({ profile, tickets, laporan_belum_tersambung
                     <button type="button" className={outlineButtonClass} onClick={() => goToChat()}>
                         <MessageCircle className="h-4 w-4" aria-hidden="true" /> Chat dengan TARA
                     </button>
-                    <button type="button" className={outlineButtonClass} onClick={() => router.post('/keluar')}>
+                    <button type="button" data-tour="portal.keluar" className={outlineButtonClass} onClick={() => router.post('/keluar')}>
                         <LogOut className="h-4 w-4" aria-hidden="true" /> Keluar
                     </button>
                 </div>
@@ -116,7 +116,11 @@ export default function WargaPortal({ profile, tickets, laporan_belum_tersambung
                     <AkunForm key={`${profile.email ?? ''}|${profile.email_baru ?? ''}`} profile={profile} />
 
                     {/* RIWAYAT TIKET */}
-                    <section aria-labelledby="riwayat-tiket" className={cn(cardClass, 'w-full min-w-0 overflow-hidden lg:w-2/3')}>
+                    <section
+                        aria-labelledby="riwayat-tiket"
+                        data-tour="portal.riwayat"
+                        className={cn(cardClass, 'w-full min-w-0 overflow-hidden lg:w-2/3')}
+                    >
                         <div className="flex flex-col gap-4 border-b border-[var(--tcd-border,#e6ebf0)] p-6 sm:flex-row sm:items-center sm:justify-between">
                             <h2
                                 id="riwayat-tiket"
@@ -124,7 +128,7 @@ export default function WargaPortal({ profile, tickets, laporan_belum_tersambung
                             >
                                 <Clock className="h-5 w-5 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" /> Riwayat Tiket Pengaduan
                             </h2>
-                            <div className="relative sm:w-[320px]">
+                            <div data-tour="portal.cari" className="relative sm:w-[320px]">
                                 <label htmlFor="cari-tiket" className="sr-only">
                                     Cari tiket
                                 </label>
@@ -181,8 +185,12 @@ export default function WargaPortal({ profile, tickets, laporan_belum_tersambung
                                             </td>
                                         </tr>
                                     ) : (
-                                        filteredTickets.map((t) => (
-                                            <tr key={t.nomor} className="transition-colors hover:bg-[var(--tcd-muted,#f8fafb)]">
+                                        filteredTickets.map((t, i) => (
+                                            <tr
+                                                key={t.nomor}
+                                                data-tour={i === 0 ? 'portal.baris-pertama' : undefined}
+                                                className="transition-colors hover:bg-[var(--tcd-muted,#f8fafb)]"
+                                            >
                                                 <td className="py-4 pr-3 pl-6 whitespace-nowrap">
                                                     <Link
                                                         href={`/lacak/${t.nomor}`}
@@ -218,7 +226,10 @@ export default function WargaPortal({ profile, tickets, laporan_belum_tersambung
                                                     </span>
                                                 </td>
                                                 <td className="py-4 pr-6 pl-3">
-                                                    <div className="flex items-center justify-center gap-1">
+                                                    <div
+                                                        data-tour={i === 0 ? 'portal.aksi-tiket' : undefined}
+                                                        className="flex items-center justify-center gap-1"
+                                                    >
                                                         <Link
                                                             href={`/lacak/${t.nomor}`}
                                                             className={iconButton}
@@ -247,7 +258,10 @@ export default function WargaPortal({ profile, tickets, laporan_belum_tersambung
                             </table>
                         </div>
 
-                        <div className="flex flex-col gap-1 border-t border-[var(--tcd-border,#e6ebf0)] px-6 py-4 text-[13px] text-[var(--tcd-text-2,#4a5868)] sm:flex-row sm:items-center sm:justify-between">
+                        <div
+                            data-tour="portal.jumlah"
+                            className="flex flex-col gap-1 border-t border-[var(--tcd-border,#e6ebf0)] px-6 py-4 text-[13px] text-[var(--tcd-text-2,#4a5868)] sm:flex-row sm:items-center sm:justify-between"
+                        >
                             <span role="status">
                                 Menampilkan {filteredTickets.length} dari {tickets.length} tiket
                             </span>
@@ -284,57 +298,63 @@ function AkunForm({ profile }: { profile: Profile }) {
     };
 
     return (
-        <section aria-labelledby="pengaturan-akun" className={cn(cardClass, 'w-full p-6 sm:p-7 lg:w-1/3')}>
+        <section aria-labelledby="pengaturan-akun" data-tour="portal.akun" className={cn(cardClass, 'w-full p-6 sm:p-7 lg:w-1/3')}>
             <h2 id="pengaturan-akun" className="font-heading flex items-center gap-2.5 text-lg font-bold text-[var(--tcd-heading,var(--t-deep))]">
                 <UserRound className="h-5 w-5 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" /> Pengaturan Akun
             </h2>
             <form onSubmit={submit} className="mt-5 flex flex-col gap-5">
-                <Field label="NIK" htmlFor="nik" hint="NIK tidak dapat diubah.">
-                    {/* NIK hanya ditampilkan tersamar dan tidak dapat diubah (A-21). */}
-                    <input
-                        id="nik"
-                        value={profile.nik_masked ?? '-'}
-                        readOnly
-                        disabled
-                        aria-readonly
-                        aria-describedby="nik-hint"
-                        className={cn(inputClass, 'font-mono')}
-                    />
-                </Field>
-                <Field
-                    label="Alamat Email"
-                    htmlFor="email"
-                    error={errors.email}
-                    hint={
-                        emailAkanDiganti
-                            ? 'Email baru dipakai setelah Anda mengklik tautan verifikasi yang kami kirim ke alamat itu. Sampai saat itu, email lama tetap berlaku.'
-                            : undefined
-                    }
-                >
-                    <input
-                        id="email"
-                        type="email"
-                        autoComplete="email"
-                        value={data.email}
-                        onChange={(e) => setData('email', e.target.value)}
-                        className={inputClass}
-                        {...fieldA11y('email', errors.email, emailAkanDiganti)}
-                    />
-                </Field>
+                <div data-tour="portal.nik" className="min-w-0">
+                    <Field label="NIK" htmlFor="nik" hint="NIK tidak dapat diubah.">
+                        {/* NIK hanya ditampilkan tersamar dan tidak dapat diubah (A-21). */}
+                        <input
+                            id="nik"
+                            value={profile.nik_masked ?? '-'}
+                            readOnly
+                            disabled
+                            aria-readonly
+                            aria-describedby="nik-hint"
+                            className={cn(inputClass, 'font-mono')}
+                        />
+                    </Field>
+                </div>
+                <div data-tour="portal.email" className="min-w-0">
+                    <Field
+                        label="Alamat Email"
+                        htmlFor="email"
+                        error={errors.email}
+                        hint={
+                            emailAkanDiganti
+                                ? 'Email baru dipakai setelah Anda mengklik tautan verifikasi yang kami kirim ke alamat itu. Sampai saat itu, email lama tetap berlaku.'
+                                : undefined
+                        }
+                    >
+                        <input
+                            id="email"
+                            type="email"
+                            autoComplete="email"
+                            value={data.email}
+                            onChange={(e) => setData('email', e.target.value)}
+                            className={inputClass}
+                            {...fieldA11y('email', errors.email, emailAkanDiganti)}
+                        />
+                    </Field>
+                </div>
                 {profile.email_baru && <EmailMenunggu emailBaru={profile.email_baru} emailLama={profile.email} />}
-                <Field label="No. Telp / WhatsApp" htmlFor="telp" error={errors.telp}>
-                    <input
-                        id="telp"
-                        type="tel"
-                        autoComplete="tel"
-                        value={data.telp}
-                        onChange={(e) => setData('telp', e.target.value)}
-                        className={inputClass}
-                        {...fieldA11y('telp', errors.telp)}
-                    />
-                </Field>
+                <div data-tour="portal.telp" className="min-w-0">
+                    <Field label="No. Telp / WhatsApp" htmlFor="telp" error={errors.telp}>
+                        <input
+                            id="telp"
+                            type="tel"
+                            autoComplete="tel"
+                            value={data.telp}
+                            onChange={(e) => setData('telp', e.target.value)}
+                            className={inputClass}
+                            {...fieldA11y('telp', errors.telp)}
+                        />
+                    </Field>
+                </div>
 
-                <div className="flex flex-col gap-5 border-t border-[var(--tcd-border,#e6ebf0)] pt-5">
+                <div data-tour="portal.sandi" className="flex flex-col gap-5 border-t border-[var(--tcd-border,#e6ebf0)] pt-5">
                     <p className="text-sm font-semibold text-[var(--tcd-heading,var(--t-deep))]">Ganti kata sandi</p>
                     <Field label="Kata Sandi Saat Ini" htmlFor="current_password" error={errors.current_password}>
                         <input
@@ -374,9 +394,11 @@ function AkunForm({ profile }: { profile: Profile }) {
                     </Field>
                 </div>
 
-                <SubmitButton busy={processing} icon={Save}>
-                    Simpan Perubahan
-                </SubmitButton>
+                <div data-tour="portal.simpan">
+                    <SubmitButton busy={processing} icon={Save}>
+                        Simpan Perubahan
+                    </SubmitButton>
+                </div>
             </form>
         </section>
     );
@@ -390,6 +412,7 @@ function EmailMenunggu({ emailBaru, emailLama }: { emailBaru: string; emailLama:
     return (
         <div
             role="status"
+            data-tour="portal.email-menunggu"
             className="flex flex-col gap-3 rounded-2xl border border-[var(--tcd-info-border,#bcd6ee)] bg-[var(--tcd-info-soft,#e8f1fa)] p-4 text-sm text-[var(--tcd-text,#0f2233)]"
         >
             <p className="flex gap-2.5">
@@ -439,6 +462,7 @@ function SambungkanLaporan({ jumlah }: { jumlah: number }) {
     return (
         <section
             aria-labelledby="laporan-belum-tersambung"
+            data-tour="portal.sambungkan"
             className={cn(cardClass, 'flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6')}
         >
             <div className="flex gap-3">

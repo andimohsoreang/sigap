@@ -49,10 +49,12 @@ export default function AktivasiAkun({
         <TaraAuthShell title={title}>
             {!token || !akun ? (
                 <>
-                    <AuthHeading icon={MessageCircleWarning} tone="warning" title="Tautan tidak berlaku" large>
-                        Tautan ini sudah dipakai atau sudah lewat batas waktunya. Tulis pesan di chat Contact Center dan minta petugas mengirim tautan
-                        baru.
-                    </AuthHeading>
+                    <div data-tour="akun.aktivasi-gagal">
+                        <AuthHeading icon={MessageCircleWarning} tone="warning" title="Tautan tidak berlaku" large>
+                            Tautan ini sudah dipakai atau sudah lewat batas waktunya. Tulis pesan di chat Contact Center dan minta petugas mengirim
+                            tautan baru.
+                        </AuthHeading>
+                    </div>
                     <p className="mt-6 text-center text-base text-[var(--tcd-text-2,#4a5868)]">
                         Sudah pernah membuat kata sandi?{' '}
                         <Link href="/masuk" className={authLinkClass}>
@@ -62,48 +64,58 @@ export default function AktivasiAkun({
                 </>
             ) : (
                 <>
-                    <AuthHeading icon={UserRoundCheck} title={recovery ? 'Buat Kata Sandi Baru' : 'Buat Kata Sandi'} large>
-                        Akun atas nama <b className="text-[var(--tcd-heading,var(--t-deep))]">{akun.nama}</b>
-                        {akun.nik && (
-                            <>
-                                {' '}
-                                (NIK <span className="font-mono">{akun.nik}</span>)
-                            </>
-                        )}{' '}
-                        {recovery
-                            ? 'sudah dicocokkan petugas. Buat kata sandi baru; kata sandi lama tidak berlaku lagi.'
-                            : 'sudah dibuat petugas. Tinggal buat kata sandi Anda.'}
-                    </AuthHeading>
+                    <div data-tour="akun.aktivasi-akun">
+                        <AuthHeading icon={UserRoundCheck} title={recovery ? 'Buat Kata Sandi Baru' : 'Buat Kata Sandi'} large>
+                            Akun atas nama <b className="text-[var(--tcd-heading,var(--t-deep))]">{akun.nama}</b>
+                            {akun.nik && (
+                                <>
+                                    {' '}
+                                    (NIK <span className="font-mono">{akun.nik}</span>)
+                                </>
+                            )}{' '}
+                            {recovery
+                                ? 'sudah dicocokkan petugas. Buat kata sandi baru; kata sandi lama tidak berlaku lagi.'
+                                : 'sudah dibuat petugas. Tinggal buat kata sandi Anda.'}
+                        </AuthHeading>
+                    </div>
                     {formatBerlaku(akun.berlaku_sampai) && (
-                        <p className="mt-4 text-center text-base text-[var(--tcd-text-2,#4a5868)]">
+                        <p data-tour="akun.aktivasi-berlaku" className="mt-4 text-center text-base text-[var(--tcd-text-2,#4a5868)]">
                             Tautan berlaku sampai <b className="text-[var(--tcd-heading,var(--t-deep))]">{formatBerlaku(akun.berlaku_sampai)}</b>.
                         </p>
                     )}
 
                     <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
-                        <AuthField id="password" label="Kata sandi" error={errors.password} hint="Minimal 8 karakter, berisi huruf dan angka." large>
-                            <div className="relative">
-                                <input
-                                    id="password"
-                                    type={visible ? 'text' : 'password'}
-                                    value={data.password}
-                                    onChange={(e) => setData('password', e.target.value)}
-                                    autoComplete="new-password"
-                                    className={`${largeInput} pr-12`}
-                                    required
-                                    {...authA11y('password', errors.password, true)}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setVisible((v) => !v)}
-                                    aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                                    aria-pressed={visible}
-                                    className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--tcd-text-3,#6b7785)] hover:bg-[var(--tcd-muted,#f1f4f7)] hover:text-[var(--tcd-heading,var(--t-deep))]"
-                                >
-                                    {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                                </button>
-                            </div>
-                        </AuthField>
+                        <div data-tour="akun.aktivasi-sandi">
+                            <AuthField
+                                id="password"
+                                label="Kata sandi"
+                                error={errors.password}
+                                hint="Minimal 8 karakter, berisi huruf dan angka."
+                                large
+                            >
+                                <div className="relative">
+                                    <input
+                                        id="password"
+                                        type={visible ? 'text' : 'password'}
+                                        value={data.password}
+                                        onChange={(e) => setData('password', e.target.value)}
+                                        autoComplete="new-password"
+                                        className={`${largeInput} pr-12`}
+                                        required
+                                        {...authA11y('password', errors.password, true)}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setVisible((v) => !v)}
+                                        aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                                        aria-pressed={visible}
+                                        className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--tcd-text-3,#6b7785)] hover:bg-[var(--tcd-muted,#f1f4f7)] hover:text-[var(--tcd-heading,var(--t-deep))]"
+                                    >
+                                        {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                                    </button>
+                                </div>
+                            </AuthField>
+                        </div>
 
                         <AuthField id="password_confirmation" label="Ketik ulang kata sandi" error={errors.password_confirmation} large>
                             <input
@@ -118,7 +130,7 @@ export default function AktivasiAkun({
                             />
                         </AuthField>
 
-                        <button type="submit" disabled={processing} className={`${authPrimaryButtonClass} mt-1`}>
+                        <button type="submit" disabled={processing} data-tour="akun.aktivasi-simpan" className={`${authPrimaryButtonClass} mt-1`}>
                             {processing ? (
                                 <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
                             ) : (
@@ -128,7 +140,7 @@ export default function AktivasiAkun({
                         </button>
                     </form>
 
-                    <div className="mt-6">
+                    <div data-tour="akun.aktivasi-catatan" className="mt-6">
                         <AuthNotice>
                             Catat kata sandi ini di tempat aman. Lain kali, masuk dengan <b>NIK</b> dan <b>kata sandi</b> ini. Petugas tidak akan
                             pernah menanyakan kata sandi Anda.

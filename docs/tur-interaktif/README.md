@@ -2,7 +2,7 @@
 
 Rencana panduan di dalam aplikasi (onboarding dan walkthrough interaktif) untuk semua peran: pengunjung, warga, pegawai, petugas, dan Super Admin. Isinya diambil dari kode yang berjalan sekarang, bukan dari halaman Panduan.
 
-Status: **rencana**, belum ada kode yang diubah.
+Status: **versi 1 sudah dibangun** (mesin tur, sambutan per peran, tur fitur, contoh kasus, tips). Kontraknya di [SPEC-TUR.md](SPEC-TUR.md). Mode latihan dengan data contoh belum dibuat.
 
 ## Cara membaca
 

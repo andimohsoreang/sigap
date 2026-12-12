@@ -99,7 +99,10 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
     const searchForm = (
         <form onSubmit={submit} className="max-w-[720px]" noValidate>
             <div className="flex flex-col gap-3 sm:flex-row">
-                <label className="relative flex h-14 flex-1 items-center rounded-full border border-[var(--tcd-border-warm,#e6ded1)] bg-[var(--tcd-surface,#fff)] shadow-[0_8px_24px_rgba(2,43,74,0.06)] focus-within:border-[var(--tcd-link,var(--t-navy))]">
+                <label
+                    data-tour="lacak.nomor"
+                    className="relative flex h-14 min-h-14 flex-1 items-center rounded-full border border-[var(--tcd-border-warm,#e6ded1)] bg-[var(--tcd-surface,#fff)] shadow-[0_8px_24px_rgba(2,43,74,0.06)] focus-within:border-[var(--tcd-link,var(--t-navy))]"
+                >
                     <Ticket className="absolute left-5 h-5 w-5 text-[var(--tcd-text-3,#6d7681)]" aria-hidden="true" />
                     <span className="sr-only">Nomor tiket</span>
                     <input
@@ -115,12 +118,13 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
                 </label>
                 <button
                     type="submit"
+                    data-tour="lacak.tombol-cari"
                     className="transi-lift flex h-14 items-center justify-center gap-2 rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-8 font-semibold text-white hover:bg-[var(--tcd-primary-hover,#00508a)]"
                 >
                     <Search className="h-5 w-5" aria-hidden="true" /> Cari
                 </button>
             </div>
-            <div className="mt-4 max-w-[420px]">
+            <div data-tour="lacak.kode" className="mt-4 max-w-[420px]">
                 <label htmlFor="kode-akses" className="mb-1.5 block text-sm font-semibold text-[var(--tcd-warm,#4b3f30)]">
                     Kode akses{' '}
                     {!legacy && <span className="font-normal text-[var(--tcd-warm,#6b5d4a)]">(untuk laporan Rahasia dan laporan internal)</span>}
@@ -170,7 +174,10 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
         >
             <div className="mx-auto max-w-[1312px] px-4 py-14 sm:px-6 lg:px-16 lg:py-16">
                 {notFound && (
-                    <section className="mx-auto flex max-w-[820px] flex-col items-center gap-6 rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-7 text-center sm:flex-row sm:items-center sm:gap-10 sm:p-10 sm:text-left">
+                    <section
+                        data-tour="lacak.tidak-ditemukan"
+                        className="mx-auto flex max-w-[820px] flex-col items-center gap-6 rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-7 text-center sm:flex-row sm:items-center sm:gap-10 sm:p-10 sm:text-left"
+                    >
                         <TaraPoseImage pose="menjelaskan" className="h-[220px] w-auto shrink-0 sm:h-[260px]" />
                         <div className="min-w-0">
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tcd-danger-soft,#fdecea)] px-3 py-1 text-[13px] font-semibold text-[var(--tcd-danger,#b42318)]">
@@ -219,6 +226,7 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
                             <button
                                 type="button"
                                 onClick={(e) => goToChat({ source: e.currentTarget })}
+                                data-tour="lacak.tanya"
                                 className="transi-lift flex items-center gap-4 rounded-[20px] bg-[var(--t-deep)] p-5 text-left text-white"
                             >
                                 <TaraAvatar className="h-14 w-14" />
@@ -266,7 +274,7 @@ function StatusCard({ data, kode }: { data: TicketData; kode: string }) {
 
     return (
         <section className="flex flex-col gap-6 rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 shadow-[0_10px_30px_rgba(2,43,74,0.04)] sm:p-8">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            <div data-tour="lacak.status" className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <p className="text-sm text-[var(--tcd-text-2,#5b6b7a)]">Status Laporan Anda</p>
                     <h2 className="mt-1 font-mono text-[24px] font-semibold text-[var(--tcd-link,var(--t-navy))] sm:text-[26px]">#{data.nomor}</h2>
@@ -278,6 +286,7 @@ function StatusCard({ data, kode }: { data: TicketData; kode: string }) {
             </div>
 
             <ol
+                data-tour="lacak.tahapan"
                 className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-2xl bg-[var(--tcd-muted,#f4f6f9)] px-5 py-4"
                 aria-label="Tahapan penanganan"
             >
@@ -320,7 +329,10 @@ function StatusCard({ data, kode }: { data: TicketData; kode: string }) {
             </ol>
 
             {rejected && (
-                <div className="rounded-2xl border border-[var(--tcd-danger-border,#f5c2bd)] bg-[var(--tcd-danger-soft,#fdecea)] p-5">
+                <div
+                    data-tour="lacak.ditolak"
+                    className="rounded-2xl border border-[var(--tcd-danger-border,#f5c2bd)] bg-[var(--tcd-danger-soft,#fdecea)] p-5"
+                >
                     <p className="font-semibold text-[var(--tcd-danger,#b42318)]">Laporan ini tidak dapat diproses.</p>
                     {data.alasan_tolak ? (
                         <p className="mt-1.5 text-[15px] leading-relaxed whitespace-pre-line text-[var(--tcd-text,#22313f)]">
@@ -346,7 +358,10 @@ function StatusCard({ data, kode }: { data: TicketData; kode: string }) {
                 </div>
             )}
 
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-[var(--tcd-border,#e6ebf0)] pt-5 sm:grid-cols-4">
+            <dl
+                data-tour="lacak.rincian"
+                className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-[var(--tcd-border,#e6ebf0)] pt-5 sm:grid-cols-4"
+            >
                 {meta.map(([k, v]) => (
                     <div key={k}>
                         <dt className="text-xs font-semibold tracking-[0.1em] text-[var(--tcd-text-3,#6d7681)] uppercase">{k}</dt>
@@ -356,7 +371,10 @@ function StatusCard({ data, kode }: { data: TicketData; kode: string }) {
             </dl>
 
             {data.status === 'selesai' && !internal && (
-                <div className="flex flex-col gap-4 rounded-2xl bg-[var(--tcd-muted,#f4f6f9)] p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div
+                    data-tour="lacak.survei"
+                    className="flex flex-col gap-4 rounded-2xl bg-[var(--tcd-muted,#f4f6f9)] p-5 sm:flex-row sm:items-center sm:justify-between"
+                >
                     <div className="flex items-start gap-3">
                         <Star className="mt-0.5 h-5 w-5 shrink-0 text-[var(--t-gold)]" aria-hidden="true" />
                         <div>
@@ -393,7 +411,10 @@ function History({ data }: { data: TicketData }) {
     if (items.length === 0) return null;
 
     return (
-        <section className="rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:p-7">
+        <section
+            data-tour="lacak.riwayat"
+            className="rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:p-7"
+        >
             <h2 className="font-heading text-xl font-bold text-[var(--tcd-heading,var(--t-deep))]">Riwayat Penanganan</h2>
             <ol className="relative mt-5 flex flex-col gap-6 before:absolute before:top-2 before:bottom-2 before:left-[11px] before:w-px before:bg-[var(--tcd-muted-2,#e3e8ee)]">
                 {items.map((it, idx) => (

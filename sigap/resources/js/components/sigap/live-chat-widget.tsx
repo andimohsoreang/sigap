@@ -314,13 +314,16 @@ export function useWaitLabel(active: boolean): string {
  * Daftar sumber jawaban. Ringkas secara bawaan (judul saja) agar jawaban
  * tetap mudah dibaca di layar ponsel; kutipan dibuka bila diminta.
  */
-export function SourceList({ sources }: { sources: Source[] }) {
+export function SourceList({ sources, mark = false }: { sources: Source[]; mark?: boolean }) {
     const [open, setOpen] = useState(false);
     const sorted = [...sources].sort((a, b) => (a.no ?? 0) - (b.no ?? 0));
     const hasQuotes = sorted.some((s) => s.jenis === 'kutipan' && (s.kutipan || s.label));
 
     return (
-        <div className="mt-2 flex flex-col gap-1.5 border-t border-dashed border-[var(--tcd-border,oklch(0.928_0.006_264.531))] pt-2 whitespace-normal">
+        <div
+            data-tour={mark ? 'chat.sumber' : undefined}
+            className="mt-2 flex flex-col gap-1.5 border-t border-dashed border-[var(--tcd-border,oklch(0.928_0.006_264.531))] pt-2 whitespace-normal"
+        >
             <span className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-bold tracking-wide text-[var(--tcd-text-3,oklch(0.551_0.027_264.364))] uppercase">
                     Sumber resmi ({sorted.length})
@@ -390,24 +393,56 @@ export function SourceList({ sources }: { sources: Source[] }) {
     );
 }
 
+/**
+ * Penanda tur interaktif (atribut data-tour) pada pesan chat. Hanya pesan
+ * terakhir tiap jenis yang ditandai, supaya sorotan tur tidak ganda.
+ */
+export type ChatTourMark = 'jawaban' | 'tiket' | 'portal' | 'diteruskan' | 'tiket-terbit' | 'aktivasi' | 'kepuasan' | 'konfirmasi';
+
+const NO_TOUR_MARKS: readonly ChatTourMark[] = [];
+
+export function chatTourMarks(messages: ChatMessage[]): Map<number, ChatTourMark[]> {
+    const tests: [ChatTourMark, (m: ChatMessage) => boolean][] = [
+        ['jawaban', (m) => m.sender_type === 'ai' && m.jenis === 'jawaban'],
+        ['tiket', (m) => m.sender_type === 'ai' && Boolean(m.tiket)],
+        ['portal', (m) => Boolean(m.portal && m.rujukan)],
+        ['diteruskan', (m) => m.sender_type === 'system' && (m.jenis === 'diteruskan' || m.jenis === 'minta_kontak')],
+        ['tiket-terbit', (m) => m.sender_type === 'system' && m.jenis === 'tiket_terbit'],
+        ['aktivasi', (m) => m.sender_type === 'system' && m.jenis === 'aktivasi' && Boolean(m.aktivasi)],
+        ['kepuasan', (m) => m.sender_type === 'system' && Boolean(m.kepuasan)],
+        ['konfirmasi', (m) => Boolean(m.konfirmasi)],
+    ];
+    const marks = new Map<number, ChatTourMark[]>();
+    for (const [mark, test] of tests) {
+        const last = [...messages].reverse().find(test);
+        if (last) marks.set(last.id, [...(marks.get(last.id) ?? []), mark]);
+    }
+    return marks;
+}
+
 /** Sumber, kartu status tiket, dan tombol penilaian di bawah jawaban asisten. */
 export function AiExtras({
     message,
     onRate,
     onStaff,
     canAskStaff,
+    marks = NO_TOUR_MARKS,
 }: {
     message: ChatMessage;
     onRate: (helpful: boolean) => void;
     onStaff: () => void;
     canAskStaff: boolean;
+    marks?: readonly ChatTourMark[];
 }) {
     const t = message.tiket;
 
     return (
         <>
             {t && (
-                <div className="mt-2 overflow-hidden rounded-md border border-[var(--tcd-border,oklch(0.928_0.006_264.531))] whitespace-normal">
+                <div
+                    data-tour={marks.includes('tiket') ? 'chat.kartu-tiket' : undefined}
+                    className="mt-2 overflow-hidden rounded-md border border-[var(--tcd-border,oklch(0.928_0.006_264.531))] whitespace-normal"
+                >
                     <div className="flex items-center justify-between gap-2 border-b border-[var(--tcd-border,oklch(0.967_0.003_264.542))] px-2.5 py-1.5">
                         <span className="text-primary flex items-center gap-1 font-bold">
                             <Ticket className="h-3.5 w-3.5" aria-hidden="true" /> {t.nomor}
@@ -443,7 +478,7 @@ export function AiExtras({
                 </div>
             )}
 
-            {message.portal && <PortalCard portal={message.portal} referral={message.rujukan ?? null} />}
+            {message.portal && <PortalCard portal={message.portal} referral={message.rujukan ?? null} mark={marks.includes('portal')} />}
 
             {message.beda_sumber && (
                 <div className="mt-2 flex items-start gap-1.5 rounded-md border border-[var(--tcd-warning-border,oklch(0.924_0.12_95.746))] bg-[var(--tcd-warning-soft,oklch(0.987_0.022_95.277))] px-2.5 py-2 text-[11px] leading-snug whitespace-normal text-[var(--tcd-warning,oklch(0.414_0.112_45.904))]">
@@ -473,10 +508,13 @@ export function AiExtras({
                     </span>
                 </div>
             )}
-            {(message.sumber?.length ?? 0) > 0 && <SourceList sources={message.sumber!} />}
+            {(message.sumber?.length ?? 0) > 0 && <SourceList sources={message.sumber!} mark={marks.includes('jawaban')} />}
 
             {message.jenis === 'jawaban' && (
-                <div className="mt-2 flex items-center gap-2 text-[11px] whitespace-normal text-[var(--tcd-text-3,oklch(0.551_0.027_264.364))]">
+                <div
+                    data-tour={marks.includes('jawaban') ? 'chat.membantu' : undefined}
+                    className="mt-2 flex items-center gap-2 text-[11px] whitespace-normal text-[var(--tcd-text-3,oklch(0.551_0.027_264.364))]"
+                >
                     {message.nilai ? (
                         <span>Terima kasih atas penilaian Anda.</span>
                     ) : (
@@ -505,6 +543,7 @@ export function AiExtras({
                 <button
                     type="button"
                     onClick={onStaff}
+                    data-tour="chat.tanya-petugas"
                     className="border-primary text-primary mt-2 flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-normal hover:bg-[var(--tcd-muted,oklch(0.985_0.002_247.839))]"
                 >
                     <Headset className="h-3 w-3" aria-hidden="true" /> Tanyakan ke petugas
@@ -514,15 +553,24 @@ export function AiExtras({
     );
 }
 
-export function SystemNotice({ message, onSatisfy }: { message: ChatMessage; onSatisfy?: (message: ChatMessage, nilai: number) => void }) {
+export function SystemNotice({
+    message,
+    onSatisfy,
+    marks = NO_TOUR_MARKS,
+}: {
+    message: ChatMessage;
+    onSatisfy?: (message: ChatMessage, nilai: number) => void;
+    marks?: readonly ChatTourMark[];
+}) {
     const amber = message.jenis === 'diteruskan' || message.jenis === 'minta_kontak' || message.jenis === 'kontak_tersimpan';
 
     if (message.kepuasan) {
-        return <SatisfactionCard message={message} card={message.kepuasan} onSatisfy={onSatisfy} />;
+        return <SatisfactionCard message={message} card={message.kepuasan} onSatisfy={onSatisfy} mark={marks.includes('kepuasan')} />;
     }
 
     return (
         <div
+            data-tour={marks.includes('diteruskan') ? 'chat.diteruskan' : undefined}
             className={cn(
                 'mx-auto max-w-[92%] rounded-lg border px-3 py-2 text-center text-[11px] leading-relaxed whitespace-pre-wrap',
                 amber
@@ -536,6 +584,7 @@ export function SystemNotice({ message, onSatisfy }: { message: ChatMessage; onS
                 (message.aktivasi ? (
                     <a
                         href={message.aktivasi.url}
+                        data-tour={marks.includes('aktivasi') ? 'chat.aktivasi' : undefined}
                         className="bg-primary mt-2 flex items-center justify-center gap-1.5 rounded-md px-3 py-2.5 text-[13px] font-semibold text-white hover:opacity-90"
                     >
                         <KeyRound className="h-4 w-4" aria-hidden="true" />{' '}
@@ -547,6 +596,7 @@ export function SystemNotice({ message, onSatisfy }: { message: ChatMessage; onS
             {message.jenis === 'tiket_terbit' && message.tiket?.url && (
                 <Link
                     href={message.tiket.url}
+                    data-tour={marks.includes('tiket-terbit') ? 'chat.tiket-terbit' : undefined}
                     className="bg-primary mt-2 flex items-center justify-center gap-1.5 rounded-md px-3 py-2.5 text-[13px] font-semibold text-white hover:opacity-90"
                 >
                     <Search className="h-4 w-4" aria-hidden="true" /> Lacak tiket
@@ -562,7 +612,7 @@ export function SystemNotice({ message, onSatisfy }: { message: ChatMessage; onS
             )}
             {message.portal && (
                 <div className="text-left text-[var(--tcd-text,oklch(0.278_0.033_256.848))]">
-                    <PortalCard portal={message.portal} referral={message.rujukan ?? null} />
+                    <PortalCard portal={message.portal} referral={message.rujukan ?? null} mark={marks.includes('portal')} />
                 </div>
             )}
         </div>
@@ -574,15 +624,20 @@ function SatisfactionCard({
     message,
     card,
     onSatisfy,
+    mark = false,
 }: {
     message: ChatMessage;
     card: ChatSatisfactionCard;
     onSatisfy?: (message: ChatMessage, nilai: number) => void;
+    mark?: boolean;
 }) {
     const chosen = card.pilihan.find((p) => p.value === card.nilai);
 
     return (
-        <div className="mx-auto max-w-[92%] rounded-lg border border-[var(--tcd-border,oklch(0.928_0.006_264.531))] bg-[var(--tcd-surface,#fff)] px-3 py-2.5 text-center text-[13px] text-[var(--tcd-text,oklch(0.278_0.033_256.848))]">
+        <div
+            data-tour={mark ? 'chat.kepuasan' : undefined}
+            className="mx-auto max-w-[92%] rounded-lg border border-[var(--tcd-border,oklch(0.928_0.006_264.531))] bg-[var(--tcd-surface,#fff)] px-3 py-2.5 text-center text-[13px] text-[var(--tcd-text,oklch(0.278_0.033_256.848))]"
+        >
             <p className="font-semibold">{card.pertanyaan}</p>
             {chosen ? (
                 <p className="mt-1 text-[12px] text-[var(--tcd-text-2,oklch(0.446_0.03_256.802))]">
@@ -611,9 +666,12 @@ function SatisfactionCard({
  * Kartu portal tujuan. Dengan rujukan, tombol utama membuka halaman
  * pengantar Contact Center (langkah, ringkasan, tempat bukti) — bukan portal langsung.
  */
-export function PortalCard({ portal, referral }: { portal: PortalCardInfo; referral: ReferralInfo | null }) {
+export function PortalCard({ portal, referral, mark = false }: { portal: PortalCardInfo; referral: ReferralInfo | null; mark?: boolean }) {
     return (
-        <div className="mt-2 overflow-hidden rounded-md border border-[var(--tcd-border,oklch(0.928_0.006_264.531))] bg-[var(--tcd-surface,#fff)] whitespace-normal">
+        <div
+            data-tour={mark ? 'chat.kartu-portal' : undefined}
+            className="mt-2 overflow-hidden rounded-md border border-[var(--tcd-border,oklch(0.928_0.006_264.531))] bg-[var(--tcd-surface,#fff)] whitespace-normal"
+        >
             <div className="px-2.5 py-2">
                 <span className="text-primary flex items-center gap-1 text-[12px] font-bold">
                     <Globe className="h-3.5 w-3.5" aria-hidden="true" /> {portal.nama}

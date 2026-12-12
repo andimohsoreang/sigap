@@ -237,7 +237,7 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
             heading="Lapor Pelanggaran"
             subtitle="Laporkan dugaan korupsi, pungutan liar, penyalahgunaan wewenang, atau pelanggaran lain oleh pegawai Kementerian Transmigrasi. Laporan ini hanya dibuka dan ditangani Inspektorat."
             heroChildren={
-                <p className="text-[15px] text-[var(--tcd-warm,#4b3f30)]">
+                <p data-tour="wbsform.pantau" className="text-[15px] text-[var(--tcd-warm,#4b3f30)]">
                     Sudah pernah melapor?{' '}
                     <Link href="/wbs/pantau" className={cn(linkClass, 'inline-flex items-center gap-1')}>
                         Pantau laporan Anda <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -249,6 +249,7 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
             <div className="mx-auto grid max-w-[1312px] gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:px-16 lg:py-14">
                 <form onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-6" aria-describedby="keterangan-wajib">
                     <section
+                        data-tour="wbsform.sebelum"
                         aria-labelledby="sebelum-mengisi"
                         className="rounded-[24px] border border-[var(--tcd-info-border,#c9dcec)] bg-[var(--tcd-info-soft,#eef5fb)] p-5 sm:p-6"
                     >
@@ -275,131 +276,137 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
                     <RequiredNote />
                     <ErrorSummary errors={galatBukti.length > 0 ? { ...err, bukti: galatBukti[0] } : err} order={FIELD_ORDER} />
 
-                    <Section step={1} title="Apa yang dilaporkan" desc="Pilih jenis pelanggaran dan beri judul singkat.">
-                        <Field label="Jenis pelanggaran" htmlFor="jenis_pelanggaran" required error={err.jenis_pelanggaran}>
-                            <Select value={data.jenis_pelanggaran} onValueChange={(v) => setData('jenis_pelanggaran', v)}>
-                                <SelectTrigger
-                                    id="jenis_pelanggaran"
-                                    className={triggerClass}
-                                    aria-required="true"
-                                    {...fieldA11y('jenis_pelanggaran', err.jenis_pelanggaran)}
-                                >
-                                    <SelectValue placeholder="Pilih jenis pelanggaran" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {jenis.map((j) => (
-                                        <SelectItem key={j.value} value={j.value}>
-                                            {j.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </Field>
-                        <Field label="Judul laporan" htmlFor="judul" required error={err.judul} hint="Ringkas saja, 10 sampai 150 karakter.">
-                            <input
-                                id="judul"
-                                name="judul"
-                                value={data.judul}
-                                onChange={(e) => setData('judul', e.target.value)}
-                                maxLength={150}
-                                required
-                                placeholder="Mis. Pungutan saat pengurusan sertifikat lahan"
-                                className={inputClass}
-                                {...fieldA11y('judul', err.judul, true)}
-                            />
-                        </Field>
-                    </Section>
-
-                    <Section step={2} title="Siapa yang dilaporkan" desc="Isi sejauh yang Anda ketahui.">
-                        <Field
-                            label="Nama pihak yang dilaporkan"
-                            htmlFor="terlapor_nama"
-                            required
-                            error={err.terlapor_nama}
-                            hint="Bila nama tidak diketahui, tulis jabatan atau ciri yang Anda ketahui."
-                        >
-                            <input
-                                id="terlapor_nama"
-                                name="terlapor_nama"
-                                value={data.terlapor_nama}
-                                onChange={(e) => setData('terlapor_nama', e.target.value)}
-                                maxLength={150}
-                                required
-                                autoComplete="off"
-                                className={inputClass}
-                                {...fieldA11y('terlapor_nama', err.terlapor_nama, true)}
-                            />
-                        </Field>
-                        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                            <Field label="Jabatan" htmlFor="terlapor_jabatan" error={err.terlapor_jabatan}>
-                                <input
-                                    id="terlapor_jabatan"
-                                    name="terlapor_jabatan"
-                                    value={data.terlapor_jabatan}
-                                    onChange={(e) => setData('terlapor_jabatan', e.target.value)}
-                                    maxLength={150}
-                                    autoComplete="off"
-                                    placeholder="Mis. Kepala seksi, petugas loket"
-                                    className={inputClass}
-                                    {...fieldA11y('terlapor_jabatan', err.terlapor_jabatan)}
-                                />
-                            </Field>
-                            <Field label="Unit kerja" htmlFor="terlapor_unit" error={err.terlapor_unit}>
-                                <Select value={data.terlapor_unit} onValueChange={(v) => setData('terlapor_unit', v)}>
-                                    <SelectTrigger id="terlapor_unit" className={triggerClass} {...fieldA11y('terlapor_unit', err.terlapor_unit)}>
-                                        <SelectValue placeholder="Pilih unit kerja" />
+                    <div data-tour="wbsform.apa">
+                        <Section step={1} title="Apa yang dilaporkan" desc="Pilih jenis pelanggaran dan beri judul singkat.">
+                            <Field label="Jenis pelanggaran" htmlFor="jenis_pelanggaran" required error={err.jenis_pelanggaran}>
+                                <Select value={data.jenis_pelanggaran} onValueChange={(v) => setData('jenis_pelanggaran', v)}>
+                                    <SelectTrigger
+                                        id="jenis_pelanggaran"
+                                        className={triggerClass}
+                                        aria-required="true"
+                                        {...fieldA11y('jenis_pelanggaran', err.jenis_pelanggaran)}
+                                    >
+                                        <SelectValue placeholder="Pilih jenis pelanggaran" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {units.map((u) => (
-                                            <SelectItem key={u} value={u}>
-                                                {u}
+                                        {jenis.map((j) => (
+                                            <SelectItem key={j.value} value={j.value}>
+                                                {j.label}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
                             </Field>
-                        </div>
-                        <Field
-                            label="Pihak lain yang terlibat"
-                            htmlFor="pihak_lain"
-                            error={err.pihak_lain}
-                            hint="Nama atau jabatan orang lain yang ikut terlibat, bila ada."
-                        >
-                            <textarea
-                                id="pihak_lain"
-                                name="pihak_lain"
-                                value={data.pihak_lain}
-                                onChange={(e) => setData('pihak_lain', e.target.value)}
-                                maxLength={500}
-                                rows={3}
-                                className={cn(textareaClass, 'min-h-[96px]')}
-                                {...fieldA11y('pihak_lain', err.pihak_lain, true)}
-                            />
-                        </Field>
-                    </Section>
+                            <Field label="Judul laporan" htmlFor="judul" required error={err.judul} hint="Ringkas saja, 10 sampai 150 karakter.">
+                                <input
+                                    id="judul"
+                                    name="judul"
+                                    value={data.judul}
+                                    onChange={(e) => setData('judul', e.target.value)}
+                                    maxLength={150}
+                                    required
+                                    placeholder="Mis. Pungutan saat pengurusan sertifikat lahan"
+                                    className={inputClass}
+                                    {...fieldA11y('judul', err.judul, true)}
+                                />
+                            </Field>
+                        </Section>
+                    </div>
+
+                    <div data-tour="wbsform.siapa">
+                        <Section step={2} title="Siapa yang dilaporkan" desc="Isi sejauh yang Anda ketahui.">
+                            <Field
+                                label="Nama pihak yang dilaporkan"
+                                htmlFor="terlapor_nama"
+                                required
+                                error={err.terlapor_nama}
+                                hint="Bila nama tidak diketahui, tulis jabatan atau ciri yang Anda ketahui."
+                            >
+                                <input
+                                    id="terlapor_nama"
+                                    name="terlapor_nama"
+                                    value={data.terlapor_nama}
+                                    onChange={(e) => setData('terlapor_nama', e.target.value)}
+                                    maxLength={150}
+                                    required
+                                    autoComplete="off"
+                                    className={inputClass}
+                                    {...fieldA11y('terlapor_nama', err.terlapor_nama, true)}
+                                />
+                            </Field>
+                            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                <Field label="Jabatan" htmlFor="terlapor_jabatan" error={err.terlapor_jabatan}>
+                                    <input
+                                        id="terlapor_jabatan"
+                                        name="terlapor_jabatan"
+                                        value={data.terlapor_jabatan}
+                                        onChange={(e) => setData('terlapor_jabatan', e.target.value)}
+                                        maxLength={150}
+                                        autoComplete="off"
+                                        placeholder="Mis. Kepala seksi, petugas loket"
+                                        className={inputClass}
+                                        {...fieldA11y('terlapor_jabatan', err.terlapor_jabatan)}
+                                    />
+                                </Field>
+                                <Field label="Unit kerja" htmlFor="terlapor_unit" error={err.terlapor_unit}>
+                                    <Select value={data.terlapor_unit} onValueChange={(v) => setData('terlapor_unit', v)}>
+                                        <SelectTrigger id="terlapor_unit" className={triggerClass} {...fieldA11y('terlapor_unit', err.terlapor_unit)}>
+                                            <SelectValue placeholder="Pilih unit kerja" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {units.map((u) => (
+                                                <SelectItem key={u} value={u}>
+                                                    {u}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </Field>
+                            </div>
+                            <Field
+                                label="Pihak lain yang terlibat"
+                                htmlFor="pihak_lain"
+                                error={err.pihak_lain}
+                                hint="Nama atau jabatan orang lain yang ikut terlibat, bila ada."
+                            >
+                                <textarea
+                                    id="pihak_lain"
+                                    name="pihak_lain"
+                                    value={data.pihak_lain}
+                                    onChange={(e) => setData('pihak_lain', e.target.value)}
+                                    maxLength={500}
+                                    rows={3}
+                                    className={cn(textareaClass, 'min-h-[96px]')}
+                                    {...fieldA11y('pihak_lain', err.pihak_lain, true)}
+                                />
+                            </Field>
+                        </Section>
+                    </div>
 
                     <Section step={3} title="Kejadian" desc="Semakin rinci, semakin mudah laporan ditelaah.">
-                        <Field
-                            label="Uraian kejadian"
-                            htmlFor="uraian"
-                            required
-                            error={err.uraian}
-                            hint={`Tuliskan apa yang terjadi, siapa yang terlibat, kapan, di mana, dan bagaimana kejadiannya. Minimal 50 karakter · ${data.uraian.trim().length} karakter`}
-                        >
-                            <textarea
-                                id="uraian"
-                                name="uraian"
-                                value={data.uraian}
-                                onChange={(e) => setData('uraian', e.target.value)}
-                                maxLength={10000}
-                                rows={8}
+                        <div data-tour="wbsform.uraian">
+                            <Field
+                                label="Uraian kejadian"
+                                htmlFor="uraian"
                                 required
-                                className={cn(textareaClass, 'min-h-[200px]')}
-                                {...fieldA11y('uraian', err.uraian, true)}
-                            />
-                        </Field>
+                                error={err.uraian}
+                                hint={`Tuliskan apa yang terjadi, siapa yang terlibat, kapan, di mana, dan bagaimana kejadiannya. Minimal 50 karakter · ${data.uraian.trim().length} karakter`}
+                            >
+                                <textarea
+                                    id="uraian"
+                                    name="uraian"
+                                    value={data.uraian}
+                                    onChange={(e) => setData('uraian', e.target.value)}
+                                    maxLength={10000}
+                                    rows={8}
+                                    required
+                                    className={cn(textareaClass, 'min-h-[200px]')}
+                                    {...fieldA11y('uraian', err.uraian, true)}
+                                />
+                            </Field>
+                        </div>
 
-                        <fieldset className="flex min-w-0 flex-col gap-3" aria-describedby="waktu-hint">
+                        <fieldset data-tour="wbsform.waktu" className="flex min-w-0 flex-col gap-3" aria-describedby="waktu-hint">
                             <legend className="text-sm font-semibold text-[var(--tcd-heading,var(--t-deep))]">
                                 Waktu kejadian <Req />
                             </legend>
@@ -551,19 +558,21 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
                     </Section>
 
                     <Section step={4} title="Bukti" desc="Tidak wajib, tetapi bukti sangat membantu penelaahan.">
-                        <BerkasPicker
-                            id="bukti"
-                            label="Berkas bukti"
-                            hint="Foto, tangkapan layar, atau dokumen."
-                            files={data.bukti}
-                            maks={maksBerkas}
-                            maksMb={maksMb}
-                            errors={galatBukti}
-                            onChange={(files) => {
-                                hapusGalatBukti();
-                                setData('bukti', files);
-                            }}
-                        />
+                        <div data-tour="wbsform.bukti">
+                            <BerkasPicker
+                                id="bukti"
+                                label="Berkas bukti"
+                                hint="Foto, tangkapan layar, atau dokumen."
+                                files={data.bukti}
+                                maks={maksBerkas}
+                                maksMb={maksMb}
+                                errors={galatBukti}
+                                onChange={(files) => {
+                                    hapusGalatBukti();
+                                    setData('bukti', files);
+                                }}
+                            />
+                        </div>
                         <Field
                             label="Keterangan bukti"
                             htmlFor="keterangan_bukti"
@@ -585,6 +594,7 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
 
                     <Section step={5} title="Identitas pelapor" desc="Anda boleh melapor dengan atau tanpa identitas.">
                         <fieldset
+                            data-tour="wbsform.identitas"
                             id="anonim"
                             tabIndex={-1}
                             className="min-w-0 outline-none"
@@ -759,7 +769,7 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
 
                         <RecaptchaNotice enabled={recaptcha.enabled} error={recaptcha.error ?? err.recaptcha_token} />
 
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                        <div data-tour="wbsform.kirim" className="flex flex-col gap-3 sm:flex-row sm:items-center">
                             <SubmitButton busy={busy} disabled={!data.pernyataan} icon={Send}>
                                 Kirim laporan
                             </SubmitButton>
@@ -775,7 +785,7 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
                 </form>
 
                 <aside className="flex flex-col gap-5 lg:sticky lg:top-24 lg:self-start" aria-label="Informasi laporan WBS">
-                    <section className={cn(cardClass, 'p-6')}>
+                    <section data-tour="wbsform.setelah-kirim" className={cn(cardClass, 'p-6')}>
                         <h2 className="font-heading text-lg font-bold text-[var(--tcd-heading,var(--t-deep))]">Setelah Anda mengirim</h2>
                         <ol className="mt-4 flex flex-col gap-4">
                             {SETELAH_KIRIM.map((s, i) => (

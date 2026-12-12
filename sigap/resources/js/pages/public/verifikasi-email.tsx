@@ -44,16 +44,18 @@ export default function VerifikasiEmail({ email, hasEmail }: Props) {
 
     return (
         <TaraAuthShell title="Verifikasi Email">
-            <AuthHeading icon={MailCheck} title="Periksa email Anda">
-                {hasEmail ? (
-                    <>
-                        Kami sudah mengirim tautan verifikasi ke <strong className="text-[var(--tcd-heading,var(--t-deep))]">{email}</strong>. Klik
-                        tautan itu untuk membuka Portal Warga. Tautan berlaku 60 menit.
-                    </>
-                ) : (
-                    'Akun Anda belum memiliki email. Isi email di bawah untuk menerima tautan verifikasi.'
-                )}
-            </AuthHeading>
+            <div data-tour="akun.verifikasi">
+                <AuthHeading icon={MailCheck} title="Periksa email Anda">
+                    {hasEmail ? (
+                        <>
+                            Kami sudah mengirim tautan verifikasi ke <strong className="text-[var(--tcd-heading,var(--t-deep))]">{email}</strong>.
+                            Klik tautan itu untuk membuka Portal Warga. Tautan berlaku 60 menit.
+                        </>
+                    ) : (
+                        'Akun Anda belum memiliki email. Isi email di bawah untuk menerima tautan verifikasi.'
+                    )}
+                </AuthHeading>
+            </div>
 
             {flash?.status && (
                 <div className="mt-6">
@@ -62,7 +64,7 @@ export default function VerifikasiEmail({ email, hasEmail }: Props) {
             )}
 
             {hasEmail && (
-                <form onSubmit={submitResend} className="mt-8">
+                <form onSubmit={submitResend} data-tour="akun.kirim-ulang" className="mt-8">
                     <button type="submit" disabled={resend.processing} className={authSecondaryButtonClass}>
                         {resend.processing ? (
                             <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -75,7 +77,11 @@ export default function VerifikasiEmail({ email, hasEmail }: Props) {
             )}
 
             {changing ? (
-                <form onSubmit={submitChange} className="mt-6 flex flex-col gap-4 border-t border-[var(--tcd-border,#eceff3)] pt-6">
+                <form
+                    onSubmit={submitChange}
+                    data-tour="akun.ganti-email"
+                    className="mt-6 flex flex-col gap-4 border-t border-[var(--tcd-border,#eceff3)] pt-6"
+                >
                     <AuthField id="email" label={hasEmail ? 'Email yang benar' : 'Email'} error={change.errors.email}>
                         <input
                             id="email"
@@ -95,7 +101,7 @@ export default function VerifikasiEmail({ email, hasEmail }: Props) {
                     </button>
                 </form>
             ) : (
-                <p className="mt-6 text-center text-sm text-[var(--tcd-text-2,#5b6875)]">
+                <p data-tour="akun.ganti-email" className="mt-6 text-center text-sm text-[var(--tcd-text-2,#5b6875)]">
                     Salah menulis email?{' '}
                     <button type="button" onClick={() => setChanging(true)} className={authLinkClass}>
                         Ganti email
@@ -104,7 +110,7 @@ export default function VerifikasiEmail({ email, hasEmail }: Props) {
             )}
 
             <AuthFooter>
-                <p className="text-center text-[13px]">
+                <p data-tour="akun.bantuan-verifikasi" className="text-center text-[13px]">
                     Tidak menerima email? Periksa folder Spam atau Promosi.{' '}
                     <button type="button" onClick={() => router.post('/keluar')} className={authLinkClass}>
                         Keluar

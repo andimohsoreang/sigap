@@ -118,7 +118,7 @@ export default function Program5T() {
                     </p>
                 </div>
 
-                <ul className="mt-9 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
+                <ul data-tour="beranda.program-5t" className="mt-9 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
                     {PROGRAMS.map((p, i) => (
                         // data-reveal di <li> berkelas tetap (lihat catatan di FAQ beranda).
                         <li key={p.key} data-reveal style={{ '--d': `${0.05 * i}s` } as CSSProperties}>

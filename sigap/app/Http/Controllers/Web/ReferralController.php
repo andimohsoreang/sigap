@@ -72,7 +72,9 @@ class ReferralController extends Controller
             'active' => $active ? $this->detail($active, $user) : null,
             'kpi' => $this->kpi($scope()),
             'board' => $canManage ? $this->board() : null,
-            'admins' => User::query()->where('is_active', true)->whereIn('role', UserRole::adminValues())->orderBy('name')->get(['id', 'name']),
+            // Hanya admin yang bisa membuka Rujukan: rujukan tidak boleh dialihkan ke orang yang tidak bisa melihatnya.
+            'admins' => User::query()->where('is_active', true)->whereIn('role', UserRole::adminValues())->orderBy('name')->get()
+                ->filter(fn (User $u) => $u->canFeature(Feature::Rujukan))->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values(),
         ]);
     }
 
@@ -133,6 +135,9 @@ class ReferralController extends Controller
         }
 
         $to = User::findOrFail($data['admin_id']);
+        if (! $to->canFeature(Feature::Rujukan)) {
+            return back()->with('error', "{$to->name} belum punya akses Rujukan, jadi rujukan tidak bisa dialihkan kepadanya.");
+        }
         $this->referrals->reassign($referral, $request->user(), $to);
         $this->audit->safe('referral.reassigned', null, "Rujukan {$referral->code} dialihkan ke {$to->name}.");
 

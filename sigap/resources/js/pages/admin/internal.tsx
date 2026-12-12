@@ -52,7 +52,11 @@ export default function Internal({ tickets, stats, filters, statuses }: Props) {
             header: 'Tiket',
             meta: { label: 'Tiket', mobile: 'title', className: 'w-[32%] max-w-0 whitespace-normal' },
             cell: ({ row }) => (
-                <Link href={`/admin/tiket/${row.original.nomor}`} className="group block min-w-0">
+                <Link
+                    href={`/admin/tiket/${row.original.nomor}`}
+                    className="group block min-w-0"
+                    data-tour={row.index === 0 ? 'internal.baris-pertama' : undefined}
+                >
                     <span className="block font-mono text-[12.5px] font-semibold text-[var(--acd-link,var(--adm-primary))] group-hover:underline">
                         {row.original.nomor}
                     </span>
@@ -68,7 +72,7 @@ export default function Internal({ tickets, stats, filters, statuses }: Props) {
             header: 'Pegawai',
             meta: { label: 'Pegawai', className: 'w-[24%] max-w-0 whitespace-normal' },
             cell: ({ row }) => (
-                <div className="min-w-0">
+                <div className="min-w-0" data-tour={row.index === 0 ? 'internal.pegawai-pertama' : undefined}>
                     <div className="truncate font-medium text-[var(--adm-text)]">{row.original.nama ?? '—'}</div>
                     <div
                         className="truncate text-xs text-[var(--adm-text-3)]"
@@ -143,7 +147,7 @@ export default function Internal({ tickets, stats, filters, statuses }: Props) {
             title="Tiket Internal"
             subtitle="Laporan gangguan sarana & TIK kantor dari pegawai. Hanya terlihat oleh petugas yang diberi akses Tiket Internal."
         >
-            <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div data-tour="internal.statistik" className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <AdminStat label="Sedang berjalan" value={stats.berjalan} unit="tiket" icon={LoaderCircle} />
                 <AdminStat
                     label="Lewat SLA"
@@ -169,27 +173,29 @@ export default function Internal({ tickets, stats, filters, statuses }: Props) {
                 />
             </div>
 
-            <DataTable<Row>
-                columns={columns}
-                data={tickets.data}
-                searchPlaceholder="Cari nomor, judul, pegawai, atau unit…"
-                itemLabel="tiket internal"
-                emptyMessage="Belum ada tiket internal."
-                rowClassName={(r) => (r.overdue ? 'bg-[var(--adm-danger-soft)]/40' : undefined)}
-                filters={[
-                    {
-                        columnId: 'status',
-                        placeholder: 'Semua status',
-                        options: Object.entries(statuses).map(([value, label]) => ({ value, label })),
-                    },
-                ]}
-                serverSide={{
-                    url: '/admin/tiket-internal',
-                    meta: tickets.meta,
-                    currentValues: { q: filters.q, status: filters.status },
-                }}
-            />
-            <p className="mt-3 flex items-center gap-1.5 text-xs text-[var(--adm-text-2)]">
+            <div data-tour="internal.tabel">
+                <DataTable<Row>
+                    columns={columns}
+                    data={tickets.data}
+                    searchPlaceholder="Cari nomor, judul, pegawai, atau unit…"
+                    itemLabel="tiket internal"
+                    emptyMessage="Belum ada tiket internal."
+                    rowClassName={(r) => (r.overdue ? 'bg-[var(--adm-danger-soft)]/40' : undefined)}
+                    filters={[
+                        {
+                            columnId: 'status',
+                            placeholder: 'Semua status',
+                            options: Object.entries(statuses).map(([value, label]) => ({ value, label })),
+                        },
+                    ]}
+                    serverSide={{
+                        url: '/admin/tiket-internal',
+                        meta: tickets.meta,
+                        currentValues: { q: filters.q, status: filters.status },
+                    }}
+                />
+            </div>
+            <p data-tour="internal.catatan-kaki" className="mt-3 flex items-center gap-1.5 text-xs text-[var(--adm-text-2)]">
                 <Tag className="h-3.5 w-3.5" aria-hidden="true" /> Pegawai melapor lewat formulir internal; tiket ini tidak tampil di halaman publik.
             </p>
         </AdminLayout>

@@ -86,7 +86,10 @@ export default function Rujukan({ portal, rujukan }: Props) {
             <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-4 py-10 sm:px-6 lg:py-14">
                 <FlashNotice />
 
-                <div className="flex items-start gap-3 rounded-[20px] border border-[var(--tcd-success-border,#a7e3c7)] bg-[var(--tcd-success-soft,#ecfaf3)] p-4 text-[15px] text-[var(--tcd-success,#0f6b48)]">
+                <div
+                    data-tour="rujukanwarga.keamanan"
+                    className="flex items-start gap-3 rounded-[20px] border border-[var(--tcd-success-border,#a7e3c7)] bg-[var(--tcd-success-soft,#ecfaf3)] p-4 text-[15px] text-[var(--tcd-success,#0f6b48)]"
+                >
                     <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                     <span>
                         Portal resmi {portal.pengelola ?? 'Kementerian Transmigrasi'} di <b className="font-mono">{portal.domain}</b>. Periksa alamat
@@ -98,6 +101,7 @@ export default function Rujukan({ portal, rujukan }: Props) {
                     <DoneCard portal={portal} rujukan={rujukan} />
                 ) : closed ? (
                     <div
+                        data-tour="rujukanwarga.ditutup"
                         className={cn(
                             cardClass,
                             'flex flex-col gap-4 p-6 text-[15px] text-[var(--tcd-text,#0f2233)] sm:flex-row sm:items-center sm:justify-between',
@@ -124,7 +128,7 @@ export default function Rujukan({ portal, rujukan }: Props) {
                         )}
 
                         {(portal.siapkan.length > 0 || portal.langkah.length > 0) && (
-                            <div className="grid gap-5 md:grid-cols-2">
+                            <div data-tour="rujukanwarga.persiapan" className="grid gap-5 md:grid-cols-2">
                                 {portal.siapkan.length > 0 && (
                                     <TaraCard icon={ClipboardCheck} title="Siapkan dulu">
                                         <ul className="space-y-2.5 text-[15px] text-[var(--tcd-text,#0f2233)]">
@@ -157,9 +161,16 @@ export default function Rujukan({ portal, rujukan }: Props) {
                             </div>
                         )}
 
-                        {rujukan.ringkasan && <SummaryCard text={rujukan.ringkasan} />}
+                        {rujukan.ringkasan && (
+                            <div data-tour="rujukanwarga.ringkasan">
+                                <SummaryCard text={rujukan.ringkasan} />
+                            </div>
+                        )}
 
-                        <div className="flex flex-col gap-4 rounded-[24px] bg-[var(--t-deep)] p-6 text-white sm:flex-row sm:items-center sm:p-7">
+                        <div
+                            data-tour="rujukanwarga.buka-portal"
+                            className="flex flex-col gap-4 rounded-[24px] bg-[var(--t-deep)] p-6 text-white sm:flex-row sm:items-center sm:p-7"
+                        >
                             <div className="flex flex-1 items-start gap-3 text-[15px] leading-relaxed text-[#d6e2ec]">
                                 <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-[var(--t-gold)]" aria-hidden="true" />
                                 <span>
@@ -229,7 +240,7 @@ function Progress({ step }: { step: number }) {
     const steps = ['Siapkan', 'Isi di portal', 'Masukkan bukti di sini'];
 
     return (
-        <ol className="grid grid-cols-3 gap-2 sm:gap-3" aria-label="Tahapan">
+        <ol data-tour="rujukanwarga.tahapan" className="grid grid-cols-3 gap-2 sm:gap-3" aria-label="Tahapan">
             {steps.map((label, i) => {
                 const n = i + 1;
                 const state = n < step ? 'done' : n === step ? 'current' : 'next';
@@ -323,6 +334,7 @@ function ProofForm({
 
     return (
         <section
+            data-tour="rujukanwarga.bukti"
             className={cn(
                 'rounded-[24px] border p-6 sm:p-7',
                 highlight
@@ -371,7 +383,7 @@ function HelpForm({ token, askContact }: { token: string; askContact: boolean })
     };
 
     return (
-        <section className={cn(cardClass, 'p-6 sm:p-7')}>
+        <section data-tour="rujukanwarga.bantuan" className={cn(cardClass, 'p-6 sm:p-7')}>
             <button
                 type="button"
                 className="flex w-full items-center justify-between gap-3 text-left"
@@ -429,7 +441,10 @@ function HelpForm({ token, askContact }: { token: string; askContact: boolean })
 
 function DoneCard({ portal, rujukan }: Props) {
     return (
-        <div className="rounded-[24px] border border-[var(--tcd-success-border,#a7e3c7)] bg-[var(--tcd-surface,#fff)] p-6 sm:p-8">
+        <div
+            data-tour="rujukanwarga.selesai"
+            className="rounded-[24px] border border-[var(--tcd-success-border,#a7e3c7)] bg-[var(--tcd-surface,#fff)] p-6 sm:p-8"
+        >
             <div className="flex items-start gap-4">
                 <CheckCircle2 className="h-7 w-7 shrink-0 text-[var(--tcd-success,#0f6b48)]" aria-hidden="true" />
                 <div className="min-w-0">

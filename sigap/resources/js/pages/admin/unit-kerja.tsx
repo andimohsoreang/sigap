@@ -170,12 +170,12 @@ export default function UnitKerja({ units, levels, katalog, bawaan_peran: bawaan
             title="Unit Kerja"
             subtitle="Struktur unit Kementerian Transmigrasi. Pengaduan didisposisikan ke unit ini; unit bercakupan “Hanya tiket unitnya” hanya melihat tiket yang didisposisikan kepadanya."
             actions={
-                <Button className="h-10" onClick={() => openNew()}>
+                <Button data-tour="unit.baru" className="h-10" onClick={() => openNew()}>
                     <Plus className="h-4 w-4" aria-hidden="true" /> Unit baru
                 </Button>
             }
         >
-            <div className="mb-2 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div data-tour="unit.statistik" className="mb-2 grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <AdminStat label="Unit Eselon I" value={stats.eselon1} icon={Building2} />
                 <AdminStat label="Unit aktif" value={stats.total} tone="indigo" icon={Network} />
                 <AdminStat label="Petugas terhubung" value={stats.petugas} tone="green" icon={Users} />
@@ -186,7 +186,7 @@ export default function UnitKerja({ units, levels, katalog, bawaan_peran: bawaan
                 pindahkan petugasnya lebih dulu di Daftar Admin.
             </p>
 
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div data-tour="unit.cari" className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="relative w-full sm:max-w-sm">
                     <Search
                         className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--adm-text-3)]"
@@ -212,9 +212,17 @@ export default function UnitKerja({ units, levels, katalog, bawaan_peran: bawaan
                 </p>
             ) : (
                 <div className="space-y-4">
-                    {groups.map(({ root, rows }) => (
+                    {groups.map(({ root, rows }, i) => (
                         <section key={root.id} className="overflow-hidden rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
-                            <UnitRow unit={root} levelLabel={levelLabel} onEdit={openEdit} onAddChild={openNew} onAccess={openAkses} isRoot />
+                            <UnitRow
+                                unit={root}
+                                levelLabel={levelLabel}
+                                onEdit={openEdit}
+                                onAddChild={openNew}
+                                onAccess={openAkses}
+                                isRoot
+                                tur={i === 0}
+                            />
                             {rows.length > 0 && (
                                 <ul className="divide-y divide-[var(--adm-border)] border-t border-[var(--adm-border)]">
                                     {rows.map((u) => (
@@ -384,6 +392,7 @@ function UnitRow({
     onAddChild,
     onAccess,
     isRoot = false,
+    tur = false,
 }: {
     unit: Unit;
     levelLabel: (value: string) => string;
@@ -391,11 +400,14 @@ function UnitRow({
     onAddChild: (u: Unit) => void;
     onAccess: (u: Unit) => void;
     isRoot?: boolean;
+    /** Baris pertama di daftar: diberi penanda tur interaktif. */
+    tur?: boolean;
 }) {
     const [confirming, setConfirming] = useState(false);
 
     return (
         <div
+            data-tour={tur ? 'unit.baris' : undefined}
             className={cn(
                 'flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5',
                 isRoot && 'bg-[var(--adm-primary-soft)]',
@@ -425,7 +437,7 @@ function UnitRow({
             </div>
             <div className="flex items-center gap-2">
                 {!unit.is_active && <Pill tone="neutral">Nonaktif</Pill>}
-                <span className="text-xs whitespace-nowrap text-[var(--adm-text-2)] tabular-nums">
+                <span data-tour={tur ? 'unit.petugas' : undefined} className="text-xs whitespace-nowrap text-[var(--adm-text-2)] tabular-nums">
                     {unit.petugas === 0
                         ? 'Belum ada petugas'
                         : `${unit.petugas} petugas${unit.petugas > unit.petugas_aktif ? ` (${unit.petugas - unit.petugas_aktif} nonaktif)` : ''}`}
@@ -437,6 +449,7 @@ function UnitRow({
                         className="h-8 px-2.5 text-xs"
                         onClick={() => onAddChild(unit)}
                         aria-label={`Tambah sub-unit di bawah ${unit.name}`}
+                        data-tour={tur ? 'unit.sub-unit' : undefined}
                     >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Sub-unit
                     </Button>
@@ -447,6 +460,7 @@ function UnitRow({
                     className="h-8 px-2.5 text-xs"
                     onClick={() => onAccess(unit)}
                     aria-label={`Fitur bawaan ${unit.name}`}
+                    data-tour={tur ? 'unit.akses' : undefined}
                     title={
                         (unit.fitur ? `Fitur bawaan diatur: ${summarize(unit.fitur)}` : 'Fitur bawaan: mengikuti bawaan peran') +
                         (unit.cakupan_tiket === 'unit' ? ' · hanya tiket unitnya' : ' · semua tiket')
@@ -462,6 +476,7 @@ function UnitRow({
                     className="h-8 w-8 p-0"
                     onClick={() => onEdit(unit)}
                     aria-label={`Ubah ${unit.name}`}
+                    data-tour={tur ? 'unit.ubah' : undefined}
                     title="Ubah"
                 >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -490,6 +505,7 @@ function UnitRow({
                         className="h-8 w-8 p-0 text-[var(--adm-danger)]"
                         onClick={() => setConfirming(true)}
                         aria-label={`Hapus ${unit.name}`}
+                        data-tour={tur ? 'unit.hapus' : undefined}
                         title="Hapus"
                     >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

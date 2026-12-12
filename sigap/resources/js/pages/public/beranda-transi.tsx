@@ -299,18 +299,20 @@ function Hero({ aiEnabled }: { aiEnabled: boolean }) {
                         <button
                             type="button"
                             onClick={(e) => goToChat({ source: e.currentTarget })}
+                            data-tour="beranda.mulai-chat"
                             className="transi-lift font-heading flex h-14 items-center justify-center gap-2.5 rounded-full bg-[var(--t-gold)] px-[26px] text-[17px] font-bold text-[var(--t-deep)] shadow-[0_10px_30px_rgba(194,150,66,0.35)] hover:bg-[#d0a552] hover:shadow-[0_14px_34px_rgba(194,150,66,0.45)]"
                         >
                             <MessageCircle className="h-5 w-5" aria-hidden="true" /> Mulai chat dengan TARA
                         </button>
                         <Link
                             href="/lacak"
+                            data-tour="beranda.lacak"
                             className="transi-lift flex h-14 items-center justify-center gap-2.5 rounded-full border border-white/30 px-6 text-[17px] font-semibold text-white hover:border-white/60 hover:bg-white/[0.06]"
                         >
                             <Search className="h-5 w-5" aria-hidden="true" /> Lacak tiket
                         </Link>
                     </div>
-                    <p className="transi-rise text-[15px] text-[#b8c8d6]" style={delay(0.46)}>
+                    <p data-tour="beranda.formulir" className="transi-rise text-[15px] text-[#b8c8d6]" style={delay(0.46)}>
                         Lebih suka mengisi formulir?{' '}
                         <Link
                             href="/pengaduan/baru"
@@ -439,6 +441,7 @@ function JustType() {
                 <form
                     ref={formRef}
                     data-reveal="zoom"
+                    data-tour="beranda.tanya"
                     style={delay(0.16)}
                     onSubmit={submit}
                     className="flex h-16 w-full max-w-[860px] items-center gap-3 rounded-full border border-[var(--tcd-border-warm,#e3d9cf)] bg-[var(--tcd-surface,#fff)] pr-2 pl-2 shadow-[0_14px_36px_rgba(59,42,18,0.08)] transition-shadow focus-within:border-[var(--t-gold)] focus-within:shadow-[0_16px_40px_rgba(194,150,66,0.22)] sm:h-[72px] sm:gap-3.5 sm:pr-2.5 sm:pl-3.5"
@@ -488,7 +491,12 @@ function JustType() {
                         <ArrowUp className="h-5 w-5 sm:hidden" aria-hidden="true" />
                     </button>
                 </form>
-                <div data-reveal style={delay(0.24)} className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-2.5">
+                <div
+                    data-tour="beranda.contoh-tanya"
+                    data-reveal
+                    style={delay(0.24)}
+                    className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-2.5"
+                >
                     <span className="text-sm font-medium text-[var(--tcd-warm,#6b5a45)] sm:text-[15px]">
                         <span className="sm:hidden">Coba tanyakan:</span>
                         <span className="hidden sm:inline">Coba:</span>
@@ -562,7 +570,7 @@ function Journey() {
                     />
                 </div>
 
-                <ol className="flex flex-col">
+                <ol data-tour="beranda.alur" className="flex flex-col">
                     {STEPS.map((s, i) => {
                         const last = i === STEPS.length - 1;
                         return (
@@ -708,7 +716,11 @@ function BeritaSection({ all, items }: { all: string; items: BeritaResmi[] | nul
     };
 
     return (
-        <section aria-labelledby="berita-transmigrasi" className="overflow-x-clip bg-[var(--tcd-surface,#fff)] py-14 sm:py-24">
+        <section
+            data-tour="beranda.berita"
+            aria-labelledby="berita-transmigrasi"
+            className="overflow-x-clip bg-[var(--tcd-surface,#fff)] py-14 sm:py-24"
+        >
             <div className="mx-auto flex max-w-[1312px] flex-col gap-8 px-4 sm:px-6 lg:px-16">
                 <div className="flex items-end justify-between gap-8">
                     <div className="flex flex-col gap-3">
@@ -889,7 +901,7 @@ function Faq() {
                     </div>
                 </div>
 
-                <div className="flex flex-col gap-3 lg:pt-6">
+                <div data-tour="beranda.faq" className="flex flex-col gap-3 lg:pt-6">
                     {FAQS.map((f, i) => {
                         const open = openIndex === i;
                         return (
@@ -944,7 +956,7 @@ function Faq() {
                             </div>
                         );
                     })}
-                    <div data-reveal className="flex items-center gap-3.5 px-1 pt-4">
+                    <div data-tour="beranda.pedoman" data-reveal className="flex items-center gap-3.5 px-1 pt-4">
                         <FileText className="h-5 w-5 shrink-0 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
                         <span className="flex-1 text-[15px] text-[var(--tcd-text-2,#4a5a68)]">Maklumat Pelayanan dan Penilaian Contact Center</span>
                         <Link

@@ -95,7 +95,12 @@ function Masuk() {
 
     return (
         <div className="mx-auto flex max-w-[560px] flex-col gap-5 px-4 py-10 sm:px-6 lg:py-14">
-            <form onSubmit={submit} noValidate className={cn(cardClass, 'flex flex-col gap-5 p-6 shadow-[0_10px_30px_rgba(2,43,74,0.04)] sm:p-8')}>
+            <form
+                data-tour="wbspantau.masuk"
+                onSubmit={submit}
+                noValidate
+                className={cn(cardClass, 'flex flex-col gap-5 p-6 shadow-[0_10px_30px_rgba(2,43,74,0.04)] sm:p-8')}
+            >
                 <Field label="Nomor laporan" htmlFor="nomor" error={errors.nomor} hint="Diawali WBS, mis. WBS-261212-7KQ4MZ.">
                     <input
                         id="nomor"
@@ -137,7 +142,7 @@ function Masuk() {
                 </button>
             </form>
 
-            <p className="text-sm leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
+            <p data-tour="wbspantau.kode-hilang" className="text-sm leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
                 Kode akses tidak dapat dipulihkan. Bila kode hilang dan Anda memiliki informasi baru,{' '}
                 <Link href="/wbs" className="font-semibold text-[var(--tcd-link,var(--t-navy))] underline underline-offset-2 hover:no-underline">
                     buat laporan baru
@@ -165,7 +170,7 @@ function Detail({ laporan }: { laporan: Laporan }) {
                 aria-labelledby="status-laporan"
                 className={cn(cardClass, 'flex min-w-0 flex-col gap-6 p-6 shadow-[0_10px_30px_rgba(2,43,74,0.04)] sm:p-8')}
             >
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div data-tour="wbspantau.status" className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                         <p id="status-laporan" className="text-sm text-[var(--tcd-text-2,#5b6b7a)]">
                             Status laporan Anda
@@ -186,6 +191,7 @@ function Detail({ laporan }: { laporan: Laporan }) {
                 </div>
 
                 <ol
+                    data-tour="wbspantau.tahapan"
                     className="flex flex-col gap-3 rounded-2xl bg-[var(--tcd-muted,#f4f6f9)] px-5 py-4 sm:flex-row sm:flex-wrap sm:items-center"
                     aria-label="Tahapan penanganan"
                 >
@@ -251,7 +257,10 @@ function Detail({ laporan }: { laporan: Laporan }) {
                     ))}
                 </dl>
 
-                <div className="flex flex-col gap-3 border-t border-[var(--tcd-border,#e6ebf0)] pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <div
+                    data-tour="wbspantau.keluar"
+                    className="flex flex-col gap-3 border-t border-[var(--tcd-border,#e6ebf0)] pt-5 sm:flex-row sm:items-center sm:justify-between"
+                >
                     <p className="text-sm text-[var(--tcd-text-2,#4a5868)]">
                         Selesai melihat? Tekan Keluar, terutama bila Anda memakai perangkat bersama.
                     </p>
@@ -269,7 +278,11 @@ function Detail({ laporan }: { laporan: Laporan }) {
                 </div>
             </section>
 
-            <section aria-labelledby="riwayat" className={cn(cardClass, 'min-w-0 p-6 sm:p-7 lg:col-start-2 lg:row-span-2 lg:row-start-1')}>
+            <section
+                data-tour="wbspantau.riwayat"
+                aria-labelledby="riwayat"
+                className={cn(cardClass, 'min-w-0 p-6 sm:p-7 lg:col-start-2 lg:row-span-2 lg:row-start-1')}
+            >
                 <h2 id="riwayat" className="font-heading text-xl font-bold text-[var(--tcd-heading,var(--t-deep))]">
                     Riwayat dan pesan
                 </h2>
@@ -287,7 +300,7 @@ function Detail({ laporan }: { laporan: Laporan }) {
             {laporan.boleh_kirim ? (
                 <KirimPesan />
             ) : (
-                <section className={cn(cardClass, 'min-w-0 p-6 sm:p-8')}>
+                <section data-tour="wbspantau.ditutup" className={cn(cardClass, 'min-w-0 p-6 sm:p-8')}>
                     <h2 className="font-heading text-xl font-bold text-[var(--tcd-heading,var(--t-deep))]">Laporan sudah ditutup</h2>
                     <p className="mt-2 text-[15px] leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
                         Tambahan informasi tidak dapat lagi dikirim untuk laporan ini. Bila Anda memiliki informasi baru,{' '}
@@ -406,6 +419,7 @@ function KirimPesan() {
             onSubmit={submit}
             noValidate
             aria-labelledby="kirim-tambahan"
+            data-tour="wbspantau.pesan"
             className={cn(cardClass, 'flex min-w-0 flex-col gap-5 p-6 shadow-[0_10px_30px_rgba(2,43,74,0.04)] sm:p-8')}
         >
             <div>

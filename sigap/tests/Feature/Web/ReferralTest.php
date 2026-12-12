@@ -219,6 +219,13 @@ class ReferralTest extends TestCase
         // Tanpa Kelola, rujukan orang lain tidak terlihat dan tidak dapat dicatat.
         $this->actingAs($other)->post("/admin/rujukan/{$referral->code}/catatan", ['catatan' => 'Membantu menghubungi'])->assertForbidden();
 
+        // Admin tanpa akses Rujukan tidak bisa menjadi tujuan pengalihan dan tidak ada di daftar pilihan.
+        $tanpaAkses = User::factory()->admin(UserRole::AdminKawasan)->create(['region_id' => $regionId, 'fitur' => ['tiket' => 'kelola']]);
+        $this->actingAs($this->admin)->post("/admin/rujukan/{$referral->code}/alihkan", ['admin_id' => $tanpaAkses->id])->assertSessionHas('error');
+        $this->assertNotSame($tanpaAkses->id, $referral->fresh()->assigned_to);
+        $this->actingAs($this->admin)->get('/admin/rujukan')->assertInertia(fn ($page) => $page
+            ->where('admins', fn ($admins) => ! collect($admins)->pluck('id')->contains($tanpaAkses->id) && collect($admins)->pluck('id')->contains($colleague->id)));
+
         $this->actingAs($this->admin)->post("/admin/rujukan/{$referral->code}/alihkan", ['admin_id' => $colleague->id])->assertSessionHas('success');
         $this->assertSame($colleague->id, $referral->fresh()->assigned_to);
 

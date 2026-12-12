@@ -295,13 +295,16 @@ export function KantorAccordion({ offices, aside }: { offices: Kantor[]; aside?:
     return (
         <div className="grid items-start gap-6 lg:grid-cols-[300px_1fr]">
             <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-24">
-                <div className="rounded-[20px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-muted,#f2f5f8)] p-4">
+                <div
+                    data-tour="katalog.kantor-daftar"
+                    className="rounded-[20px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-muted,#f2f5f8)] p-4"
+                >
                     <KantorList offices={offices} selected={open} onSelect={pick} />
                 </div>
                 {aside}
             </div>
 
-            <ul className="flex min-w-0 flex-col gap-4">
+            <ul data-tour="katalog.kantor" className="flex min-w-0 flex-col gap-4">
                 {offices.map((k) => {
                     const expanded = k.kode === open;
                     const panelId = `kantor-${k.kode}`;

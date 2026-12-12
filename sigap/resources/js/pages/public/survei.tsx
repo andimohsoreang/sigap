@@ -130,7 +130,7 @@ export default function Survei({
                 </div>
 
                 <aside className="flex flex-col gap-5">
-                    <section className={cn(cardClass, 'p-6')}>
+                    <section data-tour="survei.tiket" className={cn(cardClass, 'p-6')}>
                         <h2 className="font-heading text-lg font-bold text-[var(--tcd-heading,var(--t-deep))]">Pengaduan yang dinilai</h2>
                         <dl className="mt-4 space-y-3 text-sm">
                             <Row label="Nomor tiket">
@@ -225,48 +225,55 @@ function SurveyForm({ tiket, kode, kuesioner }: Pick<Props, 'tiket' | 'kode' | '
                 </p>
             )}
 
-            <Section
-                step={1}
-                title="Penilaian penanganan pengaduan"
-                desc="Sembilan unsur Survei Kepuasan Masyarakat (Permenpan RB No. 14 Tahun 2017). Pilih satu jawaban untuk setiap pertanyaan."
-            >
-                {kuesioner.aspek.map((q, i) => (
-                    <Choices
-                        key={q.key}
-                        id={`jawaban-${q.key}`}
-                        number={i + 1}
-                        hint={`${q.kode} · ${q.aspek}`}
-                        question={q.pertanyaan}
-                        choices={q.pilihan}
-                        value={form.data.jawaban[q.key]}
-                        onChange={(v) => form.setData('jawaban', { ...form.data.jawaban, [q.key]: v })}
-                        error={errors[`jawaban.${q.key}`]}
-                    />
-                ))}
-            </Section>
+            <div data-tour="survei.unsur">
+                <Section
+                    step={1}
+                    title="Penilaian penanganan pengaduan"
+                    desc="Sembilan unsur Survei Kepuasan Masyarakat (Permenpan RB No. 14 Tahun 2017). Pilih satu jawaban untuk setiap pertanyaan."
+                >
+                    {kuesioner.aspek.map((q, i) => (
+                        <Choices
+                            key={q.key}
+                            id={`jawaban-${q.key}`}
+                            number={i + 1}
+                            hint={`${q.kode} · ${q.aspek}`}
+                            question={q.pertanyaan}
+                            choices={q.pilihan}
+                            value={form.data.jawaban[q.key]}
+                            onChange={(v) => form.setData('jawaban', { ...form.data.jawaban, [q.key]: v })}
+                            error={errors[`jawaban.${q.key}`]}
+                        />
+                    ))}
+                </Section>
+            </div>
 
             <Section step={2} title="Penilaian keseluruhan" desc="Bagaimana hasil penanganan pengaduan ini bagi Anda?">
-                <Choices
-                    id="keseluruhan"
-                    number={number(1)}
-                    question={kuesioner.keseluruhan.pertanyaan}
-                    choices={kuesioner.keseluruhan.pilihan}
-                    value={form.data.keseluruhan}
-                    onChange={(v) => form.setData('keseluruhan', v)}
-                    error={errors.keseluruhan}
-                />
-                <Choices
-                    id="teratasi"
-                    number={number(2)}
-                    question={kuesioner.teratasi.pertanyaan}
-                    choices={kuesioner.teratasi.pilihan}
-                    value={form.data.teratasi}
-                    onChange={(v) => form.setData('teratasi', v)}
-                    error={errors.teratasi}
-                    columns={3}
-                />
+                <div data-tour="survei.keseluruhan">
+                    <Choices
+                        id="keseluruhan"
+                        number={number(1)}
+                        question={kuesioner.keseluruhan.pertanyaan}
+                        choices={kuesioner.keseluruhan.pilihan}
+                        value={form.data.keseluruhan}
+                        onChange={(v) => form.setData('keseluruhan', v)}
+                        error={errors.keseluruhan}
+                    />
+                </div>
+                <div data-tour="survei.teratasi">
+                    <Choices
+                        id="teratasi"
+                        number={number(2)}
+                        question={kuesioner.teratasi.pertanyaan}
+                        choices={kuesioner.teratasi.pilihan}
+                        value={form.data.teratasi}
+                        onChange={(v) => form.setData('teratasi', v)}
+                        error={errors.teratasi}
+                        columns={3}
+                    />
+                </div>
                 {unresolved && (
                     <label
+                        data-tour="survei.tinjau-ulang"
                         className={cn(
                             'flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] p-4 transition-colors has-[input:focus-visible]:ring-4 has-[input:focus-visible]:ring-[#003d68]/15',
                             form.data.tinjau_ulang
@@ -302,50 +309,57 @@ function SurveyForm({ tiket, kode, kuesioner }: Pick<Props, 'tiket' | 'kode' | '
                 />
             </Section>
 
-            <Section step={3} title="Masukan terbuka" desc="Opsional. Ceritakan dengan bahasa Anda sendiri.">
-                {kuesioner.terbuka.map((q, i) => {
-                    const field = OPEN_FIELD[q.key];
-
-                    return (
-                        <Field key={q.key} label={`${number(4 + i)}. ${q.pertanyaan}`} htmlFor={field} error={errors[field]}>
-                            <textarea
-                                id={field}
-                                value={form.data[field]}
-                                onChange={(e) => form.setData(field, e.target.value)}
-                                maxLength={1000}
-                                className={cn(textareaClass, 'min-h-[110px]')}
-                            />
-                        </Field>
-                    );
-                })}
-            </Section>
-
-            <Section step={4} title="Tentang Anda" desc="Opsional, boleh dikosongkan. Dipakai untuk analisis survei kepuasan masyarakat.">
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    {kuesioner.profil.map((p) => {
-                        const field = PROFILE_FIELD[p.key];
+            <div data-tour="survei.masukan">
+                <Section step={3} title="Masukan terbuka" desc="Opsional. Ceritakan dengan bahasa Anda sendiri.">
+                    {kuesioner.terbuka.map((q, i) => {
+                        const field = OPEN_FIELD[q.key];
 
                         return (
-                            <Field key={p.key} label={p.label} htmlFor={field} error={errors[field]}>
-                                <Select value={form.data[field] || undefined} onValueChange={(v) => form.setData(field, v)}>
-                                    <SelectTrigger id={field} className={triggerClass} aria-label={p.label}>
-                                        <SelectValue placeholder="Pilih (opsional)" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {p.pilihan.map((c) => (
-                                            <SelectItem key={c.value} value={c.value}>
-                                                {c.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                            <Field key={q.key} label={`${number(4 + i)}. ${q.pertanyaan}`} htmlFor={field} error={errors[field]}>
+                                <textarea
+                                    id={field}
+                                    value={form.data[field]}
+                                    onChange={(e) => form.setData(field, e.target.value)}
+                                    maxLength={1000}
+                                    className={cn(textareaClass, 'min-h-[110px]')}
+                                />
                             </Field>
                         );
                     })}
-                </div>
-            </Section>
+                </Section>
+            </div>
 
-            <section className="flex flex-col gap-4 rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-cream,#f7f3ee)] p-6 sm:p-8">
+            <div data-tour="survei.profil">
+                <Section step={4} title="Tentang Anda" desc="Opsional, boleh dikosongkan. Dipakai untuk analisis survei kepuasan masyarakat.">
+                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                        {kuesioner.profil.map((p) => {
+                            const field = PROFILE_FIELD[p.key];
+
+                            return (
+                                <Field key={p.key} label={p.label} htmlFor={field} error={errors[field]}>
+                                    <Select value={form.data[field] || undefined} onValueChange={(v) => form.setData(field, v)}>
+                                        <SelectTrigger id={field} className={triggerClass} aria-label={p.label}>
+                                            <SelectValue placeholder="Pilih (opsional)" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {p.pilihan.map((c) => (
+                                                <SelectItem key={c.value} value={c.value}>
+                                                    {c.label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </Field>
+                            );
+                        })}
+                    </div>
+                </Section>
+            </div>
+
+            <section
+                data-tour="survei.kirim"
+                className="flex flex-col gap-4 rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-cream,#f7f3ee)] p-6 sm:p-8"
+            >
                 <RecaptchaNotice enabled={recaptcha.enabled} error={recaptcha.error ?? form.errors.recaptcha_token} />
                 <div>
                     <SubmitButton busy={form.processing || recaptcha.verifying} icon={Send}>
@@ -431,7 +445,7 @@ function Notice({
     action?: { href: string; label: string };
 }) {
     return (
-        <section className={cn(cardClass, 'flex flex-col gap-4 p-6 sm:flex-row sm:items-start sm:p-8')}>
+        <section data-tour="survei.pemberitahuan" className={cn(cardClass, 'flex flex-col gap-4 p-6 sm:flex-row sm:items-start sm:p-8')}>
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--tcd-info-soft,#e8f1fa)] text-[var(--tcd-link,var(--t-navy))]">
                 <Icon className="h-6 w-6" aria-hidden="true" />
             </span>

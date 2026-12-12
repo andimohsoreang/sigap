@@ -52,6 +52,7 @@ export default function SebaranWilayah({ rows, tanpa_provinsi: tanpaProvinsi, to
                     onValueChange={(v) => router.get('/admin/kawasan', { periode: v }, { preserveScroll: true, preserveState: true })}
                 >
                     <SelectTrigger
+                        data-tour="wilayah.periode"
                         className="h-10 w-auto min-w-[168px] gap-2 bg-[var(--acd-surface,#fff)] font-medium"
                         aria-label={`Periode: ${periode.label}`}
                     >
@@ -71,26 +72,38 @@ export default function SebaranWilayah({ rows, tanpa_provinsi: tanpaProvinsi, to
         >
             <div className="space-y-4">
                 {!canTiket && (
-                    <p className="rounded-lg border border-[var(--adm-warning)]/30 bg-[var(--adm-warning-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
+                    <p
+                        data-tour="wilayah.tanpa-akses-tiket"
+                        className="rounded-lg border border-[var(--adm-warning)]/30 bg-[var(--adm-warning-soft)] px-4 py-3 text-sm text-[var(--adm-text)]"
+                    >
                         Anda belum punya akses tiket, jadi jumlah pengaduan per provinsi tidak bisa ditampilkan. Minta Super Admin menambahkan akses
                         Manajemen Tiket.
                     </p>
                 )}
 
-                <p className="flex items-start gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
+                <p
+                    data-tour="wilayah.info"
+                    className="flex items-start gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]"
+                >
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--adm-info)]" aria-hidden="true" />
                     Provinsi dipilih warga saat bertanya ke TARA, mengisi formulir, atau oleh petugas di Input Manual. Lokasi adalah teks bebas yang
                     ditulis pelapor (kabupaten, kawasan, atau desa).
                 </p>
 
                 {rows.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-[var(--adm-border-strong)] bg-[var(--acd-surface,#fff)] p-10 text-center text-sm text-[var(--adm-text-2)]">
+                    <div
+                        data-tour="wilayah.kosong"
+                        className="rounded-xl border border-dashed border-[var(--adm-border-strong)] bg-[var(--acd-surface,#fff)] p-10 text-center text-sm text-[var(--adm-text-2)]"
+                    >
                         {periode.value === 'semua'
                             ? 'Belum ada pengaduan yang mencantumkan provinsi.'
                             : `Belum ada pengaduan yang mencantumkan provinsi pada ${periode.label}.`}
                     </div>
                 ) : (
-                    <div className="overflow-hidden rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
+                    <div
+                        data-tour="wilayah.tabel"
+                        className="overflow-hidden rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]"
+                    >
                         <table className="w-full text-sm">
                             <thead className="bg-[var(--adm-surface-2)] text-xs tracking-[0.06em] text-[var(--adm-text-3)] uppercase">
                                 <tr>
@@ -105,8 +118,12 @@ export default function SebaranWilayah({ rows, tanpa_provinsi: tanpaProvinsi, to
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[var(--adm-border)]">
-                                {rows.map((r) => (
-                                    <tr key={r.provinsi} className="group hover:bg-[var(--adm-surface-2)]">
+                                {rows.map((r, i) => (
+                                    <tr
+                                        key={r.provinsi}
+                                        data-tour={i === 0 ? 'wilayah.baris-pertama' : undefined}
+                                        className="group hover:bg-[var(--adm-surface-2)]"
+                                    >
                                         <td className="px-4 py-3">
                                             {canTiket ? (
                                                 <Link
@@ -178,7 +195,7 @@ export default function SebaranWilayah({ rows, tanpa_provinsi: tanpaProvinsi, to
                 )}
 
                 {tanpaProvinsi > 0 && (
-                    <p className="text-xs text-[var(--adm-text-2)]">
+                    <p data-tour="wilayah.tanpa-provinsi" className="text-xs text-[var(--adm-text-2)]">
                         {nf(tanpaProvinsi)} pengaduan belum mencantumkan provinsi dan tidak masuk daftar ini.
                     </p>
                 )}

@@ -116,6 +116,8 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
     const roleLabel = (value: string | null) => roles.find((r) => r.value === value)?.label ?? value ?? '—';
     const active = admins.filter((a) => a.status === 'Aktif').length;
     const noEmail = admins.filter((a) => !a.email).length;
+    // Baris yang diberi penanda tur: Admin Kawasan pertama selain akun sendiri (menu tindakannya lengkap).
+    const turId = (admins.find((a) => !a.saya && a.akses.sumber !== 'semua') ?? admins[0])?.id;
 
     const close = () => {
         setOpen(false);
@@ -150,13 +152,21 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
             accessorKey: 'email',
             header: 'Email Notifikasi',
             enableSorting: false,
-            cell: ({ row }) => <EmailCell admin={row.original} />,
+            cell: ({ row }) => (
+                <div data-tour={row.original.id === turId ? 'admins.email' : undefined}>
+                    <EmailCell admin={row.original} />
+                </div>
+            ),
         },
         {
             accessorKey: 'unit',
             header: 'Unit Kerja',
             enableSorting: false,
-            cell: ({ row }) => <UnitCell admin={row.original} units={units} />,
+            cell: ({ row }) => (
+                <div data-tour={row.original.id === turId ? 'admins.unit' : undefined}>
+                    <UnitCell admin={row.original} units={units} />
+                </div>
+            ),
         },
         {
             accessorKey: 'role_value',
@@ -178,9 +188,20 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
             meta: { label: 'Hak akses' },
             cell: ({ row }) => {
                 const a = row.original;
-                if (a.akses.sumber === 'semua') return <span className="text-sm text-[var(--adm-text-2)]">Semua fitur</span>;
+                if (a.akses.sumber === 'semua')
+                    return (
+                        <span data-tour={a.id === turId ? 'admins.akses' : undefined} className="text-sm text-[var(--adm-text-2)]">
+                            Semua fitur
+                        </span>
+                    );
                 return (
-                    <button type="button" onClick={() => openAkses(a)} className="group text-left" aria-label={`Atur hak akses ${a.nama}`}>
+                    <button
+                        type="button"
+                        onClick={() => openAkses(a)}
+                        data-tour={a.id === turId ? 'admins.akses' : undefined}
+                        className="group text-left"
+                        aria-label={`Atur hak akses ${a.nama}`}
+                    >
                         <span className="block text-sm font-medium text-[var(--adm-text)] group-hover:text-[var(--acd-link,var(--adm-primary))] group-hover:underline">
                             {SOURCE_LABEL[a.akses.sumber ?? ''] ?? '—'}
                         </span>
@@ -203,7 +224,13 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
                     <div className="flex justify-end">
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button size="sm" variant="outline" className="h-8 w-8 p-0" aria-label={`Tindakan untuk ${a.nama}`}>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 w-8 p-0"
+                                    aria-label={`Tindakan untuk ${a.nama}`}
+                                    data-tour={a.id === turId ? 'admins.aksi' : undefined}
+                                >
                                     <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                                 </Button>
                             </DropdownMenuTrigger>
@@ -338,7 +365,7 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
             title="Daftar Admin"
             subtitle={`${admins.length} akun petugas · ${active} aktif${noEmail ? ` · ${noEmail} belum punya email notifikasi` : ''}.`}
             actions={
-                <Button className="h-10" onClick={() => setOpen(true)}>
+                <Button data-tour="admins.tambah" className="h-10" onClick={() => setOpen(true)}>
                     <UserPlus className="h-4 w-4" aria-hidden="true" /> Tambah admin
                 </Button>
             }
@@ -410,28 +437,30 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
                 </DialogContent>
             </Dialog>
 
-            <DataTable<Admin>
-                columns={columns}
-                data={admins}
-                searchPlaceholder="Cari nama atau NIP…"
-                itemLabel="petugas"
-                emptyMessage="Belum ada petugas."
-                filters={[
-                    {
-                        columnId: 'role_value',
-                        placeholder: 'Semua Peran',
-                        options: roles.map((r) => ({ value: r.value, label: r.label })),
-                    },
-                    {
-                        columnId: 'status',
-                        placeholder: 'Semua Status',
-                        options: [
-                            { value: 'Aktif', label: 'Aktif' },
-                            { value: 'Nonaktif', label: 'Nonaktif' },
-                        ],
-                    },
-                ]}
-            />
+            <div data-tour="admins.tabel">
+                <DataTable<Admin>
+                    columns={columns}
+                    data={admins}
+                    searchPlaceholder="Cari nama atau NIP…"
+                    itemLabel="petugas"
+                    emptyMessage="Belum ada petugas."
+                    filters={[
+                        {
+                            columnId: 'role_value',
+                            placeholder: 'Semua Peran',
+                            options: roles.map((r) => ({ value: r.value, label: r.label })),
+                        },
+                        {
+                            columnId: 'status',
+                            placeholder: 'Semua Status',
+                            options: [
+                                { value: 'Aktif', label: 'Aktif' },
+                                { value: 'Nonaktif', label: 'Nonaktif' },
+                            ],
+                        },
+                    ]}
+                />
+            </div>
 
             <AccessSheet
                 open={aksesFor !== null}

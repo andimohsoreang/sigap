@@ -90,7 +90,11 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
             header: 'Tiket',
             meta: { label: 'Tiket', mobile: 'title', className: 'w-[34%] max-w-0 whitespace-normal' },
             cell: ({ row }) => (
-                <Link href={`/admin/tiket/${row.original.nomor}`} className="group block min-w-0">
+                <Link
+                    href={`/admin/tiket/${row.original.nomor}`}
+                    className="group block min-w-0"
+                    data-tour={row.index === 0 ? 'tiket.baris-pertama' : undefined}
+                >
                     <span className="block font-mono text-[12.5px] font-semibold text-[var(--acd-link,var(--adm-primary))] group-hover:underline">
                         {row.original.nomor}
                     </span>
@@ -127,6 +131,7 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
                 const d = slaDeadline(row.original.tenggat_sla, OPEN_STATUSES.includes(row.original.status));
                 return (
                     <span
+                        data-tour={row.index === 0 ? 'tiket.sla-pertama' : undefined}
                         className={cn(
                             'inline-flex items-center gap-1 text-[13px] whitespace-nowrap tabular-nums',
                             d.tone === 'late' && 'font-semibold text-[var(--adm-danger)]',
@@ -153,7 +158,7 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
             header: 'Petugas',
             meta: { disableSorting: true },
             cell: ({ row }) => (
-                <span className="block">
+                <span className="block" data-tour={row.index === 0 ? 'tiket.petugas-pertama' : undefined}>
                     {row.original.petugas ?? <span className="text-xs font-medium whitespace-nowrap text-[var(--adm-warning)]">Belum ada</span>}
                     {row.original.unit_penangan && (
                         <span className="block text-xs whitespace-nowrap text-[var(--adm-text-3)]">{row.original.unit_penangan}</span>
@@ -188,14 +193,14 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
             actions={
                 can('input_manual', 'kelola') ? (
                     <Button asChild className="h-10">
-                        <Link href="/admin/input-manual">
+                        <Link href="/admin/input-manual" data-tour="tiket.input-manual">
                             <FilePenLine className="h-4 w-4" aria-hidden="true" /> Input manual
                         </Link>
                     </Button>
                 ) : undefined
             }
         >
-            <nav aria-label="Tampilan tiket" className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1">
+            <nav aria-label="Tampilan tiket" data-tour="tiket.tabs" className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1">
                 {tabs.map((t) => {
                     const active = activeTab === t.key;
                     const n = counts[t.key] ?? 0;
@@ -205,6 +210,23 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
                             href={tabUrl(t.params)}
                             preserveScroll
                             aria-current={active ? 'page' : undefined}
+                            data-tour={
+                                t.key === 'perlu_diterima'
+                                    ? 'tiket.tab-perlu-diterima'
+                                    : t.key === 'ews'
+                                      ? 'tiket.tab-lewat-sla'
+                                      : t.key === 'belum_disposisi'
+                                        ? 'tiket.tab-belum-disposisi'
+                                        : t.key === 'dikembalikan'
+                                          ? 'tiket.tab-dikembalikan'
+                                          : t.key === 'disposisi_lewat'
+                                            ? 'tiket.tab-disposisi-lewat'
+                                            : t.key === 'belum'
+                                              ? 'tiket.tab-belum-ditugaskan'
+                                              : t.key === 'tinjau'
+                                                ? 'tiket.tab-tinjau'
+                                                : undefined
+                            }
                             className={cn(
                                 'flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-[13.5px] font-medium transition-colors',
                                 active
@@ -231,7 +253,7 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
             </nav>
 
             {chips.length > 0 && (
-                <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+                <div data-tour="tiket.saringan-aktif" className="mb-4 flex flex-wrap items-center gap-2 text-sm">
                     <span className="text-[var(--adm-text-3)]">Disaring:</span>
                     {chips.map((c) => (
                         <Link
@@ -252,31 +274,33 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
                 </div>
             )}
 
-            <DataTable<TicketRow>
-                columns={columns}
-                data={tickets.data}
-                searchPlaceholder="Cari nomor atau judul…"
-                itemLabel="tiket"
-                emptyMessage="Tidak ada tiket di tampilan ini."
-                rowClassName={(r) => (r.overdue ? 'bg-[var(--adm-danger-soft)]/40' : undefined)}
-                filters={[
-                    {
-                        columnId: 'impact',
-                        placeholder: 'Semua dampak',
-                        options: Object.entries(impacts).map(([value, label]) => ({ value, label })),
-                    },
-                    {
-                        columnId: 'provinsi',
-                        placeholder: 'Semua provinsi',
-                        options: PROVINCE_OPTIONS.map((p) => ({ value: p, label: p })),
-                    },
-                ]}
-                serverSide={{
-                    url: '/admin/tiket',
-                    meta: tickets.meta,
-                    currentValues: filters,
-                }}
-            />
+            <div data-tour="tiket.tabel">
+                <DataTable<TicketRow>
+                    columns={columns}
+                    data={tickets.data}
+                    searchPlaceholder="Cari nomor atau judul…"
+                    itemLabel="tiket"
+                    emptyMessage="Tidak ada tiket di tampilan ini."
+                    rowClassName={(r) => (r.overdue ? 'bg-[var(--adm-danger-soft)]/40' : undefined)}
+                    filters={[
+                        {
+                            columnId: 'impact',
+                            placeholder: 'Semua dampak',
+                            options: Object.entries(impacts).map(([value, label]) => ({ value, label })),
+                        },
+                        {
+                            columnId: 'provinsi',
+                            placeholder: 'Semua provinsi',
+                            options: PROVINCE_OPTIONS.map((p) => ({ value: p, label: p })),
+                        },
+                    ]}
+                    serverSide={{
+                        url: '/admin/tiket',
+                        meta: tickets.meta,
+                        currentValues: filters,
+                    }}
+                />
+            </div>
         </AdminLayout>
     );
 }

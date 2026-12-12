@@ -114,7 +114,7 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                 </Button>
             }
         >
-            <ol aria-label="Langkah" className="mb-6 flex flex-wrap gap-2 text-xs font-semibold">
+            <ol data-tour="dokumen.langkah" aria-label="Langkah" className="mb-6 flex flex-wrap gap-2 text-xs font-semibold">
                 {STEPS.map((label, i) => (
                     <li
                         key={label}
@@ -147,7 +147,7 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                 {/* Kiri: unggah + daftar dokumen */}
                 <div className="space-y-6">
                     {canEdit && (
-                        <Card className="border-gray-200">
+                        <Card data-tour="dokumen.unggah" className="border-gray-200">
                             <CardHeader className="border-b border-gray-100 pb-3">
                                 <CardTitle className="flex items-center gap-2 text-sm font-bold text-gray-800">
                                     <Upload className="text-brand-light h-4 w-4" /> Unggah PDF/DOCX resmi
@@ -177,7 +177,7 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                         </Card>
                     )}
 
-                    <Card className="border-gray-200">
+                    <Card data-tour="dokumen.daftar" className="border-gray-200">
                         <CardHeader className="border-b border-gray-100 pb-3">
                             <CardTitle className="text-sm font-bold text-gray-800">Dokumen terunggah</CardTitle>
                         </CardHeader>
@@ -225,7 +225,10 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                         </Card>
                     ) : (
                         <>
-                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-4">
+                            <div
+                                data-tour="dokumen.terpilih"
+                                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-4"
+                            >
                                 <div className="flex min-w-0 items-center gap-3">
                                     <span className="flex h-12 w-10 shrink-0 items-end justify-center rounded bg-rose-100 pb-1.5 text-[10px] font-extrabold text-rose-700">
                                         {selected.nama.toLowerCase().endsWith('.docx') ? 'DOCX' : 'PDF'}
@@ -283,7 +286,7 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                             )}
 
                             {selected.status === 'gagal' && (
-                                <Card className="border-rose-200 bg-rose-50">
+                                <Card data-tour="dokumen.gagal" className="border-rose-200 bg-rose-50">
                                     <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-rose-800">
                                         <span className="flex items-center gap-2">
                                             <AlertTriangle className="h-4 w-4" /> {selected.error ?? 'Dokumen gagal diproses.'}
@@ -302,7 +305,10 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                             )}
 
                             {selected.sumber && !selected.sumber.disetujui && selected.status !== 'diproses' && (
-                                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                                <p
+                                    data-tour="dokumen.menunggu-persetujuan"
+                                    className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+                                >
                                     Kutipan dokumen ini menunggu persetujuan peninjau dan belum dipakai asisten AI.
                                     <Link
                                         href={`/admin/pengetahuan/sumber?sumber=${selected.sumber.id}`}
@@ -314,7 +320,7 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                             )}
 
                             {selected.status === 'siap' && selected.error && (
-                                <Card className="border-amber-200 bg-amber-50">
+                                <Card data-tour="dokumen.galat-ai" className="border-amber-200 bg-amber-50">
                                     <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-amber-900">
                                         <span className="flex items-center gap-2">
                                             <AlertTriangle className="h-4 w-4 shrink-0" /> {selected.error}
@@ -346,9 +352,10 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                                         </Card>
                                     )}
 
-                                    {drafts.map((d) => (
+                                    {drafts.map((d, i) => (
                                         <article
                                             key={d.id}
+                                            data-tour={i === 0 ? 'dokumen.usulan-pertama' : undefined}
                                             className={cn(
                                                 'flex gap-3 rounded-xl border bg-[var(--acd-surface,#fff)] p-4',
                                                 d.pilih && !d.tersimpan ? 'border-brand-light border-2' : 'border-gray-200',
@@ -410,7 +417,10 @@ export default function PengetahuanDokumen({ documents, selected, can_delete: ca
                                     ))}
 
                                     {canEdit && drafts.length > 0 && (
-                                        <div className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-4 shadow-lg">
+                                        <div
+                                            data-tour="dokumen.simpan"
+                                            className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-4 shadow-lg"
+                                        >
                                             <span className="text-sm text-gray-600">
                                                 <b className="text-gray-900">
                                                     {chosen.length} dari {drafts.filter((d) => !d.tersimpan).length}

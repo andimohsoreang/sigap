@@ -95,7 +95,7 @@ export default function Masuk({ status, canResetPassword }: { status?: string | 
                             <FlashNotice wrapperClassName="mt-6" />
 
                             <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
-                                <div className="flex flex-col gap-2">
+                                <div data-tour="masuk.identitas" className="flex flex-col gap-2">
                                     <label htmlFor="identifier" className="text-sm font-semibold text-[var(--tcd-heading,var(--t-deep))]">
                                         NIK / Username
                                     </label>
@@ -120,7 +120,7 @@ export default function Masuk({ status, canResetPassword }: { status?: string | 
                                     )}
                                 </div>
 
-                                <div className="flex flex-col gap-2">
+                                <div data-tour="masuk.sandi" className="flex flex-col gap-2">
                                     <div className="flex items-center justify-between gap-3">
                                         <label htmlFor="password" className="text-sm font-semibold text-[var(--tcd-heading,var(--t-deep))]">
                                             Kata Sandi
@@ -166,6 +166,7 @@ export default function Masuk({ status, canResetPassword }: { status?: string | 
 
                                 <label
                                     htmlFor="remember"
+                                    data-tour="masuk.ingat"
                                     className="flex w-fit cursor-pointer items-center gap-2.5 text-sm text-[var(--tcd-text-2,#4a5868)]"
                                 >
                                     <input
@@ -181,6 +182,7 @@ export default function Masuk({ status, canResetPassword }: { status?: string | 
                                 <button
                                     type="submit"
                                     disabled={processing}
+                                    data-tour="masuk.tombol"
                                     className="transi-lift font-heading mt-1 flex h-[52px] items-center justify-center gap-2.5 rounded-full bg-[var(--t-deep)] text-[16px] font-bold text-white hover:bg-[var(--tcd-primary,var(--t-navy))] disabled:opacity-70"
                                 >
                                     {processing ? (
@@ -192,7 +194,10 @@ export default function Masuk({ status, canResetPassword }: { status?: string | 
                                 </button>
                             </form>
 
-                            <div className="mt-8 flex flex-col gap-3 border-t border-[var(--tcd-border,#eceff3)] pt-6 text-sm text-[var(--tcd-text-2,#5b6875)]">
+                            <div
+                                data-tour="masuk.lainnya"
+                                className="mt-8 flex flex-col gap-3 border-t border-[var(--tcd-border,#eceff3)] pt-6 text-sm text-[var(--tcd-text-2,#5b6875)]"
+                            >
                                 <p>
                                     Warga belum punya akun?{' '}
                                     <Link href="/daftar" className="font-semibold text-[var(--tcd-link,var(--t-navy))] hover:underline">

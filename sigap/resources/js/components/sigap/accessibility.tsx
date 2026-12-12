@@ -170,6 +170,7 @@ export function AccessibilityMenu() {
                 aria-expanded={open}
                 aria-controls="panel-aksesibilitas"
                 title="Aksesibilitas"
+                data-tour="publik.aksesibilitas"
                 className={cn(
                     // Ponsel: tombol bulat kiri bawah (TARA di kanan bawah); layar lebar: tab di tepi kiri.
                     'a11y-panel fixed bottom-4 left-3 z-[95] h-12 w-12 items-center justify-center rounded-full bg-[var(--tcd-primary,var(--t-navy))] text-white shadow-[0_8px_24px_rgba(2,43,74,0.28)] transition-[width,background-color] hover:bg-[var(--tcd-primary-hover,#00508a)] sm:top-[38%] sm:bottom-auto sm:left-0 sm:w-11 sm:rounded-none sm:rounded-r-2xl sm:hover:w-12',

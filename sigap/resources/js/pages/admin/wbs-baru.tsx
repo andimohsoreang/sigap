@@ -189,7 +189,7 @@ export default function WbsBaru({ jenis, units, provinsi, status_pelapor: status
         >
             <form onSubmit={submit} className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
                 <div className="min-w-0 space-y-6">
-                    <Step no={1} title="Sumber laporan" hint="Lewat apa laporan ini diterima?">
+                    <Step no={1} title="Sumber laporan" hint="Lewat apa laporan ini diterima?" data-tour="wbsbaru.sumber">
                         <fieldset className="@container">
                             <legend className="sr-only">Sumber laporan</legend>
                             <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3">
@@ -214,7 +214,7 @@ export default function WbsBaru({ jenis, units, provinsi, status_pelapor: status
                         <FieldError message={err.sumber} />
                     </Step>
 
-                    <Step no={2} title="Apa yang dilaporkan" hint="Jenis pelanggaran dan judul singkat.">
+                    <Step no={2} title="Apa yang dilaporkan" hint="Jenis pelanggaran dan judul singkat." data-tour="wbsbaru.apa">
                         <div className="grid grid-cols-1 gap-4">
                             <Field label="Jenis pelanggaran" required error={err.jenis_pelanggaran}>
                                 <Select value={data.jenis_pelanggaran} onValueChange={(v) => setData('jenis_pelanggaran', v)}>
@@ -246,7 +246,7 @@ export default function WbsBaru({ jenis, units, provinsi, status_pelapor: status
                         </div>
                     </Step>
 
-                    <Step no={3} title="Siapa yang dilaporkan" hint="Isi sejauh yang diketahui pelapor.">
+                    <Step no={3} title="Siapa yang dilaporkan" hint="Isi sejauh yang diketahui pelapor." data-tour="wbsbaru.terlapor">
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <Field
                                 label="Nama pihak yang dilaporkan"
@@ -290,7 +290,7 @@ export default function WbsBaru({ jenis, units, provinsi, status_pelapor: status
                         </div>
                     </Step>
 
-                    <Step no={4} title="Kejadian" hint="Semakin rinci, semakin mudah laporan ditelaah.">
+                    <Step no={4} title="Kejadian" hint="Semakin rinci, semakin mudah laporan ditelaah." data-tour="wbsbaru.kejadian">
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <Field
                                 label="Uraian kejadian"
@@ -407,7 +407,7 @@ export default function WbsBaru({ jenis, units, provinsi, status_pelapor: status
                         </div>
                     </Step>
 
-                    <Step no={5} title="Bukti" hint="Tidak wajib. Pindai atau foto dokumen yang diserahkan pelapor.">
+                    <Step no={5} title="Bukti" hint="Tidak wajib. Pindai atau foto dokumen yang diserahkan pelapor." data-tour="wbsbaru.bukti">
                         <p id="wbs-bukti-label" className="mb-2 text-[13px] font-semibold text-[var(--adm-text)]">
                             Berkas bukti
                         </p>
@@ -490,7 +490,12 @@ export default function WbsBaru({ jenis, units, provinsi, status_pelapor: status
                         </Field>
                     </Step>
 
-                    <Step no={6} title="Identitas pelapor" hint="Tanyakan dulu: pelapor boleh melapor dengan atau tanpa identitas.">
+                    <Step
+                        no={6}
+                        title="Identitas pelapor"
+                        hint="Tanyakan dulu: pelapor boleh melapor dengan atau tanpa identitas."
+                        data-tour="wbsbaru.identitas"
+                    >
                         <fieldset>
                             <legend className="mb-2 text-[13px] font-semibold text-[var(--adm-text)]">
                                 Cara melapor <span className="text-[var(--adm-danger)]">*</span>
@@ -597,7 +602,10 @@ export default function WbsBaru({ jenis, units, provinsi, status_pelapor: status
                 </div>
 
                 {/* Kelengkapan & simpan: menempel di layar lebar. */}
-                <aside className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] p-5 lg:sticky lg:top-[88px]">
+                <aside
+                    data-tour="wbsbaru.kelengkapan"
+                    className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] p-5 lg:sticky lg:top-[88px]"
+                >
                     <h2 className="text-[15px] font-semibold text-[var(--adm-text)]">Kelengkapan</h2>
                     <ul className="mt-3 space-y-1.5 text-sm">
                         {checklist.map((c) => (
@@ -626,7 +634,13 @@ export default function WbsBaru({ jenis, units, provinsi, status_pelapor: status
                         Setelah disimpan, nomor laporan dan kode akses tampil satu kali untuk Anda berikan kepada pelapor.
                     </p>
 
-                    <Button type="submit" disabled={processing || missing > 0} aria-describedby="wbs-kelengkapan-status" className="mt-5 h-11 w-full">
+                    <Button
+                        type="submit"
+                        disabled={processing || missing > 0}
+                        aria-describedby="wbs-kelengkapan-status"
+                        className="mt-5 h-11 w-full"
+                        data-tour="wbsbaru.simpan"
+                    >
                         {processing ? (
                             <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
                         ) : (
@@ -647,9 +661,9 @@ export default function WbsBaru({ jenis, units, provinsi, status_pelapor: status
     );
 }
 
-function Step({ no, title, hint, children }: { no: number; title: string; hint: string; children: ReactNode }) {
+function Step({ no, title, hint, children, ...rest }: { no: number; title: string; hint: string; children: ReactNode; 'data-tour'?: string }) {
     return (
-        <section className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
+        <section {...rest} className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
             <header className="flex items-start gap-3 border-b border-[var(--adm-border)] px-5 py-4">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--adm-primary)] text-sm font-semibold text-white">
                     {no}

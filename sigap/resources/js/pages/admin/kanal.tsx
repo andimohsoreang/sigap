@@ -183,7 +183,7 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
             subtitle={`${channels.length} kanal terdaftar · ${integrations.length} integrasi nasional (uji coba)${failed ? ` · ${failed} sinkronisasi gagal` : ''}.`}
             actions={
                 can_edit ? (
-                    <Button className="h-10" onClick={() => setOpen(true)}>
+                    <Button data-tour="kanal.tambah" className="h-10" onClick={() => setOpen(true)}>
                         <Plus className="h-4 w-4" aria-hidden="true" /> Tambah kanal
                     </Button>
                 ) : undefined
@@ -191,7 +191,10 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
         >
             {/* Penambahan kanal & sinkronisasi butuh fitur Manajemen Kanal tingkat Kelola. */}
             {!can_edit && (
-                <p className="mb-6 flex items-start gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
+                <p
+                    data-tour="kanal.info-lihat"
+                    className="mb-6 flex items-start gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]"
+                >
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--adm-info)]" aria-hidden="true" />
                     Anda dapat melihat kanal. Penambahan kanal dan sinkronisasi integrasi nasional butuh akses Kelola dari Super Admin.
                 </p>
@@ -285,14 +288,16 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
                 </DialogContent>
             </Dialog>
 
-            <DataTable<Channel>
-                columns={channelColumns}
-                data={channels}
-                toolbarTitle="Kanal terdaftar"
-                searchPlaceholder="Cari nama kanal atau akun…"
-                itemLabel="kanal"
-                emptyMessage="Belum ada kanal."
-            />
+            <div data-tour="kanal.tabel">
+                <DataTable<Channel>
+                    columns={channelColumns}
+                    data={channels}
+                    toolbarTitle="Kanal terdaftar"
+                    searchPlaceholder="Cari nama kanal atau akun…"
+                    itemLabel="kanal"
+                    emptyMessage="Belum ada kanal."
+                />
+            </div>
 
             <section aria-labelledby="integrasi-heading" className="mt-8">
                 <h2 id="integrasi-heading" className="text-[15px] font-semibold text-[var(--adm-text)]">
@@ -303,8 +308,8 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
                     sungguhan: tombol Uji sinkron hanya mencatat uji coba dengan data contoh, tanpa menarik tiket.
                 </p>
 
-                <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    {integrations.map((integ) => {
+                <div data-tour="kanal.integrasi" className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    {integrations.map((integ, i) => {
                         const lastLog = logs.find((l) => (l.channel ?? '').toLowerCase().includes(integ.key));
                         return (
                             <div
@@ -332,6 +337,7 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
                                 </div>
                                 {can_edit && (
                                     <Button
+                                        data-tour={i === 0 ? 'kanal.uji-sinkron' : undefined}
                                         variant="outline"
                                         size="sm"
                                         className="h-9 shrink-0"
@@ -345,14 +351,16 @@ export default function Kanal({ channels, integrations, logs, can_edit }: Props)
                     })}
                 </div>
 
-                <DataTable<Log>
-                    columns={logColumns}
-                    data={logs}
-                    toolbarTitle="Riwayat sinkronisasi"
-                    searchPlaceholder="Cari kanal…"
-                    itemLabel="log"
-                    emptyMessage="Belum ada riwayat sinkronisasi."
-                />
+                <div data-tour="kanal.riwayat">
+                    <DataTable<Log>
+                        columns={logColumns}
+                        data={logs}
+                        toolbarTitle="Riwayat sinkronisasi"
+                        searchPlaceholder="Cari kanal…"
+                        itemLabel="log"
+                        emptyMessage="Belum ada riwayat sinkronisasi."
+                    />
+                </div>
             </section>
         </AdminLayout>
     );

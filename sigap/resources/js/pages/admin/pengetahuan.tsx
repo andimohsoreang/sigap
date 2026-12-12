@@ -167,7 +167,14 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
                             .filter(Boolean)
                             .join(' · ') || 'Sumber belum diisi'}
                         {row.original.from_document && ' · dari dokumen'}
-                        {row.original.review_note && <span className="ml-1 font-semibold text-[var(--adm-warning,#9a6400)]">· perlu diperbaiki</span>}
+                        {row.original.review_note && (
+                            <span
+                                data-tour={articles.find((a) => a.review_note)?.id === row.original.id ? 'pengetahuan.perlu-diperbaiki' : undefined}
+                                className="ml-1 font-semibold text-[var(--adm-warning,#9a6400)]"
+                            >
+                                · perlu diperbaiki
+                            </span>
+                        )}
                         {row.original.source_url && (
                             <a
                                 href={row.original.source_url}
@@ -287,10 +294,10 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
             title="Basis Pengetahuan"
             subtitle="Sumber jawaban asisten AI: artikel berstatus Terbit, ditambah kutipan langsung dari situs dan berkas resmi di Sumber Resmi."
             actions={
-                <div className="flex flex-wrap gap-2">
+                <div data-tour="pengetahuan.aksi" className="flex flex-wrap gap-2">
                     {canPublish && stats.ditinjau + stats.sumber_menunggu > 0 && (
                         <Button size="sm" asChild>
-                            <Link href="/admin/pengetahuan/tinjau">
+                            <Link data-tour="pengetahuan.aksi-tinjau" href="/admin/pengetahuan/tinjau">
                                 <ListChecks className="h-4 w-4" /> Tinjau berurutan ({stats.ditinjau + stats.sumber_menunggu})
                             </Link>
                         </Button>
@@ -306,14 +313,14 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
                         </Link>
                     </Button>
                     {canEdit && (
-                        <Button size="sm" onClick={() => openNew()}>
+                        <Button data-tour="pengetahuan.artikel-baru" size="sm" onClick={() => openNew()}>
                             <Plus className="h-4 w-4" /> Artikel baru
                         </Button>
                     )}
                 </div>
             }
         >
-            <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div data-tour="pengetahuan.statistik" className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <AdminStat label="Terbit" value={stats.terbit} icon={BookOpen} />
                 <AdminStat label="Menunggu tinjauan" value={stats.ditinjau} tone={stats.ditinjau > 0 ? 'orange' : 'brand'} icon={Clock} />
                 <AdminStat label="Draf" value={stats.draf} icon={Pencil} />
@@ -326,13 +333,19 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
             </div>
 
             {!canEdit && (
-                <p className="mb-6 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
+                <p
+                    data-tour="pengetahuan.info-lihat"
+                    className="mb-6 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]"
+                >
                     Anda dapat membaca artikel{canPublish ? ' dan menerbitkan artikel yang menunggu tinjauan' : ''}. Menulis dan mengubah artikel
                     butuh akses Kelola Basis Pengetahuan.
                 </p>
             )}
             {canEdit && !canPublish && (
-                <p className="mb-6 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
+                <p
+                    data-tour="pengetahuan.info-penulis"
+                    className="mb-6 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]"
+                >
                     Artikel yang Anda tulis atau ubah akan berstatus <b>Ditinjau</b> sampai disetujui petugas yang berwenang menerbitkan. Setelah
                     terbit, artikel langsung dipakai asisten AI.
                 </p>
@@ -461,25 +474,28 @@ export default function Pengetahuan({ articles, stats, categories, unanswered, p
             </Sheet>
 
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-                <DataTable<Article>
-                    columns={columns}
-                    data={articles}
-                    toolbarTitle="Artikel"
-                    searchPlaceholder="Cari judul atau isi…"
-                    itemLabel="artikel"
-                    emptyMessage="Belum ada artikel."
-                    filters={[
-                        {
-                            columnId: 'status',
-                            placeholder: 'Semua status',
-                            options: (Object.keys(STATUS_LABEL) as Status[]).map((s) => ({ value: s, label: STATUS_LABEL[s] })),
-                        },
-                    ]}
-                />
+                {/* Pembungkus penanda tur; grid agar kartu tabel tetap setinggi kolom samping. */}
+                <div data-tour="pengetahuan.tabel" className="grid grid-cols-1">
+                    <DataTable<Article>
+                        columns={columns}
+                        data={articles}
+                        toolbarTitle="Artikel"
+                        searchPlaceholder="Cari judul atau isi…"
+                        itemLabel="artikel"
+                        emptyMessage="Belum ada artikel."
+                        filters={[
+                            {
+                                columnId: 'status',
+                                placeholder: 'Semua status',
+                                options: (Object.keys(STATUS_LABEL) as Status[]).map((s) => ({ value: s, label: STATUS_LABEL[s] })),
+                            },
+                        ]}
+                    />
+                </div>
 
                 <div className="flex flex-col gap-6">
                     <ProbeCard probe={probe} />
-                    <Card className="h-fit border-[var(--adm-border)]">
+                    <Card data-tour="pengetahuan.belum-terjawab" className="h-fit border-[var(--adm-border)]">
                         <CardHeader className="border-b border-[var(--adm-border)] pb-3">
                             <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[var(--adm-text)]">
                                 <CircleHelp className="h-4 w-4 text-[var(--acd-link,var(--adm-primary))]" /> Belum bisa dijawab AI
@@ -536,7 +552,7 @@ function ProbeCard({ probe }: { probe: Probe | null }) {
     };
 
     return (
-        <Card className="h-fit border-[var(--adm-border)]">
+        <Card data-tour="pengetahuan.uji" className="h-fit border-[var(--adm-border)]">
             <CardHeader className="border-b border-[var(--adm-border)] pb-3">
                 <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[var(--adm-text)]">
                     <Search className="h-4 w-4 text-[var(--acd-link,var(--adm-primary))]" /> Uji pencarian

@@ -46,7 +46,7 @@ export default function KanalPublikForm({ initial, canEdit }: { initial: KanalPu
 
     return (
         <Card className="border-gray-200 lg:col-span-2">
-            <CardHeader className="border-b border-gray-100 pb-3">
+            <CardHeader data-tour="pengaturan.kanal" className="border-b border-gray-100 pb-3">
                 <CardTitle className="flex items-center gap-2 text-base text-gray-800">
                     <Megaphone className="text-brand-light h-5 w-5" /> Kanal Resmi di Beranda &amp; Katalog
                 </CardTitle>
@@ -60,6 +60,7 @@ export default function KanalPublikForm({ initial, canEdit }: { initial: KanalPu
                     <fieldset disabled={!canEdit} className="space-y-6">
                         {/* Social Media */}
                         <Section
+                            data-tour="pengaturan.kanal-sosmed"
                             icon={AtSign}
                             title="Social Media"
                             desc="Membuka daftar akun, email, dan Hotline WhatsApp."
@@ -158,6 +159,7 @@ export default function KanalPublikForm({ initial, canEdit }: { initial: KanalPu
 
                         {/* Kantor */}
                         <Section
+                            data-tour="pengaturan.kanal-kantor"
                             icon={Building2}
                             title="Kantor"
                             desc="Membuka alamat lengkap dan peta lokasi."
@@ -207,7 +209,7 @@ export default function KanalPublikForm({ initial, canEdit }: { initial: KanalPu
                         </Section>
 
                         {/* Tautan langsung */}
-                        <div className="space-y-3">
+                        <div data-tour="pengaturan.kanal-tautan" className="space-y-3">
                             <div className="flex items-center gap-2">
                                 <Link2 className="h-4 w-4 text-gray-500" />
                                 <h3 className="text-sm font-bold text-gray-800">Tautan langsung</h3>
@@ -230,7 +232,7 @@ export default function KanalPublikForm({ initial, canEdit }: { initial: KanalPu
 
                     <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-4">
                         {form.recentlySuccessful && <span className="text-xs font-semibold text-emerald-600">Tersimpan.</span>}
-                        <Button type="submit" disabled={!canEdit || form.processing}>
+                        <Button data-tour="pengaturan.kanal-simpan" type="submit" disabled={!canEdit || form.processing}>
                             <Save className="h-4 w-4" /> Simpan Kanal
                         </Button>
                     </div>
@@ -248,6 +250,7 @@ function Section({
     onAktif,
     disabled,
     children,
+    'data-tour': dataTour,
 }: {
     icon: typeof AtSign;
     title: string;
@@ -256,9 +259,11 @@ function Section({
     onAktif: (v: boolean) => void;
     disabled: boolean;
     children: ReactNode;
+    /** Penanda tur interaktif. */
+    'data-tour'?: string;
 }) {
     return (
-        <section className="overflow-hidden rounded-lg border border-gray-200">
+        <section data-tour={dataTour} className="overflow-hidden rounded-lg border border-gray-200">
             <header className="flex items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-4 py-3">
                 <div className="flex min-w-0 items-center gap-2.5">
                     <Icon className="h-4 w-4 shrink-0 text-gray-500" />

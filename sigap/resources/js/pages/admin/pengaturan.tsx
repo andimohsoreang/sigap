@@ -144,7 +144,7 @@ export default function Pengaturan({
     return (
         <AdminLayout title="Pengaturan" subtitle="Profil Anda, aturan SLA, kategori laporan, dan kanal resmi di halaman publik.">
             {!canEdit && (
-                <p className="mb-6 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
+                <p data-tour="pengaturan.info" className="mb-6 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
                     {canView
                         ? 'Anda dapat melihat pengaturan sistem. Mengubah EWS, kategori, dan kanal publik butuh akses Kelola dari Super Admin. Profil Anda sendiri tetap dapat diperbarui.'
                         : 'Di sini Anda dapat memperbarui profil Anda sendiri.'}
@@ -154,6 +154,7 @@ export default function Pengaturan({
                 {/* Satu bagian per tab (dulu satu halaman ±3.000 px); tab tersimpan di #hash URL. */}
                 <nav
                     aria-label="Bagian pengaturan"
+                    data-tour="pengaturan.tabs"
                     className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:sticky lg:top-24 lg:mx-0 lg:flex-col lg:self-start lg:overflow-visible lg:px-0"
                 >
                     {tabs.map((t) => (
@@ -180,7 +181,7 @@ export default function Pengaturan({
                 </nav>
                 <div className="max-w-3xl min-w-0 [&_.border-gray-200]:shadow-none">
                     {tab === 'profil' && (
-                        <Card className="border-gray-200">
+                        <Card data-tour="pengaturan.profil" className="border-gray-200">
                             <CardHeader className="border-b border-gray-100 pb-3">
                                 <CardTitle className="flex items-center gap-2 text-base text-gray-800">
                                     <UserCog className="text-brand-light h-5 w-5" /> Profil Admin
@@ -193,6 +194,7 @@ export default function Pengaturan({
                                     </Field>
                                     <Field label="Email Notifikasi" error={profil.errors.email}>
                                         <Input
+                                            data-tour="pengaturan.profil-email"
                                             type="email"
                                             autoComplete="email"
                                             value={profil.data.email}
@@ -206,6 +208,7 @@ export default function Pengaturan({
                                     </Field>
                                     <Field label="Kata Sandi Saat Ini" error={profil.errors.current_password}>
                                         <Input
+                                            data-tour="pengaturan.profil-sandi"
                                             type="password"
                                             autoComplete="current-password"
                                             value={profil.data.current_password}
@@ -232,7 +235,7 @@ export default function Pengaturan({
                                         />
                                     </Field>
                                     <div className="flex justify-end">
-                                        <Button type="submit" disabled={profil.processing}>
+                                        <Button data-tour="pengaturan.profil-simpan" type="submit" disabled={profil.processing}>
                                             <Save className="h-4 w-4" /> Simpan Profil
                                         </Button>
                                     </div>
@@ -249,7 +252,7 @@ export default function Pengaturan({
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="p-6">
-                                <div className="mb-6">
+                                <div data-tour="pengaturan.sla-target" className="mb-6">
                                     <h3 className="text-[13px] font-semibold text-[var(--adm-text)]">Target layanan per tingkat dampak</h3>
                                     <p className="mt-1 mb-3 text-xs text-[var(--adm-text-3)]">
                                         Tenggat dihitung otomatis saat tiket dibuat, dari tingkat dampaknya. Hari kerja tidak termasuk Sabtu dan
@@ -287,7 +290,7 @@ export default function Pengaturan({
                                         Kategori bisa diberi batas penyelesaian yang lebih pendek di tab Kategori laporan.
                                     </p>
                                 </div>
-                                <form onSubmit={submitSla} className="space-y-4">
+                                <form data-tour="pengaturan.ews" onSubmit={submitSla} className="space-y-4">
                                     <fieldset disabled={!canEdit} className="space-y-4">
                                         <ToggleRow
                                             label="Aktifkan Peringatan EWS"
@@ -315,7 +318,7 @@ export default function Pengaturan({
                             </CardHeader>
                             <CardContent className="p-6">
                                 {canEdit && (
-                                    <div className="mb-4 flex flex-wrap items-end gap-2">
+                                    <div data-tour="pengaturan.kategori-tambah" className="mb-4 flex flex-wrap items-end gap-2">
                                         <label className="min-w-48 flex-1 space-y-1.5">
                                             <span className="block text-[13px] font-semibold text-[var(--adm-text)]">Nama kategori</span>
                                             <Input
@@ -344,13 +347,16 @@ export default function Pengaturan({
                                     </div>
                                 )}
                                 {categoryError && <p className="mb-2 text-xs font-semibold text-rose-500">{categoryError}</p>}
-                                <p className="mb-2 text-xs text-[var(--adm-text-3)]">
+                                <p data-tour="pengaturan.kategori-catatan" className="mb-2 text-xs text-[var(--adm-text-3)]">
                                     Batas penyelesaian (hari kerja) bersifat opsional. Bila diisi, tiket kategori ini memakai batas yang lebih pendek
                                     antara batas kategori dan batas tingkat dampaknya. Kosongkan untuk mengikuti tingkat dampak.
                                 </p>
-                                <div className="max-h-96 space-y-2 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-2">
-                                    {categories.map((c) => (
-                                        <CategoryRow key={c.id} category={c} canEdit={canEdit} onDelete={() => setDeleteCategory(c)} />
+                                <div
+                                    data-tour="pengaturan.kategori-daftar"
+                                    className="max-h-96 space-y-2 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-2"
+                                >
+                                    {categories.map((c, i) => (
+                                        <CategoryRow key={c.id} category={c} canEdit={canEdit} onDelete={() => setDeleteCategory(c)} tur={i === 0} />
                                     ))}
                                 </div>
                             </CardContent>
@@ -386,7 +392,18 @@ export default function Pengaturan({
 }
 
 /** Satu kategori: nama, batas penyelesaian (bisa diubah di tempat), dan hapus. */
-function CategoryRow({ category, canEdit, onDelete }: { category: Category; canEdit: boolean; onDelete: () => void }) {
+function CategoryRow({
+    category,
+    canEdit,
+    onDelete,
+    tur = false,
+}: {
+    category: Category;
+    canEdit: boolean;
+    onDelete: () => void;
+    /** Baris pertama: diberi penanda tur interaktif. */
+    tur?: boolean;
+}) {
     const initial = category.sla_days === null ? '' : String(category.sla_days);
     const [days, setDays] = useState(initial);
     const [error, setError] = useState<string | null>(null);
@@ -418,6 +435,7 @@ function CategoryRow({ category, canEdit, onDelete }: { category: Category; canE
                 {canEdit ? (
                     <form onSubmit={save} className="flex items-center gap-1.5">
                         <Input
+                            data-tour={tur ? 'pengaturan.kategori-batas' : undefined}
                             type="number"
                             inputMode="numeric"
                             min={1}
@@ -437,6 +455,7 @@ function CategoryRow({ category, canEdit, onDelete }: { category: Category; canE
                         <button
                             type="button"
                             onClick={onDelete}
+                            data-tour={tur ? 'pengaturan.kategori-hapus' : undefined}
                             className="px-2 text-red-500 hover:text-red-700"
                             title="Hapus kategori"
                             aria-label={`Hapus kategori ${category.name}`}
@@ -445,7 +464,7 @@ function CategoryRow({ category, canEdit, onDelete }: { category: Category; canE
                         </button>
                     </form>
                 ) : (
-                    <span className="text-xs text-[var(--adm-text-2)]">
+                    <span data-tour={tur ? 'pengaturan.kategori-batas' : undefined} className="text-xs text-[var(--adm-text-2)]">
                         {category.sla_days === null ? 'Ikut tingkat dampak' : `${category.sla_days} hari kerja`}
                     </span>
                 )}

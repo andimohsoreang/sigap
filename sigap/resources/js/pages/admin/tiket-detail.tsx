@@ -200,21 +200,24 @@ export default function TiketDetail({
             subtitle={ticket.judul}
             actions={
                 <Button asChild variant="outline" className="h-10">
-                    <Link href={ticket.is_internal ? '/admin/tiket-internal' : '/admin/tiket'}>
+                    <Link href={ticket.is_internal ? '/admin/tiket-internal' : '/admin/tiket'} data-tour="tiketdetail.semua-tiket">
                         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Semua tiket
                     </Link>
                 </Button>
             }
         >
             {/* Ringkasan: empat hal yang paling sering dicek petugas. */}
-            <dl className="mb-6 grid grid-cols-2 overflow-hidden rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] lg:grid-cols-4">
+            <dl
+                data-tour="tiketdetail.ringkasan"
+                className="mb-6 grid grid-cols-2 overflow-hidden rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] lg:grid-cols-4"
+            >
                 <Summary label="Status">
                     <StatusBadge value={ticket.status} label={ticket.status_label} />
                 </Summary>
                 <Summary label="Dampak">
                     <ImpactBadge value={ticket.impact} label={ticket.impact_label} />
                 </Summary>
-                <Summary label="Tenggat SLA">
+                <Summary label="Tenggat SLA" data-tour="tiketdetail.ringkasan-sla">
                     <span
                         className={cn(
                             'inline-flex items-center gap-1 font-semibold tabular-nums',
@@ -231,7 +234,7 @@ export default function TiketDetail({
                         <span className="mt-0.5 block text-xs text-[var(--adm-text-3)]">{formatDateTime(ticket.tenggat_sla)}</span>
                     )}
                 </Summary>
-                <Summary label="Petugas">
+                <Summary label="Petugas" data-tour="tiketdetail.ringkasan-petugas">
                     {ticket.petugas ? (
                         <span className="font-semibold text-[var(--adm-text)]">{ticket.petugas}</span>
                     ) : (
@@ -246,12 +249,12 @@ export default function TiketDetail({
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
                 {/* Kiri: isi laporan + tanggapan */}
                 <div className="min-w-0 space-y-6">
-                    <Panel title="Laporan">
+                    <Panel title="Laporan" data-tour="tiketdetail.laporan">
                         <p className="text-[15px] leading-relaxed whitespace-pre-line text-[var(--adm-text)]">{ticket.deskripsi}</p>
 
                         {ticket.has_attachment && (
                             <Button asChild variant="outline" size="sm" className="mt-4">
-                                <a href={`/admin/tiket/${ticket.nomor}/lampiran`}>
+                                <a href={`/admin/tiket/${ticket.nomor}/lampiran`} data-tour="tiketdetail.lampiran">
                                     <Download className="h-4 w-4" aria-hidden="true" /> Unduh lampiran
                                 </a>
                             </Button>
@@ -261,8 +264,10 @@ export default function TiketDetail({
                             <Item label="Kategori" value={ticket.kategori} />
                             <Item label="Wilayah asal" value={ticket.kawasan} />
                             {ticket.kanal && <Item label="Kanal" value={ticket.kanal} />}
-                            {sumber && <Item label="Sumber laporan" value={sumber} />}
-                            {ticket.external_ref && <Item label="Nomor tracking LAPOR" value={ticket.external_ref} mono />}
+                            {sumber && <Item label="Sumber laporan" value={sumber} data-tour="tiketdetail.sumber" />}
+                            {ticket.external_ref && (
+                                <Item label="Nomor tracking LAPOR" value={ticket.external_ref} mono data-tour="tiketdetail.tracking-lapor" />
+                            )}
                             <Item label="Tanggal masuk" value={formatDateTime(ticket.created_at)} />
                             {ticket.admin_penerima && <Item label="Diterima oleh" value={ticket.admin_penerima} />}
                             {ticket.tautan && (
@@ -286,7 +291,7 @@ export default function TiketDetail({
                         </dl>
                     </Panel>
 
-                    <Panel title="Tanggapan" count={ticket.tanggapan.length}>
+                    <Panel title="Tanggapan" count={ticket.tanggapan.length} data-tour="tiketdetail.tanggapan">
                         {ticket.tanggapan.length === 0 ? (
                             <p className="text-sm text-[var(--adm-text-2)]">Belum ada tanggapan. Pelapor menunggu kabar dari petugas.</p>
                         ) : (
@@ -323,11 +328,16 @@ export default function TiketDetail({
                         )}
 
                         {bolehCatat && (
-                            <form onSubmit={submitReply} className="mt-5 border-t border-[var(--adm-border)] pt-4">
+                            <form
+                                onSubmit={submitReply}
+                                data-tour="tiketdetail.form-tanggapan"
+                                className="mt-5 border-t border-[var(--adm-border)] pt-4"
+                            >
                                 <div
                                     className={cn('mb-2 inline-flex rounded-lg border border-[var(--adm-border)] p-0.5', !bolehKelola && 'hidden')}
                                     role="group"
                                     aria-label="Jenis tanggapan"
+                                    data-tour="tiketdetail.jenis-tanggapan"
                                 >
                                     {(
                                         [
@@ -373,14 +383,19 @@ export default function TiketDetail({
                                               ? 'Hanya terlihat oleh petugas. Tidak dikirim ke pelapor.'
                                               : 'Tiket sudah ditutup. Anda masih bisa menulis catatan internal untuk sesama petugas.'}
                                     </p>
-                                    <Button type="submit" disabled={replyForm.processing || !replyForm.data.body.trim()} className="shrink-0">
+                                    <Button
+                                        type="submit"
+                                        disabled={replyForm.processing || !replyForm.data.body.trim()}
+                                        className="shrink-0"
+                                        data-tour="tiketdetail.kirim-tanggapan"
+                                    >
                                         {replyForm.data.is_public ? 'Kirim tanggapan' : 'Simpan catatan'}
                                     </Button>
                                 </div>
                             </form>
                         )}
                     </Panel>
-                    <Panel title="Riwayat status">
+                    <Panel title="Riwayat status" data-tour="tiketdetail.riwayat">
                         <ol className="relative space-y-4 border-l border-[var(--adm-border)] pl-4">
                             {ticket.riwayat.map((h, i) => (
                                 <li key={i} className="relative">
@@ -415,7 +430,7 @@ export default function TiketDetail({
                         disposisi={disposisi}
                     />
 
-                    <Panel title="Tindak lanjut">
+                    <Panel title="Tindak lanjut" data-tour="tiketdetail.tindak-lanjut">
                         {!bolehStatus ? (
                             <p className="text-sm text-[var(--adm-text-2)]">
                                 {disposisi.perlu_terima
@@ -430,7 +445,7 @@ export default function TiketDetail({
                             <p className="text-sm text-[var(--adm-text-2)]">Tidak ada perubahan status yang diizinkan dari status saat ini.</p>
                         ) : (
                             <form onSubmit={submitStatus} className="space-y-4">
-                                <div className="space-y-1.5">
+                                <div className="space-y-1.5" data-tour="tiketdetail.status-baru">
                                     <Label className="text-[13px] font-semibold text-[var(--adm-text)]">Status Baru</Label>
                                     <Select value={statusForm.data.status} onValueChange={(v) => statusForm.setData('status', v)}>
                                         <SelectTrigger aria-label="Status Baru" aria-invalid={Boolean(statusForm.errors.status)}>
@@ -448,7 +463,7 @@ export default function TiketDetail({
                                         <p className="text-xs font-semibold text-[var(--adm-danger)]">{statusForm.errors.status}</p>
                                     )}
                                 </div>
-                                <div className="space-y-1.5">
+                                <div className="space-y-1.5" data-tour="tiketdetail.catatan-status">
                                     <Label htmlFor="catatan-status" className="text-[13px] font-semibold text-[var(--adm-text)]">
                                         {menolak ? 'Alasan penolakan' : 'Catatan internal (opsional)'}
                                         {menolak && <span className="text-[var(--adm-danger)]"> *</span>}
@@ -482,6 +497,7 @@ export default function TiketDetail({
                                     type="submit"
                                     disabled={statusForm.processing || !statusForm.data.status || (menolak && !statusForm.data.note.trim())}
                                     className="w-full"
+                                    data-tour="tiketdetail.simpan-status"
                                 >
                                     Simpan Status
                                 </Button>
@@ -489,9 +505,12 @@ export default function TiketDetail({
                         )}
                     </Panel>
 
-                    <Panel title="Pelapor">
+                    <Panel title="Pelapor" data-tour="tiketdetail.pelapor">
                         {ticket.surel_pelapor_gagal && (
-                            <p className="mb-3 flex items-start gap-2 rounded-lg bg-[var(--adm-warning-soft)] px-3 py-2 text-xs text-[var(--adm-text)]">
+                            <p
+                                data-tour="tiketdetail.email-gagal"
+                                className="mb-3 flex items-start gap-2 rounded-lg bg-[var(--adm-warning-soft)] px-3 py-2 text-xs text-[var(--adm-text)]"
+                            >
                                 <MailWarning className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--adm-warning)]" aria-hidden="true" />
                                 <span>
                                     Email ke pelapor tidak terkirim ({formatDateTime(ticket.surel_pelapor_gagal)}). Kabari pelapor lewat telepon atau
@@ -500,7 +519,7 @@ export default function TiketDetail({
                             </p>
                         )}
                         {ticket.identitas_disamarkan && (
-                            <p className="mb-3 text-xs text-[var(--adm-text-2)]">
+                            <p data-tour="tiketdetail.identitas-disamarkan" className="mb-3 text-xs text-[var(--adm-text-2)]">
                                 Pelapor memilih {ticket.visibility === 'rahasia' ? 'Rahasia' : 'Anonim'}. Identitas lengkap hanya untuk petugas dengan
                                 akses Kelola.
                             </p>
@@ -513,7 +532,7 @@ export default function TiketDetail({
                             <Item label="Kontak" value={kontak} />
                             {ticket.visibility && <Item label="Visibilitas" value={VISIBILITY_LABEL[ticket.visibility] ?? ticket.visibility} />}
                             {ticket.kode_akses && (
-                                <Item label="Kode akses lacak">
+                                <Item label="Kode akses lacak" data-tour="tiketdetail.kode-akses">
                                     <CopyValue value={ticket.kode_akses} />
                                 </Item>
                             )}
@@ -599,10 +618,10 @@ function DisposisiPanel({
     const showForm = disposisi.boleh_ubah && terbuka && (aktif === null || mode === 'alihkan');
 
     return (
-        <Panel title="Disposisi unit">
+        <Panel title="Disposisi unit" data-tour="tiketdetail.disposisi">
             {aktif ? (
                 <div className="space-y-2">
-                    <div className="flex items-start gap-2.5">
+                    <div className="flex items-start gap-2.5" data-tour="tiketdetail.disposisi-aktif">
                         <Network className="mt-0.5 h-4 w-4 shrink-0 text-[var(--acd-link,var(--adm-primary))]" aria-hidden="true" />
                         <div className="min-w-0">
                             <p className="font-semibold text-[var(--adm-text)]">{aktif.unit}</p>
@@ -611,7 +630,10 @@ function DisposisiPanel({
                                 {aktif.tenggat && !aktif.lewat_tenggat && <> · tenggat {formatDateTime(aktif.tenggat)}</>}
                             </p>
                             {aktif.tenggat && aktif.lewat_tenggat && (
-                                <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[var(--adm-danger)]">
+                                <p
+                                    data-tour="tiketdetail.disposisi-lewat"
+                                    className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[var(--adm-danger)]"
+                                >
                                     <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> Lewat tenggat unit sejak{' '}
                                     {formatDateTime(aktif.tenggat)}
                                 </p>
@@ -635,18 +657,26 @@ function DisposisiPanel({
                                     size="sm"
                                     className="h-9 flex-1"
                                     disabled={terima.processing}
+                                    data-tour="tiketdetail.terima"
                                     onClick={() => terima.post(`/admin/tiket/${nomor}/disposisi/terima`, { preserveScroll: true })}
                                 >
                                     Terima
                                 </Button>
                             )}
-                            <Button type="button" variant="outline" size="sm" className="h-9 flex-1" onClick={() => setMode('kembalikan')}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-9 flex-1"
+                                onClick={() => setMode('kembalikan')}
+                                data-tour="tiketdetail.kembalikan"
+                            >
                                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Kembalikan
                             </Button>
                         </div>
                     )}
                     {disposisi.boleh_ubah && terbuka && mode === 'lihat' && (
-                        <div className="flex gap-2 pt-1">
+                        <div className="flex gap-2 pt-1" data-tour="tiketdetail.disposisi-ubah">
                             <Button type="button" variant="outline" size="sm" className="h-9 flex-1" onClick={() => setMode('alihkan')}>
                                 Alihkan
                             </Button>
@@ -659,7 +689,10 @@ function DisposisiPanel({
             ) : (
                 <>
                     {dikembalikan && terbuka && (
-                        <div className="mb-4 rounded-lg border border-[var(--adm-warning)]/40 bg-[var(--adm-warning)]/10 px-3 py-2 text-sm text-[var(--adm-text)]">
+                        <div
+                            data-tour="tiketdetail.dikembalikan"
+                            className="mb-4 rounded-lg border border-[var(--adm-warning)]/40 bg-[var(--adm-warning)]/10 px-3 py-2 text-sm text-[var(--adm-text)]"
+                        >
                             <p className="font-semibold">Dikembalikan {dikembalikan.unit}</p>
                             {dikembalikan.alasan && <p className="mt-0.5 whitespace-pre-line">{dikembalikan.alasan}</p>}
                             <p className="mt-1 text-xs text-[var(--adm-text-3)]">
@@ -736,7 +769,7 @@ function DisposisiPanel({
                         </p>
                     ) : (
                         <>
-                            <div className="space-y-1.5">
+                            <div className="space-y-1.5" data-tour="tiketdetail.disposisi-unit">
                                 <Label className="text-[13px] font-semibold text-[var(--adm-text)]">{aktif ? 'Alihkan ke unit' : 'Unit kerja'}</Label>
                                 <Select value={form.data.unit_id} onValueChange={(v) => form.setData('unit_id', v)}>
                                     <SelectTrigger aria-label="Unit kerja" aria-invalid={Boolean(form.errors.unit_id)}>
@@ -753,7 +786,7 @@ function DisposisiPanel({
                                 </Select>
                                 {form.errors.unit_id && <p className="text-xs font-semibold text-[var(--adm-danger)]">{form.errors.unit_id}</p>}
                             </div>
-                            <div className="space-y-1.5">
+                            <div className="space-y-1.5" data-tour="tiketdetail.disposisi-tenggat">
                                 <Label htmlFor="tenggat-disposisi" className="text-[13px] font-semibold text-[var(--adm-text)]">
                                     Tenggat
                                 </Label>
@@ -775,7 +808,7 @@ function DisposisiPanel({
                                     </p>
                                 )}
                             </div>
-                            <div className="space-y-1.5">
+                            <div className="space-y-1.5" data-tour="tiketdetail.disposisi-instruksi">
                                 <Label htmlFor="catatan-disposisi" className="text-[13px] font-semibold text-[var(--adm-text)]">
                                     Instruksi untuk unit (opsional)
                                 </Label>
@@ -793,7 +826,12 @@ function DisposisiPanel({
                                         Batal
                                     </Button>
                                 )}
-                                <Button type="submit" className="flex-1" disabled={form.processing || !form.data.unit_id}>
+                                <Button
+                                    type="submit"
+                                    className="flex-1"
+                                    disabled={form.processing || !form.data.unit_id}
+                                    data-tour="tiketdetail.disposisi-kirim"
+                                >
                                     {aktif ? 'Alihkan' : 'Disposisikan'}
                                 </Button>
                             </div>
@@ -803,7 +841,7 @@ function DisposisiPanel({
             )}
 
             {lampau.length > 0 && (
-                <details className="mt-4 border-t border-[var(--adm-border)] pt-3">
+                <details data-tour="tiketdetail.disposisi-riwayat" className="mt-4 border-t border-[var(--adm-border)] pt-3">
                     <summary className="cursor-pointer text-xs font-semibold text-[var(--adm-text-2)]">Riwayat disposisi ({lampau.length})</summary>
                     <ol className="mt-2 space-y-2">
                         {lampau.map((d) => (
@@ -837,6 +875,7 @@ function TinjauBanner({ nomor, tinjau, canEdit }: { nomor: string; tinjau: Tinja
     return (
         <section
             role="status"
+            data-tour="tiketdetail.tinjau"
             className="mb-6 rounded-xl border border-[var(--adm-warning)]/40 bg-[var(--adm-warning-soft,#fdf3e1)] p-4 text-[var(--adm-text)] sm:p-5"
         >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -851,7 +890,13 @@ function TinjauBanner({ nomor, tinjau, canEdit }: { nomor: string; tinjau: Tinja
                     </div>
                 </div>
                 {canEdit && !closing && (
-                    <Button type="button" variant="outline" className="h-9 shrink-0 bg-[var(--acd-surface,#fff)]" onClick={() => setClosing(true)}>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="h-9 shrink-0 bg-[var(--acd-surface,#fff)]"
+                        onClick={() => setClosing(true)}
+                        data-tour="tiketdetail.tinjau-tandai"
+                    >
                         Tandai sudah ditinjau
                     </Button>
                 )}
@@ -885,7 +930,7 @@ function TinjauBanner({ nomor, tinjau, canEdit }: { nomor: string; tinjau: Tinja
 function SurveiPanel({ survei, tinjau }: { survei: Survei; tinjau: Tinjau | null }) {
     if (survei.versi === 1) {
         return (
-            <Panel title="Survei kepuasan">
+            <Panel title="Survei kepuasan" data-tour="tiketdetail.survei">
                 <p className="text-sm text-[var(--adm-text-2)]">Survei format lama (bintang 1–5), tidak dihitung dalam indeks SKM.</p>
                 <p className="mt-2 text-[15px] font-semibold text-[var(--adm-text)]">{survei.rating ?? '—'} dari 5 bintang</p>
                 {survei.komentar && <p className="mt-1 text-sm whitespace-pre-line text-[var(--adm-text)]">“{survei.komentar}”</p>}
@@ -895,7 +940,7 @@ function SurveiPanel({ survei, tinjau }: { survei: Survei; tinjau: Tinjau | null
     }
 
     return (
-        <Panel title="Survei kepuasan">
+        <Panel title="Survei kepuasan" data-tour="tiketdetail.survei">
             {!survei.resmi && (
                 <p className="mb-3 text-sm text-[var(--adm-text-2)]">Kuesioner versi lama (sebelum 9 unsur SKM resmi), tidak dihitung dalam IKM.</p>
             )}
@@ -976,9 +1021,9 @@ function SurveiPanel({ survei, tinjau }: { survei: Survei; tinjau: Tinjau | null
     );
 }
 
-function Panel({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+function Panel({ title, count, children, ...rest }: { title: string; count?: number; children: ReactNode; 'data-tour'?: string }) {
     return (
-        <section className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
+        <section {...rest} className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
             <h2 className="flex items-center gap-2 border-b border-[var(--adm-border)] px-5 py-3.5 text-[15px] font-semibold text-[var(--adm-text)]">
                 {title}
                 {count !== undefined && count > 0 && (
@@ -992,9 +1037,12 @@ function Panel({ title, count, children }: { title: string; count?: number; chil
     );
 }
 
-function Summary({ label, children }: { label: string; children: ReactNode }) {
+function Summary({ label, children, ...rest }: { label: string; children: ReactNode; 'data-tour'?: string }) {
     return (
-        <div className="border-[var(--adm-border)] px-5 py-4 lg:[&:not(:last-child)]:border-r [&:nth-child(-n+2)]:border-b lg:[&:nth-child(-n+2)]:border-b-0 [&:nth-child(odd)]:border-r">
+        <div
+            {...rest}
+            className="border-[var(--adm-border)] px-5 py-4 lg:[&:not(:last-child)]:border-r [&:nth-child(-n+2)]:border-b lg:[&:nth-child(-n+2)]:border-b-0 [&:nth-child(odd)]:border-r"
+        >
             <dt className="mb-1.5 text-xs font-medium text-[var(--adm-text-3)]">{label}</dt>
             <dd className="text-sm">{children}</dd>
         </div>
@@ -1007,15 +1055,17 @@ function Item({
     mono,
     wide,
     children,
+    ...rest
 }: {
     label: string;
     value?: string | null;
     mono?: boolean;
     wide?: boolean;
     children?: ReactNode;
+    'data-tour'?: string;
 }) {
     return (
-        <div className={cn('min-w-0', wide && 'sm:col-span-2')}>
+        <div {...rest} className={cn('min-w-0', wide && 'sm:col-span-2')}>
             <dt className="text-xs text-[var(--adm-text-3)]">{label}</dt>
             <dd className={cn('mt-0.5 text-sm break-words text-[var(--adm-text)]', mono && 'font-mono')}>{children ?? (value || '—')}</dd>
         </div>

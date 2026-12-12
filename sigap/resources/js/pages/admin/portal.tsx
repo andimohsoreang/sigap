@@ -181,6 +181,7 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
                             {p.purpose}
                         </p>
                         <a
+                            data-tour={row.index === 0 ? 'portaladmin.alamat' : undefined}
                             href={p.url}
                             target="_blank"
                             rel="noopener noreferrer"
@@ -217,7 +218,11 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
             accessorKey: 'is_reachable',
             header: 'Tautan',
             meta: { label: 'Tautan' },
-            cell: ({ row }) => <Reachability portal={row.original} />,
+            cell: ({ row }) => (
+                <div data-tour={row.index === 0 ? 'portaladmin.kesehatan' : undefined}>
+                    <Reachability portal={row.original} />
+                </div>
+            ),
         },
         {
             accessorKey: 'rujukan_30',
@@ -239,6 +244,7 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
             cell: ({ row }) => (
                 <div className="flex items-center justify-end gap-1.5">
                     <Button
+                        data-tour={row.index === 0 ? 'portaladmin.cek' : undefined}
                         size="sm"
                         variant="outline"
                         className="h-8 px-2.5 text-xs"
@@ -251,6 +257,7 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
                     </Button>
                     {canEdit && (
                         <Button
+                            data-tour={row.index === 0 ? 'portaladmin.ubah' : undefined}
                             size="sm"
                             variant="outline"
                             className="h-8 w-8 p-0"
@@ -284,13 +291,13 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
             subtitle="Portal Kementerian Transmigrasi yang dapat dirujuk asisten AI dan petugas. Portal internal tidak pernah ditawarkan ke warga."
             actions={
                 canEdit ? (
-                    <Button className="h-10" onClick={openNew}>
+                    <Button data-tour="portaladmin.baru" className="h-10" onClick={openNew}>
                         <Plus className="h-4 w-4" aria-hidden="true" /> Portal baru
                     </Button>
                 ) : undefined
             }
         >
-            <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div data-tour="portaladmin.statistik" className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <AdminStat label="Portal publik aktif" value={stats.publik} icon={Globe} />
                 <AdminStat label="Dilacak sampai berhasil" value={stats.dilacak} tone="green" icon={CircleCheckBig} />
                 <AdminStat label="Tidak dapat diakses" value={stats.putus} tone={stats.putus > 0 ? 'red' : 'brand'} icon={Unplug} />
@@ -298,7 +305,10 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
             </div>
 
             {!canEdit && (
-                <p className="mb-6 flex items-start gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]">
+                <p
+                    data-tour="portaladmin.info-lihat"
+                    className="mb-6 flex items-start gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-info-soft)] px-4 py-3 text-sm text-[var(--adm-text)]"
+                >
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--adm-info)]" aria-hidden="true" />
                     Anda dapat melihat katalog dan mengecek tautan portal. Hasil cek Anda tidak disimpan. Mengubah katalog butuh akses Kelola Katalog
                     Portal.
@@ -570,22 +580,24 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
                 </DialogContent>
             </Dialog>
 
-            <DataTable<Portal>
-                columns={columns}
-                data={portals}
-                toolbarTitle="Portal"
-                searchPlaceholder="Cari nama, kode, atau kegunaan…"
-                itemLabel="portal"
-                emptyMessage="Belum ada portal di katalog."
-                rowClassName={(p) => (p.is_active ? undefined : 'opacity-60')}
-                filters={[
-                    {
-                        columnId: 'audience',
-                        placeholder: 'Semua pengguna',
-                        options: (Object.keys(AUDIENCE_LABEL) as Audience[]).map((a) => ({ value: a, label: AUDIENCE_LABEL[a] })),
-                    },
-                ]}
-            />
+            <div data-tour="portaladmin.tabel">
+                <DataTable<Portal>
+                    columns={columns}
+                    data={portals}
+                    toolbarTitle="Portal"
+                    searchPlaceholder="Cari nama, kode, atau kegunaan…"
+                    itemLabel="portal"
+                    emptyMessage="Belum ada portal di katalog."
+                    rowClassName={(p) => (p.is_active ? undefined : 'opacity-60')}
+                    filters={[
+                        {
+                            columnId: 'audience',
+                            placeholder: 'Semua pengguna',
+                            options: (Object.keys(AUDIENCE_LABEL) as Audience[]).map((a) => ({ value: a, label: AUDIENCE_LABEL[a] })),
+                        },
+                    ]}
+                />
+            </div>
         </AdminLayout>
     );
 }

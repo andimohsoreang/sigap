@@ -116,7 +116,10 @@ export default function Katalog({ kanal, kantor }: Props) {
                         <span id="kanal-resmi">Kanal resmi</span>
                     </TaraEyebrow>
 
-                    <article className="flex flex-col gap-4 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+                    <article
+                        data-tour="katalog.formulir"
+                        className="flex flex-col gap-4 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7"
+                    >
                         <Heading
                             icon={ClipboardPen}
                             title="Formulir Pengaduan Contact Center"
@@ -130,7 +133,10 @@ export default function Katalog({ kanal, kantor }: Props) {
                         </Link>
                     </article>
 
-                    <article className="flex flex-col gap-4 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+                    <article
+                        data-tour="katalog.wbs"
+                        className="flex flex-col gap-4 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7"
+                    >
                         <Heading
                             icon={ShieldAlert}
                             title="Lapor Pelanggaran (WBS)"
@@ -145,7 +151,10 @@ export default function Katalog({ kanal, kantor }: Props) {
                     </article>
 
                     {kanal.sosmed.aktif && (
-                        <article className="flex flex-col gap-5 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:p-7">
+                        <article
+                            data-tour="katalog.sosmed"
+                            className="flex flex-col gap-5 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:p-7"
+                        >
                             <Heading icon={AtSign} title={kanal.sosmed.label} desc="Akun resmi dan kontak langsung Kementerian Transmigrasi." />
                             <SosmedList
                                 sosmed={kanal.sosmed}
@@ -157,7 +166,10 @@ export default function Katalog({ kanal, kantor }: Props) {
                     {(nasional.length > 0 || internal) && (
                         <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
                             {nasional.length > 0 && (
-                                <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-muted,#f1f5f9)] p-5 sm:p-6">
+                                <article
+                                    data-tour="katalog.nasional"
+                                    className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-muted,#f1f5f9)] p-5 sm:p-6"
+                                >
                                     <Heading
                                         icon={Globe}
                                         title="Kanal Nasional"
@@ -178,7 +190,10 @@ export default function Katalog({ kanal, kantor }: Props) {
                                 </article>
                             )}
                             {internal && (
-                                <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-cream,#f7f3ee)] p-5 sm:p-6">
+                                <article
+                                    data-tour="katalog.pegawai"
+                                    className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-cream,#f7f3ee)] p-5 sm:p-6"
+                                >
                                     <Heading
                                         icon={Briefcase}
                                         emblem="/images/brand/logo-kementrans.png"
@@ -192,7 +207,7 @@ export default function Katalog({ kanal, kantor }: Props) {
                         </div>
                     )}
 
-                    <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
+                    <div data-tour="katalog.informasi" className="grid gap-5 lg:grid-cols-[2fr_1fr]">
                         <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-muted,#f1f5f9)] p-5 sm:p-6">
                             <Heading
                                 icon={Landmark}
@@ -226,7 +241,10 @@ export default function Katalog({ kanal, kantor }: Props) {
                     <KantorAccordion
                         offices={kantor}
                         aside={
-                            <div className="hidden flex-col items-start gap-3 rounded-[20px] border border-[var(--tcd-border-warm,#ece6dc)] bg-[var(--tcd-surface,#fff)] p-5 lg:flex">
+                            <div
+                                data-tour="katalog.tanya"
+                                className="hidden flex-col items-start gap-3 rounded-[20px] border border-[var(--tcd-border-warm,#ece6dc)] bg-[var(--tcd-surface,#fff)] p-5 lg:flex"
+                            >
                                 <TaraAvatar className="h-12 w-12" />
                                 <p className="font-heading text-[17px] leading-[1.41] font-bold text-[var(--tcd-heading,var(--t-deep))]">
                                     Tidak perlu datang langsung?

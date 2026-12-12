@@ -65,7 +65,7 @@ export default function PengetahuanTinjau({ article, remaining, skipped, sources
     return (
         <AdminLayout title="Tinjau artikel" subtitle="Cocokkan dengan sumbernya, lalu putuskan. Artikel berikutnya langsung tampil.">
             <div className="mx-auto max-w-3xl">
-                <div className="mb-4 flex items-center justify-between text-sm">
+                <div data-tour="tinjau.kepala" className="mb-4 flex items-center justify-between text-sm">
                     {canView ? (
                         <Link href="/admin/pengetahuan" className="flex items-center gap-1.5 text-gray-600 hover:text-gray-900">
                             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Basis Pengetahuan
@@ -80,7 +80,7 @@ export default function PengetahuanTinjau({ article, remaining, skipped, sources
                 </div>
 
                 {!article ? (
-                    <div className="rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-10 text-center">
+                    <div data-tour="tinjau.kosong" className="rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-10 text-center">
                         <PartyPopper className="text-primary mx-auto mb-3 h-8 w-8" aria-hidden="true" />
                         <p className="text-lg font-semibold text-gray-900">
                             {remaining === 0 ? 'Semua artikel sudah ditinjau.' : 'Tidak ada lagi artikel di antrean ini.'}
@@ -110,7 +110,7 @@ export default function PengetahuanTinjau({ article, remaining, skipped, sources
                             <h2 className="mt-1 text-xl font-semibold text-gray-900">{article.title}</h2>
                         </div>
 
-                        <div className="p-5">
+                        <div data-tour="tinjau.isi" className="p-5">
                             <p className="text-[15px] leading-relaxed whitespace-pre-line text-gray-800">
                                 <Highlighted text={article.body} />
                             </p>
@@ -121,7 +121,10 @@ export default function PengetahuanTinjau({ article, remaining, skipped, sources
                             {article.keywords && <p className="mt-2 text-xs text-gray-500">Kata kunci: {article.keywords}</p>}
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50 p-5">
+                        <div
+                            data-tour="tinjau.sumber"
+                            className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50 p-5"
+                        >
                             <div className="min-w-0 text-sm">
                                 <p className="text-xs text-gray-500">Sumber</p>
                                 <p className="font-medium text-gray-900">
@@ -142,7 +145,7 @@ export default function PengetahuanTinjau({ article, remaining, skipped, sources
                             )}
                         </div>
 
-                        <div className="space-y-4 border-t border-gray-100 p-5">
+                        <div data-tour="tinjau.keputusan" className="space-y-4 border-t border-gray-100 p-5">
                             <label className="flex items-start gap-3 text-sm text-gray-800">
                                 <input
                                     type="checkbox"
@@ -237,7 +240,11 @@ function PendingSources({ sources, canView }: { sources: PendingSource[]; canVie
     };
 
     return (
-        <section aria-labelledby="sumber-menunggu" className="mt-6 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]">
+        <section
+            data-tour="tinjau.sumber-menunggu"
+            aria-labelledby="sumber-menunggu"
+            className="mt-6 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]"
+        >
             <div className="border-b border-gray-100 p-5">
                 <h2 id="sumber-menunggu" className="flex items-center gap-2 text-base font-semibold text-gray-900">
                     <ShieldCheck className="text-primary h-5 w-5" aria-hidden="true" /> Sumber Resmi menunggu persetujuan ({sources.length})

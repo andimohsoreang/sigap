@@ -42,6 +42,7 @@ import { external, waLink, type KanalPublik } from '@/components/sigap/kanal-res
 import {
     AiExtras,
     AnswerBody,
+    chatTourMarks,
     ContactForm,
     csrfToken,
     isMine,
@@ -57,6 +58,7 @@ import {
     type ChatConfirmation,
     type ChatMessage,
     type ChatState,
+    type ChatTourMark,
     type Identity,
 } from '@/components/sigap/live-chat-widget';
 import { RecaptchaNotice } from '@/components/sigap/recaptcha-notice';
@@ -588,6 +590,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
             <a
                 href="/chat/transkrip"
                 aria-disabled={!hasConversation}
+                data-tour="chat.transkrip"
                 className={cn(
                     'flex h-9 items-center gap-1.5 rounded-full border border-[var(--tcd-border-strong,#d5dee6)] px-3.5 text-sm font-semibold text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f2f5f8)]',
                     !hasConversation && 'pointer-events-none opacity-40',
@@ -599,12 +602,13 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                 type="button"
                 disabled={!hasConversation || closed}
                 onClick={() => setConfirmEnd(true)}
+                data-tour="chat.akhiri"
                 className="flex h-9 items-center gap-1.5 rounded-full border border-[var(--tcd-border-strong,#d5dee6)] px-3.5 text-sm font-semibold text-[var(--tcd-danger,#b42318)] transition-colors hover:bg-[var(--tcd-danger-soft,#fef3f2)] disabled:opacity-40"
             >
                 <LogOut className="h-4 w-4" aria-hidden="true" /> Akhiri
             </button>
             {!loggedIn && (
-                <div className="relative">
+                <div className="relative" data-tour="chat.menu-lainnya">
                     <button
                         type="button"
                         onClick={() => setDeskMenuOpen((v) => !v)}
@@ -686,7 +690,10 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                         )}
 
                         {/* Kepala percakapan (desktop) */}
-                        <div className="hidden items-center gap-3 border-b border-[var(--tcd-border,#e8edf2)] px-7 py-3.5 lg:flex">
+                        <div
+                            data-tour="chat.kepala"
+                            className="hidden items-center gap-3 border-b border-[var(--tcd-border,#e8edf2)] px-7 py-3.5 lg:flex"
+                        >
                             <AvatarGroup staffName={staff?.nama ?? null} size={40} />
                             <div className="min-w-0 flex-1">
                                 <p className="font-heading truncate text-base font-bold text-[var(--tcd-heading,var(--t-deep))]">
@@ -701,7 +708,9 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                     {status}
                                 </p>
                             </div>
-                            <div className="flex shrink-0 items-center gap-2">{actions}</div>
+                            <div data-tour="chat.aksi" className="flex shrink-0 items-center gap-2">
+                                {actions}
+                            </div>
                         </div>
 
                         {/* Utas */}
@@ -710,6 +719,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                             role="log"
                             aria-live="polite"
                             aria-label="Riwayat percakapan"
+                            data-tour="chat.utas"
                             className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto bg-[var(--tcd-muted,#f7f9fb)] px-3.5 py-5 sm:px-6 lg:px-10"
                         >
                             {!loaded ? (
@@ -776,7 +786,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                             {pending
                                                 ? 'Sebelum saya bantu, boleh kenalan dulu? Pertanyaan Anda langsung saya proses setelah itu.'
                                                 : 'Sebelum mulai, boleh kenalan dulu? Supaya petugas tahu siapa yang bertanya.'}
-                                            <span className="mt-3 flex flex-wrap gap-2">
+                                            <span data-tour="chat.kenalan-pilihan" className="mt-3 flex flex-wrap gap-2">
                                                 <Link
                                                     href="/masuk"
                                                     className="flex items-center gap-1.5 rounded-full border border-[var(--tcd-border-strong,#c8d4df)] px-3 py-1.5 text-[13px] font-medium text-[var(--tcd-link,var(--t-navy))] hover:border-[var(--tcd-link,var(--t-navy))]"
@@ -836,7 +846,10 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                     )}
 
                                     {assistant?.butuh_kontak && (
-                                        <div className="overflow-hidden rounded-2xl border border-[var(--tcd-warning-border,oklch(0.924_0.12_95.746))]">
+                                        <div
+                                            data-tour="chat.form-kontak"
+                                            className="overflow-hidden rounded-2xl border border-[var(--tcd-warning-border,oklch(0.924_0.12_95.746))]"
+                                        >
                                             <ContactForm
                                                 reference={assistant.referensi}
                                                 onSaved={(reply, state) => {
@@ -874,7 +887,10 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
 
                         {/* Balasan cepat */}
                         {quickReplies.length > 0 && (
-                            <div className="transi-chips flex gap-2 overflow-x-auto border-t border-[var(--tcd-border,#eef2f6)] bg-[var(--tcd-surface,#fff)] px-3.5 pt-2.5 sm:px-6 lg:px-10">
+                            <div
+                                data-tour="chat.balasan-cepat"
+                                className="transi-chips flex gap-2 overflow-x-auto border-t border-[var(--tcd-border,#eef2f6)] bg-[var(--tcd-surface,#fff)] px-3.5 pt-2.5 sm:px-6 lg:px-10"
+                            >
                                 {quickReplies.map((q) => (
                                     <button
                                         key={q.label}
@@ -893,6 +909,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                         {links.length > 0 && (
                             <nav
                                 aria-label="Kanal pengaduan lain"
+                                data-tour="chat.kanal-lain"
                                 className={cn(
                                     'transi-chips flex gap-2 overflow-x-auto bg-[var(--tcd-surface,#fff)] px-3.5 pt-2 sm:px-6 lg:px-10',
                                     quickReplies.length === 0 && 'border-t border-[var(--tcd-border,#eef2f6)] pt-2.5',
@@ -921,6 +938,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                         {/* Penulis pesan */}
                         <form
                             onSubmit={submit}
+                            data-tour="chat.penulis"
                             className="border-t border-transparent bg-[var(--tcd-surface,#fff)] px-3 pt-2.5 pb-[max(env(safe-area-inset-bottom),12px)] sm:px-6 lg:px-10 lg:pb-4"
                         >
                             {error && !needsIdentity && (
@@ -970,6 +988,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                 onChange={(e) => pickFile(e.target.files?.[0])}
                             />
                             <div
+                                data-tour="chat.kolom-pesan"
                                 className={cn(
                                     'flex h-14 items-center gap-1 rounded-full border bg-[var(--tcd-muted,#f6f8fa)] pr-1.5 pl-2 transition-colors focus-within:bg-[var(--tcd-surface,#fff)]',
                                     'border-[var(--tcd-border-strong,#d5dee7)] focus-within:border-[var(--tcd-link,var(--t-navy))]',
@@ -984,6 +1003,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                             disabled={sending}
                                             aria-label="Lampirkan foto atau dokumen"
                                             title="Lampirkan foto atau PDF (maks. 5 MB)"
+                                            data-tour="chat.lampiran"
                                             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--tcd-text-2,#5b6b7a)] transition-colors hover:bg-[var(--tcd-surface,#fff)] hover:text-[var(--tcd-link,var(--t-navy))] disabled:opacity-50"
                                         >
                                             <Paperclip className="h-5 w-5" />
@@ -993,6 +1013,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                             onClick={() => cameraInputRef.current?.click()}
                                             disabled={sending}
                                             aria-label="Ambil foto"
+                                            data-tour="chat.kamera"
                                             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--tcd-text-2,#5b6b7a)] transition-colors hover:bg-[var(--tcd-surface,#fff)] hover:text-[var(--tcd-link,var(--t-navy))] disabled:opacity-50 lg:hidden"
                                         >
                                             <Camera className="h-5 w-5" />
@@ -1048,6 +1069,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                     <aside
                         className="hidden min-h-0 overflow-y-auto border-l border-[var(--tcd-border,#e8edf2)] bg-[var(--tcd-surface,#fff)] px-6 py-7 lg:block"
                         aria-label="Tiket dari percakapan ini"
+                        data-tour="chat.panel-tiket"
                     >
                         <TicketPanel panel={panel} aiAktif={layanan.ai_aktif} />
                     </aside>
@@ -1137,7 +1159,7 @@ function LeftPanel({ layanan, topics, onTopic }: { layanan: Layanan; topics: typ
                     TARA Agent AI. Menjawab dari sumber resmi Kementerian Transmigrasi, lalu meneruskan ke petugas bila perlu tindakan.
                 </p>
             </div>
-            <div className="flex flex-col gap-3">
+            <div data-tour="chat.status-layanan" className="flex flex-col gap-3">
                 <p className="text-[11px] font-semibold tracking-[0.12em] text-[#8fa9bf] uppercase">Status layanan</p>
                 {layanan.ai_aktif && <StatusRow icon={Bot} label="TARA" value="Online 24 jam" dot="bg-[#4ade80]" />}
                 <StatusRow
@@ -1151,7 +1173,7 @@ function LeftPanel({ layanan, topics, onTopic }: { layanan: Layanan; topics: typ
                 )}
                 {!layanan.petugas_tersedia && <p className="text-xs text-[#8fa9bf]">Jam petugas: {layanan.jam_label}</p>}
             </div>
-            <div className="flex flex-col gap-2.5">
+            <div data-tour="chat.topik" className="flex flex-col gap-2.5">
                 <p className="text-[11px] font-semibold tracking-[0.12em] text-[#8fa9bf] uppercase">Mulai topik baru</p>
                 {topics.map((t) => (
                     <button
@@ -1205,7 +1227,10 @@ function MobileTopBar({
     children: ReactNode;
 }) {
     return (
-        <div className="relative flex h-16 shrink-0 items-center gap-1.5 bg-[var(--tcd-primary,var(--t-navy))] px-1 pt-[env(safe-area-inset-top)] text-white lg:hidden">
+        <div
+            data-tour="chat.kepala"
+            className="relative flex h-16 shrink-0 items-center gap-1.5 bg-[var(--tcd-primary,var(--t-navy))] px-1 pt-[env(safe-area-inset-top)] text-white lg:hidden"
+        >
             <button
                 type="button"
                 onClick={() => leaveChat()}
@@ -1232,6 +1257,7 @@ function MobileTopBar({
                 onClick={onMenu}
                 aria-expanded={menuOpen}
                 aria-label="Menu lainnya"
+                data-tour="chat.aksi"
                 className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"
             >
                 <MoreVertical className="h-5 w-5" />
@@ -1270,7 +1296,10 @@ function AvatarGroup({ staffName, size, ring = false }: { staffName: string | nu
 function TicketStrip({ panel, onDetail }: { panel: Panel; onDetail: () => void }) {
     const t = panel.tiket;
     return (
-        <div className="flex shrink-0 items-center gap-3 border-b border-[var(--tcd-border,#e8edf2)] bg-[var(--tcd-surface,#fff)] px-4 py-2.5 lg:hidden">
+        <div
+            data-tour="chat.panel-tiket"
+            className="flex shrink-0 items-center gap-3 border-b border-[var(--tcd-border,#e8edf2)] bg-[var(--tcd-surface,#fff)] px-4 py-2.5 lg:hidden"
+        >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--tcd-muted,#eef3f7)]">
                 <Ticket className="h-[18px] w-[18px] text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
             </span>
@@ -1547,6 +1576,8 @@ function MessageList({
         }
         return out;
     }, [messages]);
+    // Penanda tur (data-tour) hanya di pesan terakhir tiap jenis.
+    const tourMarks = useMemo(() => chatTourMarks(messages), [messages]);
 
     return (
         <>
@@ -1564,6 +1595,7 @@ function MessageList({
                         key={r.m.id}
                         m={r.m}
                         canAskStaff={withAi && !closed && r.m.id === lastUnknownId}
+                        marks={tourMarks.get(r.m.id)}
                         onRate={onRate}
                         onSatisfy={onSatisfy}
                         onStaff={onStaff}
@@ -1578,6 +1610,7 @@ function MessageList({
 function MessageRow({
     m,
     canAskStaff,
+    marks = [],
     onRate,
     onSatisfy,
     onStaff,
@@ -1585,6 +1618,7 @@ function MessageRow({
 }: {
     m: ChatMessage;
     canAskStaff: boolean;
+    marks?: readonly ChatTourMark[];
     onRate: (m: ChatMessage, helpful: boolean) => void;
     onSatisfy: (m: ChatMessage, nilai: number) => void;
     onStaff: () => void;
@@ -1594,7 +1628,7 @@ function MessageRow({
         return (
             <div className="transi-msg-in flex justify-center">
                 <div className="w-full max-w-[560px]">
-                    <SystemNotice message={m} onSatisfy={onSatisfy} />
+                    <SystemNotice message={m} onSatisfy={onSatisfy} marks={marks} />
                 </div>
             </div>
         );
@@ -1637,9 +1671,12 @@ function MessageRow({
                     <span className="font-semibold text-[var(--tcd-heading,var(--t-deep))]">{fromStaff ? `${m.penulis} · Petugas` : 'TARA'}</span>
                     <span className="text-[var(--tcd-text-3,#6d7681)]">{jam(m.pada)}</span>
                 </p>
-                <div className="rounded-2xl rounded-tl-[4px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] px-3.5 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[var(--tcd-text,#1f2d3a)]">
+                <div
+                    data-tour={marks.includes('jawaban') ? 'chat.jawaban' : undefined}
+                    className="rounded-2xl rounded-tl-[4px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] px-3.5 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[var(--tcd-text,#1f2d3a)]"
+                >
                     {m.konfirmasi ? (
-                        <ConfirmationCard card={m.konfirmasi} onAnswer={onAnswer} />
+                        <ConfirmationCard card={m.konfirmasi} onAnswer={onAnswer} mark={marks.includes('konfirmasi')} />
                     ) : (
                         !(m.lampiran && m.body.startsWith('📎')) && (fromStaff ? m.body : <AnswerBody text={m.body} />)
                     )}
@@ -1648,7 +1685,7 @@ function MessageRow({
                             <AttachmentView a={m.lampiran} />
                         </span>
                     )}
-                    {!fromStaff && <AiExtras message={m} onRate={(h) => onRate(m, h)} onStaff={onStaff} canAskStaff={canAskStaff} />}
+                    {!fromStaff && <AiExtras message={m} onRate={(h) => onRate(m, h)} onStaff={onStaff} canAskStaff={canAskStaff} marks={marks} />}
                 </div>
             </div>
         </div>
@@ -1694,9 +1731,11 @@ function AttachmentView({ a, mine = false }: { a: ChatAttachment; mine?: boolean
 function ConfirmationCard({
     card,
     onAnswer,
+    mark = false,
 }: {
     card: ChatConfirmation;
     onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string) => Promise<boolean>;
+    mark?: boolean;
 }) {
     const [editing, setEditing] = useState(false);
     const [koreksi, setKoreksi] = useState('');
@@ -1709,7 +1748,7 @@ function ConfirmationCard({
     };
 
     return (
-        <span className="block whitespace-normal">
+        <span data-tour={mark ? 'chat.konfirmasi' : undefined} className="block whitespace-normal">
             <span className="block">{card.pengantar}</span>
             <dl className="mt-2.5 grid gap-2 rounded-xl border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-muted,#f6f8fa)] p-3">
                 {card.data.map((d) => (
@@ -1905,6 +1944,7 @@ function IdentityCard({
         <form
             onSubmit={submit}
             noValidate
+            data-tour="chat.kenalan"
             className="transi-msg-in flex w-full max-w-[460px] flex-col gap-3 self-start rounded-2xl border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-4 shadow-[0_10px_30px_rgba(2,43,74,0.06)] sm:ml-[42px] sm:p-5"
         >
             <p className="font-heading text-[17px] font-bold text-[var(--tcd-heading,var(--t-deep))]">

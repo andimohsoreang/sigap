@@ -148,6 +148,7 @@ export default function KesehatanAi(props: Props) {
                     type="button"
                     onClick={refresh}
                     disabled={refreshing}
+                    data-tour="kesehatan.muat-ulang"
                     className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] px-3.5 text-sm font-medium text-[var(--adm-text)] hover:bg-[var(--adm-surface-2)] disabled:opacity-60"
                 >
                     <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} aria-hidden="true" />
@@ -157,7 +158,7 @@ export default function KesehatanAi(props: Props) {
         >
             <div className="space-y-6">
                 {/* Status penyedia */}
-                <section className={cn('rounded-xl border p-5 md:p-6', style.box)} aria-labelledby="status-ai">
+                <section data-tour="kesehatan.status" className={cn('rounded-xl border p-5 md:p-6', style.box)} aria-labelledby="status-ai">
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                         <div className="flex min-w-0 gap-3">
                             <StatusIcon className="mt-0.5 h-6 w-6 shrink-0 text-[var(--adm-text)]" aria-hidden="true" />
@@ -185,7 +186,7 @@ export default function KesehatanAi(props: Props) {
                 </section>
 
                 {/* Angka hari ini */}
-                <section aria-labelledby="hari-ini">
+                <section data-tour="kesehatan.angka" aria-labelledby="hari-ini">
                     <h2 id="hari-ini" className="sr-only">
                         Angka hari ini
                     </h2>
@@ -224,7 +225,7 @@ export default function KesehatanAi(props: Props) {
 
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <BudgetCard budget={budget} />
-                    <Card eyebrow="Ketahanan" title="Antrean & pemutus sirkuit">
+                    <Card data-tour="kesehatan.ketahanan" eyebrow="Ketahanan" title="Antrean & pemutus sirkuit">
                         <dl className="mt-4 divide-y divide-[var(--adm-border)] text-sm">
                             <Row label="Menunggu di antrean jawaban" value={queue.menunggu === null ? '—' : nf(queue.menunggu)} />
                             <Row
@@ -246,7 +247,7 @@ export default function KesehatanAi(props: Props) {
                 </div>
 
                 {/* Per tugas */}
-                <Card eyebrow="Hari ini" title="Panggilan per tugas">
+                <Card data-tour="kesehatan.per-tugas" eyebrow="Hari ini" title="Panggilan per tugas">
                     {/* Ponsel: satu kartu per tugas; layar lebar: tabel. */}
                     <ul className="mt-4 space-y-3 md:hidden">
                         {perTask.map((t) => (
@@ -306,7 +307,7 @@ export default function KesehatanAi(props: Props) {
                 </Card>
 
                 {/* Tren: 14 kolom di layar lebar; 7 batang mendatar di layar sempit agar tanggal tetap terbaca. */}
-                <Card eyebrow="Tren harian" title="Panggilan AI per hari">
+                <Card data-tour="kesehatan.tren" eyebrow="Tren harian" title="Panggilan AI per hari">
                     <div className="mt-4 hidden lg:block">
                         <ColumnChart
                             label={`Panggilan AI per hari menurut hasil, ${tren.length} hari terakhir`}
@@ -330,7 +331,7 @@ export default function KesehatanAi(props: Props) {
                 <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                     <QualityCard runs={uji} />
 
-                    <Card eyebrow="Diagnosis" title="Galat terakhir">
+                    <Card data-tour="kesehatan.galat" eyebrow="Diagnosis" title="Galat terakhir">
                         {errors.length === 0 ? (
                             <p className="mt-4 rounded-lg bg-[var(--adm-surface-2)] px-4 py-6 text-center text-sm text-[var(--adm-text-2)]">
                                 Belum ada galat tercatat.
@@ -373,9 +374,20 @@ export default function KesehatanAi(props: Props) {
 
 /* ------------------------------ Komponen ------------------------------- */
 
-function Card({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
+function Card({
+    eyebrow,
+    title,
+    children,
+    'data-tour': dataTour,
+}: {
+    eyebrow: string;
+    title: string;
+    children: ReactNode;
+    /** Penanda tur interaktif. */
+    'data-tour'?: string;
+}) {
     return (
-        <section className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] p-5 md:p-6">
+        <section data-tour={dataTour} className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] p-5 md:p-6">
             <p className="text-[11px] font-semibold tracking-[0.12em] text-[var(--adm-text-3)] uppercase">{eyebrow}</p>
             <h2 className="mt-1 text-lg leading-snug font-bold text-[var(--adm-text)]">{title}</h2>
             {children}
@@ -421,7 +433,7 @@ function BudgetCard({ budget }: { budget: Props['anggaran'] }) {
     ];
 
     return (
-        <Card eyebrow="Biaya" title="Anggaran token harian">
+        <Card data-tour="kesehatan.anggaran" eyebrow="Biaya" title="Anggaran token harian">
             {unlimited ? (
                 <>
                     <p className="mt-4 text-sm text-[var(--adm-text-2)]">
@@ -470,7 +482,7 @@ function QualityCard({ runs }: { runs: QualityRun[] }) {
     const last = runs[0];
 
     return (
-        <Card eyebrow="Gerbang kualitas" title="Uji kualitas TARA">
+        <Card data-tour="kesehatan.uji" eyebrow="Gerbang kualitas" title="Uji kualitas TARA">
             {!last ? (
                 <p className="mt-4 rounded-lg bg-[var(--adm-surface-2)] px-4 py-6 text-center text-sm text-[var(--adm-text-2)]">
                     Belum ada hasil uji tersimpan. Uji berjalan otomatis tiap Senin 03.00 WIB bila model sungguhan aktif.

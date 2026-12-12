@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { AccessibilityMenu, AccessibilityMenuRow, ThemeMenuRow, ThemeToggle } from '@/components/sigap/accessibility';
 import { cn } from '@/lib/utils';
+import { BarisPanduanMenu, TombolPanduanPublik } from '@/tur/tombol-panduan';
 
 /** Header beranda baru & halaman Chat TARA (desain pen.dev). */
 
@@ -70,7 +71,7 @@ export default function TransiHeader({
                     </span>
                 </Link>
 
-                <nav aria-label="Navigasi utama" className="hidden items-center gap-5 lg:flex xl:gap-8">
+                <nav aria-label="Navigasi utama" data-tour="publik.menu" className="hidden items-center gap-5 lg:flex xl:gap-8">
                     {NAV.map((n) => (
                         <Link
                             key={n.href}
@@ -91,6 +92,7 @@ export default function TransiHeader({
 
                 <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                     <ThemeToggle className="hidden sm:flex" />
+                    <TombolPanduanPublik className="hidden sm:flex" />
                     <button
                         type="button"
                         onClick={onChat}
@@ -100,6 +102,7 @@ export default function TransiHeader({
                     </button>
                     <Link
                         href={account.href}
+                        data-tour="publik.masuk"
                         className="transi-lift flex h-10 items-center rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-3.5 text-[15px] font-semibold whitespace-nowrap text-white hover:bg-[var(--tcd-primary-hover,#00508a)] sm:px-[18px]"
                     >
                         {account.label}
@@ -110,6 +113,7 @@ export default function TransiHeader({
                         aria-expanded={open}
                         aria-controls="menu-ponsel"
                         aria-label={open ? 'Tutup menu' : 'Buka menu'}
+                        data-tour="publik.menu-hp"
                         className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--tcd-border-strong,#d5dee6)] text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f2f5f8)] lg:hidden"
                     >
                         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -136,6 +140,7 @@ export default function TransiHeader({
                         ))}
                         <ThemeMenuRow />
                         <AccessibilityMenuRow onOpen={() => setOpen(false)} />
+                        <BarisPanduanMenu onOpen={() => setOpen(false)} />
                         <button
                             type="button"
                             onClick={() => {

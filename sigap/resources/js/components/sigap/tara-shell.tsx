@@ -6,6 +6,7 @@ import { FlashNotice } from '@/components/sigap/tara-form';
 import TransiHeader, { type TaraNav } from '@/components/sigap/transi-header';
 import { goToChat } from '@/lib/chat-transition';
 import { cn } from '@/lib/utils';
+import { TautanPanduanFooter } from '@/tur/tombol-panduan';
 import { type SharedData } from '@/types';
 
 /**
@@ -76,7 +77,7 @@ export function TaraEyebrow({ children, tone = 'teal', className }: { children: 
 /** Tombol TARA melayang: membuka halaman chat layar penuh. */
 export function TaraLauncher() {
     return (
-        <div className="transi-launcher fixed right-4 bottom-4 z-[100] flex items-center gap-3 sm:right-6 sm:bottom-6">
+        <div data-tour="publik.tara" className="transi-launcher fixed right-4 bottom-4 z-[100] flex items-center gap-3 sm:right-6 sm:bottom-6">
             <button
                 type="button"
                 onClick={(e) => goToChat({ source: e.currentTarget.parentElement })}
@@ -119,7 +120,7 @@ export function TaraFooter() {
     ];
 
     return (
-        <footer className="bg-[#011e33] text-[#9fb2c3]">
+        <footer data-tour="publik.footer" className="bg-[#011e33] text-[#9fb2c3]">
             <div className="mx-auto flex max-w-[1312px] flex-col gap-10 px-4 pt-12 pb-8 sm:px-6 lg:px-16 lg:pt-16">
                 <div className="flex flex-col gap-10 lg:flex-row lg:gap-16">
                     <div className="flex flex-col gap-3 lg:w-[420px]">
@@ -152,6 +153,9 @@ export function TaraFooter() {
                                         {label}
                                     </Link>
                                 ))}
+                                {title === 'Informasi' && (
+                                    <TautanPanduanFooter className="w-fit text-left text-[15px] transition-colors hover:text-white" />
+                                )}
                             </div>
                         ))}
                     </div>

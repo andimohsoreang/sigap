@@ -440,6 +440,7 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                 <div className="flex flex-wrap items-center gap-2 print:hidden">
                     <Select value={periode.value} onValueChange={(v) => visit({ periode: v })}>
                         <SelectTrigger
+                            data-tour="matriks.periode"
                             className="h-10 w-auto min-w-[168px] gap-2 bg-[var(--acd-surface,#fff)] font-medium"
                             aria-label={`Periode: ${periode.label}`}
                         >
@@ -457,6 +458,7 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                     </Select>
                     <Select value={filters.provinsi || 'all'} onValueChange={(v) => visit({ provinsi: v === 'all' ? '' : v, region_id: '' })}>
                         <SelectTrigger
+                            data-tour="matriks.provinsi"
                             className="h-10 w-auto min-w-[180px] gap-2 bg-[var(--acd-surface,#fff)] font-medium"
                             aria-label={`Provinsi: ${regionName}`}
                         >
@@ -472,7 +474,7 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                             ))}
                         </SelectContent>
                     </Select>
-                    <Button size="sm" className="h-10 px-4" onClick={() => window.print()}>
+                    <Button data-tour="matriks.cetak" size="sm" className="h-10 px-4" onClick={() => window.print()}>
                         <Printer className="h-4 w-4" /> Print
                     </Button>
                 </div>
@@ -496,7 +498,10 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                 </p>
 
                 {drillChips.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--adm-border)] bg-[var(--adm-surface-2)] px-4 py-3 text-sm print:hidden">
+                    <div
+                        data-tour="matriks.saringan"
+                        className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--adm-border)] bg-[var(--adm-surface-2)] px-4 py-3 text-sm print:hidden"
+                    >
                         <span className="font-semibold text-[var(--adm-text)]">Disaring:</span>
                         {drillChips.map((c) => (
                             <button
@@ -556,7 +561,7 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
 
                         {!isEmpty && (
                             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-[1.6fr_1fr_1fr]">
-                                <Card className="p-5 md:p-6 lg:col-span-2 xl:col-span-1">
+                                <Card data-tour="matriks.tren" className="p-5 md:p-6 lg:col-span-2 xl:col-span-1">
                                     <CardHeading eyebrow="Tren" title={`Masuk dan selesai per ${rekap.tren.satuan}`} />
                                     <p className="mt-1 text-xs text-[var(--adm-text-3)]">
                                         Selesai dihitung dari tanggal selesai, termasuk tiket yang masuk sebelum periode ini. Tahap Selesai di atas
@@ -566,7 +571,7 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                                         <TrendChart points={rekap.tren.titik} unit={rekap.tren.satuan} />
                                     </div>
                                 </Card>
-                                <Card className="p-5 md:p-6">
+                                <Card data-tour="matriks.komposisi" className="p-5 md:p-6">
                                     <CardHeading eyebrow="Status" title="Komposisi status" />
                                     <div className="mt-4">
                                         <DonutChart
@@ -624,7 +629,7 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                         )}
 
                         {/* Daftar tiket (fitur lama): saringan, pencarian, paginasi & sorting server-side. */}
-                        <section id="daftar-tiket" className="scroll-mt-24 print:break-before-page">
+                        <section id="daftar-tiket" data-tour="matriks.daftar-tiket" className="scroll-mt-24 print:break-before-page">
                             {extraChips.length > 0 && (
                                 <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
                                     <span className="text-[var(--adm-text-3)]">Saringan tambahan:</span>
@@ -696,7 +701,7 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
 /** Admin dengan Matriks tetapi tanpa Manajemen Tiket: jelaskan, jangan tampilkan angka nol. */
 function NoTicketAccess() {
     return (
-        <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start md:p-7">
+        <Card data-tour="matriks.tanpa-akses-tiket" className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start md:p-7">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--adm-primary-soft)] text-[var(--acd-link,var(--adm-primary))]">
                 <Lock className="h-6 w-6" aria-hidden="true" />
             </span>
@@ -711,8 +716,12 @@ function NoTicketAccess() {
     );
 }
 
-function Card({ className, children }: { className?: string; children: ReactNode }) {
-    return <section className={cn('rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]', className)}>{children}</section>;
+function Card({ className, children, 'data-tour': tour }: { className?: string; children: ReactNode; 'data-tour'?: string }) {
+    return (
+        <section data-tour={tour} className={cn('rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]', className)}>
+            {children}
+        </section>
+    );
 }
 
 function CardHeading({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
@@ -771,7 +780,7 @@ function FlowCard({
 
             <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-stretch">
                 {/* Pintu masuk */}
-                <div className="rounded-xl bg-[var(--adm-primary-soft)] p-4 lg:w-[236px] lg:shrink-0">
+                <div data-tour="matriks.pintu-masuk" className="rounded-xl bg-[var(--adm-primary-soft)] p-4 lg:w-[236px] lg:shrink-0">
                     <p className="flex items-center gap-2 text-sm font-semibold text-[var(--acd-link,var(--adm-primary))]">
                         <Inbox className="h-4 w-4" aria-hidden="true" /> Pintu masuk
                     </p>
@@ -800,6 +809,7 @@ function FlowCard({
                             {chevron}
                             <Link
                                 href={stageUrl(stage.key)}
+                                data-tour={stage.key === 'baru' ? 'matriks.tahap' : undefined}
                                 className={cn(
                                     'group flex flex-col rounded-xl border-[1.5px] bg-[var(--acd-surface,#fff)] p-4 transition-shadow hover:shadow-md lg:min-w-0 lg:flex-1',
                                     active && 'ring-2 ring-offset-2',
@@ -855,7 +865,10 @@ function FlowCard({
             </div>
 
             {/* Ditangani tanpa tiket (percakapan & rujukan tidak terikat unit kerja). */}
-            <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-[var(--adm-surface-2)] px-4 py-3 text-[13px] text-[var(--adm-text-2)]">
+            <div
+                data-tour="matriks.tanpa-tiket"
+                className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-[var(--adm-surface-2)] px-4 py-3 text-[13px] text-[var(--adm-text-2)]"
+            >
                 <span className="flex items-center gap-2 font-semibold text-[var(--adm-text)]">
                     Ditangani tanpa tiket {unitScoped && <NasionalTag />}
                 </span>
@@ -940,7 +953,7 @@ function KpiRow({
             : 'Belum selesai dan lewat tenggat';
 
     return (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+        <div data-tour="matriks.kpi" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
             <AdminStat label="Laporan masuk" value={nf(total)} unit="tiket" hint={disaring ? 'Sesuai saringan' : 'Dari semua kanal'} icon={Inbox} />
             <AdminStat label="Jumlah pelapor" value={nf(pelapor)} unit="orang" hint="Satu orang dihitung sekali" icon={Users} />
             <AdminStat
@@ -992,11 +1005,12 @@ function MatrixCard({
     const [view, setView] = useState<'tabel' | 'grafik'>('tabel');
 
     return (
-        <Card className="overflow-hidden">
+        <Card data-tour="matriks.rekap" className="overflow-hidden">
             <div className="p-5 md:px-6">
                 <CardHeading eyebrow="Matriks rekapitulasi" title={sumbu.title}>
                     <div className="flex flex-wrap items-center gap-2 print:hidden">
                         <div
+                            data-tour="matriks.tampilan"
                             className="flex rounded-lg border border-[var(--adm-border)] bg-[var(--adm-surface-2)] p-1"
                             role="group"
                             aria-label="Tampilan matriks"
@@ -1023,6 +1037,7 @@ function MatrixCard({
                             ))}
                         </div>
                         <nav
+                            data-tour="matriks.sumbu"
                             className="flex rounded-lg border border-[var(--adm-border)] bg-[var(--adm-surface-2)] p-1 print:hidden"
                             aria-label="Sumbu baris matriks"
                         >
@@ -1062,7 +1077,7 @@ function MatrixCard({
                 </div>
             )}
 
-            <div className={cn('overflow-x-auto', view === 'grafik' && 'hidden print:block')}>
+            <div data-tour="matriks.rekap-tabel" className={cn('overflow-x-auto', view === 'grafik' && 'hidden print:block')}>
                 <table className="w-full min-w-[980px] border-t border-[var(--adm-border)] text-sm">
                     <thead className="bg-[var(--adm-surface-2)] text-[11px] font-semibold tracking-[0.06em] text-[var(--adm-text-3)] uppercase">
                         <tr>
@@ -1096,7 +1111,7 @@ function MatrixCard({
                                 </td>
                             </tr>
                         )}
-                        {matriks.rows.map((row) => {
+                        {matriks.rows.map((row, i) => {
                             const Icon = ROW_ICON[row.ikon ?? ''] ?? Tag;
                             const picked = isPicked(row.param);
                             const name = (
@@ -1108,7 +1123,11 @@ function MatrixCard({
                                 </>
                             );
                             return (
-                                <tr key={row.key || 'kosong'} className={cn(picked && 'bg-[var(--adm-primary-soft)]')}>
+                                <tr
+                                    key={row.key || 'kosong'}
+                                    data-tour={i === 0 ? 'matriks.baris-pertama' : undefined}
+                                    className={cn(picked && 'bg-[var(--adm-primary-soft)]')}
+                                >
                                     <th scope="row" className="px-6 py-2.5 text-left font-semibold text-[var(--adm-text)]">
                                         {row.param ? (
                                             <button
@@ -1240,7 +1259,7 @@ function SlaBar({ pct }: { pct: number | null }) {
 
 function ImpactCard({ rows }: { rows: Rekap['dampak'] }) {
     return (
-        <Card className="flex flex-col p-5 md:p-6">
+        <Card data-tour="matriks.target-sla" className="flex flex-col p-5 md:p-6">
             <CardHeading eyebrow="Tingkat dampak" title="Target SLA per tingkat dampak" />
             <div className="-mx-1 mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel target SLA per dampak">
                 <table className="w-full min-w-[480px] text-sm">
@@ -1329,7 +1348,7 @@ const MUTU = [
 function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; tahunan: IkmTahunan; periode: string }) {
     const unitScoped = useUnitScoped();
     return (
-        <Card className="p-5 md:p-6">
+        <Card data-tour="matriks.ikm" className="p-5 md:p-6">
             <CardHeading eyebrow="Survei kepuasan masyarakat" title="Indeks Kepuasan Masyarakat (IKM)" />
             <p className="mt-1 text-[13px] text-[var(--adm-text-3)]">9 unsur SKM sesuai Permenpan RB No. 14 Tahun 2017, skala 1 sampai 4.</p>
             <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
@@ -1347,7 +1366,7 @@ function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; t
                         warn={76.61}
                     />
                     {tahunan.tahun.length > 0 && (
-                        <dl className="space-y-1.5 border-t border-[var(--adm-border)] pt-3 text-[13px]">
+                        <dl data-tour="matriks.ikm-tahunan" className="space-y-1.5 border-t border-[var(--adm-border)] pt-3 text-[13px]">
                             {unitScoped && (
                                 <div className="flex items-center gap-2 text-xs text-[var(--adm-text-3)]">
                                     <NasionalTag /> IKM per tahun seluruh Contact Center
@@ -1373,7 +1392,7 @@ function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; t
                         ))}
                     </dl>
                 </div>
-                <div>
+                <div data-tour="matriks.ikm-unsur">
                     <p className="text-[13px] font-semibold text-[var(--adm-text)]">Nilai per unsur · {periode}</p>
                     {survei.responden === 0 ? (
                         <p className="mt-3 text-sm text-[var(--adm-text-3)]">Belum ada survei pada periode ini.</p>
@@ -1439,7 +1458,7 @@ function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; t
 
 function SlaDampakCard({ rows }: { rows: Rekap['dampak'] }) {
     return (
-        <Card className="p-5 md:p-6">
+        <Card data-tour="matriks.sla-dampak" className="p-5 md:p-6">
             <CardHeading eyebrow="SLA per dampak" title="Ketepatan waktu tiap tingkat dampak" />
             <div className="mt-4">
                 <ColumnChart
@@ -1494,7 +1513,7 @@ function LayananCard({
     const unitScoped = useUnitScoped();
 
     return (
-        <Card className="p-5 md:p-6">
+        <Card data-tour="matriks.layanan" className="p-5 md:p-6">
             <CardHeading eyebrow="Layanan Contact Center" title="Layanan chat TARA">
                 <div className="flex items-center gap-3">
                     {unitScoped && <NasionalTag />}
@@ -1554,7 +1573,7 @@ function PetugasCard({ rows, ticketUrl }: { rows: StaffRow[]; ticketUrl: TicketU
     const shown = all ? rows : rows.slice(0, PETUGAS_TOP);
 
     return (
-        <Card className="p-5 md:p-6">
+        <Card data-tour="matriks.petugas" className="p-5 md:p-6">
             <CardHeading eyebrow="Kinerja petugas" title="Tiket per petugas" />
             <p className="mt-1 text-[13px] text-[var(--adm-text-2)]">
                 Status tiket yang ditangani tiap petugas.{ticketUrl(null) ? ' Klik nama untuk membuka tiketnya.' : ''} Tepat waktu berarti selesai
@@ -1568,7 +1587,13 @@ function PetugasCard({ rows, ticketUrl }: { rows: StaffRow[]; ticketUrl: TicketU
                 />
             </div>
             {shown.length > 0 && (
-                <div className="-mx-1 mt-5 overflow-x-auto" tabIndex={0} role="region" aria-label="Ringkasan kinerja petugas">
+                <div
+                    data-tour="matriks.petugas-tabel"
+                    className="-mx-1 mt-5 overflow-x-auto"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Ringkasan kinerja petugas"
+                >
                     <table className="w-full min-w-[460px] text-[13px]">
                         <thead className="text-[11px] font-semibold tracking-[0.06em] text-[var(--adm-text-3)] uppercase">
                             <tr className="border-b border-[var(--adm-border)]">
@@ -1633,7 +1658,7 @@ function ProvinceMapCard({
     const mapped = rows.filter((r) => r.provinsi !== 'Tanpa provinsi');
 
     return (
-        <Card className="p-5 md:p-6">
+        <Card data-tour="matriks.peta" className="p-5 md:p-6">
             <CardHeading eyebrow="Peta wilayah" title="Sebaran per provinsi">
                 <p className="text-xs text-[var(--adm-text-2)]">{periode}</p>
             </CardHeading>
@@ -1704,7 +1729,10 @@ function OverdueCard({
 }) {
     if (data.total === 0) {
         return luarPeriode > 0 ? (
-            <p className="flex items-center gap-2 rounded-xl border border-[var(--acd-danger-border,#f4c7c2)] bg-[var(--adm-danger-soft)] px-5 py-3 text-sm text-[var(--adm-danger)]">
+            <p
+                data-tour="matriks.lewat-luar-periode"
+                className="flex items-center gap-2 rounded-xl border border-[var(--acd-danger-border,#f4c7c2)] bg-[var(--adm-danger-soft)] px-5 py-3 text-sm text-[var(--adm-danger)]"
+            >
                 <Siren className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Tidak ada tiket lewat tenggat pada periode ini, tetapi {nf(luarPeriode)} tiket dari periode lain masih melewati tenggat.
                 <Link href={semuaUrl} className="ml-auto font-semibold underline">
@@ -1715,7 +1743,7 @@ function OverdueCard({
     }
 
     return (
-        <Card className="overflow-hidden border-[var(--acd-danger-border,#f4c7c2)]">
+        <Card data-tour="matriks.perlu-tindakan" className="overflow-hidden border-[var(--acd-danger-border,#f4c7c2)]">
             <div className="flex flex-wrap items-center gap-3 bg-[var(--adm-danger-soft)] px-5 py-4 md:px-6">
                 <Siren className="h-5 w-5 shrink-0 text-[var(--adm-danger)]" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
@@ -1729,6 +1757,7 @@ function OverdueCard({
                 {listUrl && (
                     <Link
                         href={listUrl}
+                        data-tour="matriks.buka-tiket"
                         className="flex items-center gap-1.5 text-sm font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline print:hidden"
                     >
                         Buka di Manajemen Tiket <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -1748,8 +1777,8 @@ function OverdueCard({
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--adm-border)]">
-                        {data.items.map((t) => (
-                            <tr key={t.nomor}>
+                        {data.items.map((t, i) => (
+                            <tr key={t.nomor} data-tour={i === 0 ? 'matriks.perlu-tindakan-pertama' : undefined}>
                                 <td className="px-6 py-3">
                                     {canTiket ? (
                                         <Link
@@ -1833,7 +1862,7 @@ function EmptyPanel({ rekap }: { rekap: Rekap }) {
     ];
 
     return (
-        <Card className="p-5 md:p-7">
+        <Card data-tour="matriks.kosong" className="p-5 md:p-7">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--adm-primary-soft)] text-[var(--acd-link,var(--adm-primary))]">
                     <Inbox className="h-6 w-6" aria-hidden="true" />

@@ -337,6 +337,7 @@ export default function Chat({
         >
             {kpi && (
                 <div
+                    data-tour="pesan.kpi"
                     className={cn(
                         'mb-4 grid-cols-3 divide-x divide-gray-200 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]',
                         mobileThread && active ? 'hidden lg:grid' : 'grid',
@@ -360,6 +361,7 @@ export default function Chat({
                     <div className="space-y-3 border-b border-gray-200 p-4">
                         {tabCounts && (
                             <div
+                                data-tour="pesan.tabs"
                                 className={cn('grid gap-1 rounded-lg bg-gray-100 p-1', visibleTabs.length > 4 ? 'grid-cols-5' : 'grid-cols-4')}
                                 role="tablist"
                                 aria-label="Status percakapan"
@@ -384,7 +386,7 @@ export default function Chat({
                                 ))}
                             </div>
                         )}
-                        <div className="relative">
+                        <div data-tour="pesan.cari" className="relative">
                             <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
                             <label htmlFor="cari-percakapan" className="sr-only">
                                 Cari percakapan
@@ -400,14 +402,14 @@ export default function Chat({
                         </div>
                     </div>
 
-                    <ul className="flex-1 divide-y divide-gray-100 overflow-y-auto">
+                    <ul data-tour="pesan.daftar" className="flex-1 divide-y divide-gray-100 overflow-y-auto">
                         {conversations.length === 0 ? (
                             <li className="p-8 text-center text-sm text-gray-500">
                                 {cari ? `Tidak ada percakapan yang cocok dengan "${cari}" di tab ini.` : 'Tidak ada percakapan di sini.'}
                             </li>
                         ) : (
-                            conversations.map((c) => (
-                                <li key={c.id}>
+                            conversations.map((c, i) => (
+                                <li key={c.id} data-tour={i === 0 ? 'pesan.baris-pertama' : undefined}>
                                     <button
                                         type="button"
                                         onClick={() => open(c.id)}
@@ -470,7 +472,7 @@ export default function Chat({
                         <>
                             {/* Kartu konteks */}
                             <div className="shrink-0 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]">
-                                <div className="flex items-center gap-3 p-4">
+                                <div data-tour="pesan.kepala" className="flex items-center gap-3 p-4">
                                     <button
                                         type="button"
                                         onClick={() => setMobileThread(false)}
@@ -500,6 +502,7 @@ export default function Chat({
                                     {canAct && !closed && !active.milik_saya && (
                                         <button
                                             type="button"
+                                            data-tour="pesan.ambil"
                                             onClick={() => (active.petugas ? setConfirmTake(true) : take())}
                                             aria-expanded={active.petugas ? confirmTake : undefined}
                                             className="hover:border-primary hover:text-primary flex h-10 shrink-0 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800"
@@ -513,6 +516,7 @@ export default function Chat({
                                     )}
                                     <button
                                         type="button"
+                                        data-tour="pesan.tombol-detail"
                                         onClick={() => setDetailsOpen((v) => !v)}
                                         aria-expanded={detailsOpen}
                                         aria-label={detailsOpen ? 'Sembunyikan detail' : 'Tampilkan detail'}
@@ -573,7 +577,7 @@ export default function Chat({
                                 )}
 
                                 {detailsOpen && (
-                                    <div className="border-t border-gray-100 p-4">
+                                    <div data-tour="pesan.detail" className="border-t border-gray-100 p-4">
                                         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1.2fr]">
                                             {(aiEnabled || active.ringkasan) && (
                                                 <div className="sm:col-span-2 xl:col-span-1">
@@ -652,9 +656,12 @@ export default function Chat({
                                 )}
 
                                 {/* Aksi selalu tampil, di luar blok detail yang bisa diciutkan. */}
-                                <div className="space-y-3 border-t border-gray-100 p-4">
+                                <div data-tour="pesan.aksi" className="space-y-3 border-t border-gray-100 p-4">
                                     {closed ? (
-                                        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                                        <div
+                                            data-tour="pesan.ditutup"
+                                            className="flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+                                        >
                                             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                                             Ditutup: <b>{active.hasil}</b>
                                             {active.tiket && (
@@ -664,7 +671,7 @@ export default function Chat({
                                             )}
                                         </div>
                                     ) : !canAct ? (
-                                        <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                                        <p data-tour="pesan.hanya-lihat" className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-600">
                                             Anda hanya dapat membaca percakapan. Membalas dan menindaklanjuti butuh akses Kelola dari Super Admin.
                                         </p>
                                     ) : (
@@ -672,6 +679,7 @@ export default function Chat({
                                             {canIssue &&
                                                 (ticketOptions ? (
                                                     <ActionButton
+                                                        data-tour="pesan.aksi-tiket"
                                                         icon={Ticket}
                                                         onClick={() => setPanel((p) => (p === 'tiket' ? null : 'tiket'))}
                                                         primary
@@ -679,15 +687,24 @@ export default function Chat({
                                                         Terbitkan tiket
                                                     </ActionButton>
                                                 ) : (
-                                                    <ActionButton icon={Ticket} href={`/admin/input-manual?percakapan=${active.id}`} primary>
+                                                    <ActionButton
+                                                        data-tour="pesan.aksi-tiket"
+                                                        icon={Ticket}
+                                                        href={`/admin/input-manual?percakapan=${active.id}`}
+                                                        primary
+                                                    >
                                                         Terbitkan tiket
                                                     </ActionButton>
                                                 ))}
-                                            <ActionButton icon={CheckCircle2} onClick={() => close('terjawab_petugas')}>
+                                            <ActionButton
+                                                data-tour="pesan.aksi-terjawab"
+                                                icon={CheckCircle2}
+                                                onClick={() => close('terjawab_petugas')}
+                                            >
                                                 Sudah terjawab
                                             </ActionButton>
                                             {referralPortals.length > 0 ? (
-                                                <ActionButton icon={Waypoints} onClick={() => setReferOpen((v) => !v)}>
+                                                <ActionButton data-tour="pesan.aksi-rujuk" icon={Waypoints} onClick={() => setReferOpen((v) => !v)}>
                                                     Rujuk ke portal
                                                 </ActionButton>
                                             ) : (
@@ -695,7 +712,7 @@ export default function Chat({
                                                     Rujuk ke LAPOR!
                                                 </ActionButton>
                                             )}
-                                            <ActionButton icon={ShieldAlert} onClick={() => close('wbs')}>
+                                            <ActionButton data-tour="pesan.aksi-inspektorat" icon={ShieldAlert} onClick={() => close('wbs')}>
                                                 Rujuk ke Inspektorat
                                             </ActionButton>
                                         </div>
@@ -738,6 +755,7 @@ export default function Chat({
                                     {canAct && !closed && (
                                         <button
                                             type="button"
+                                            data-tour="pesan.aksi-tidak-selesai"
                                             onClick={() => close('tidak_selesai')}
                                             className="text-xs text-gray-500 underline-offset-2 hover:text-gray-800 hover:underline"
                                         >
@@ -748,9 +766,12 @@ export default function Chat({
                             </div>
 
                             {/* Pesan */}
-                            <div className="min-h-[360px] flex-1 overflow-y-auto rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-4 md:p-6">
+                            <div
+                                data-tour="pesan.utas"
+                                className="min-h-[360px] flex-1 overflow-y-auto rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-4 md:p-6"
+                            >
                                 {active.mode === 'ai' && !closed && (
-                                    <p className="mb-5 rounded-lg bg-violet-50 px-4 py-2.5 text-sm text-violet-900">
+                                    <p data-tour="pesan.catatan-ai" className="mb-5 rounded-lg bg-violet-50 px-4 py-2.5 text-sm text-violet-900">
                                         Sedang dijawab asisten AI. Membalas atau mengambil percakapan akan menghentikan AI.
                                     </p>
                                 )}
@@ -768,11 +789,14 @@ export default function Chat({
                                     Percakapan ditutup. Akan terbuka lagi bila warga menulis pesan baru.
                                 </p>
                             ) : !canAct ? (
-                                <p className="shrink-0 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] px-4 py-3 text-center text-sm text-gray-600">
+                                <p
+                                    data-tour="pesan.balas-lihat"
+                                    className="shrink-0 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] px-4 py-3 text-center text-sm text-gray-600"
+                                >
                                     Akses Anda hanya Lihat, jadi tidak dapat membalas percakapan ini.
                                 </p>
                             ) : (
-                                <form onSubmit={submit} className="flex shrink-0 items-center gap-3">
+                                <form data-tour="pesan.balas" onSubmit={submit} className="flex shrink-0 items-center gap-3">
                                     <label htmlFor="balasan" className="sr-only">
                                         Balasan untuk warga
                                     </label>
@@ -1064,7 +1088,10 @@ function AccountStrip({
 
         const expired = account.status === 'kedaluwarsa';
         return (
-            <div className="flex flex-wrap items-center gap-3 border-t border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <div
+                data-tour="pesan.akun-tautan"
+                className="flex flex-wrap items-center gap-3 border-t border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            >
                 <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                     {recovery ? 'Pemulihan akun' : 'Akun'} <b>{account.nama}</b>
@@ -1088,7 +1115,7 @@ function AccountStrip({
     if (!guest) return null;
 
     return (
-        <div className="border-t border-gray-100">
+        <div data-tour="pesan.akun" className="border-t border-gray-100">
             {mode === null ? (
                 <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-sm text-gray-600">
                     <span className="min-w-0 flex-1 basis-60">
@@ -1313,7 +1340,10 @@ function DataConfirmStrip({ conversationId, defaultName, verifiedAt }: { convers
 
     if (!open) {
         return (
-            <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-4 py-2.5 text-sm text-gray-600">
+            <div
+                data-tour="pesan.konfirmasi-data"
+                className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-4 py-2.5 text-sm text-gray-600"
+            >
                 <span className="min-w-0 flex-1 basis-60">
                     {verifiedAt ? (
                         <span className="flex items-center gap-1.5">
@@ -1336,7 +1366,7 @@ function DataConfirmStrip({ conversationId, defaultName, verifiedAt }: { convers
     }
 
     return (
-        <form onSubmit={submit} className="space-y-3 border-t border-gray-100 bg-gray-50 p-4">
+        <form data-tour="pesan.konfirmasi-data" onSubmit={submit} className="space-y-3 border-t border-gray-100 bg-gray-50 p-4">
             <p className="text-sm text-gray-700">
                 Warga menerima kartu berisi data ini dengan tombol "Data sudah benar" dan "Ubah data". NIK tampil tersamar.
             </p>
@@ -1543,7 +1573,7 @@ function EmptyState({
     onPick: (t: Tab) => void;
 }) {
     return (
-        <div className="flex flex-1 flex-col justify-center gap-4">
+        <div data-tour="pesan.pilih" className="flex flex-1 flex-col justify-center gap-4">
             <p className="flex items-center justify-center gap-2 text-center text-sm text-gray-600">
                 <MessageCircleQuestion className="h-5 w-5 text-gray-400" aria-hidden="true" />
                 Pilih percakapan di daftar untuk membaca dan membalas.
@@ -1584,12 +1614,15 @@ function ActionButton({
     onClick,
     href,
     primary = false,
+    'data-tour': tur,
 }: {
     icon: LucideIcon;
     children: ReactNode;
     onClick?: () => void;
     href?: string;
     primary?: boolean;
+    /** Penanda tur interaktif; diteruskan ke elemen tombol. */
+    'data-tour'?: string;
 }) {
     const className = cn(
         'flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[13px] leading-tight font-medium transition-colors sm:gap-2 sm:px-3 sm:text-sm',
@@ -1604,11 +1637,11 @@ function ActionButton({
         </>
     );
     return href ? (
-        <Link href={href} className={className}>
+        <Link href={href} className={className} data-tour={tur}>
             {content}
         </Link>
     ) : (
-        <button type="button" onClick={onClick} className={className}>
+        <button type="button" onClick={onClick} className={className} data-tour={tur}>
             {content}
         </button>
     );

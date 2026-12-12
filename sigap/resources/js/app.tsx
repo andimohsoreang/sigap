@@ -6,6 +6,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { route as routeFn } from 'ziggy-js';
 import { reverbClientOptions } from './lib/reverb';
+import { TurProvider } from './tur/penyedia';
 
 // Reverb (PRD D5). Nilai VITE_REVERB_* DITANAM saat `npm run build`, jadi
 // .env harus sudah benar SEBELUM build (lihat docs/DEPLOY.md). Bila key
@@ -33,7 +34,12 @@ createInertiaApp({
     setup({ el, App, props }) {
         const root = createRoot(el);
 
-        root.render(<App {...props} />);
+        // Tur interaktif dipasang di luar halaman agar bertahan saat pindah halaman (SPEC-TUR).
+        root.render(
+            <TurProvider initialPage={props.initialPage}>
+                <App {...props} />
+            </TurProvider>,
+        );
     },
     progress: {
         color: '#4B5563',

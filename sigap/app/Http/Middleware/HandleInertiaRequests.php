@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\ChatConversation;
 use App\Models\Referral;
+use App\Models\TurProgres;
 use App\Modules\Access\Feature;
 use App\Modules\Access\FeatureAccess;
 use App\Modules\Wbs\WbsService;
@@ -75,6 +76,9 @@ class HandleInertiaRequests extends Middleware
             // Laporan WBS yang perlu perhatian (baru, atau ada pesan pelapor yang belum
             // dibuka). Hanya untuk pemegang fitur `wbs`; null untuk semua yang lain.
             'wbs_baru' => fn () => $user?->canFeature(Feature::Wbs) ? WbsService::perluPerhatian() : null,
+            // Progres tur interaktif (kode => status, versi, langkah); null untuk tamu,
+            // yang menyimpannya di peramban. Objek agar peta kosong tetap {} di JSON.
+            'tur' => fn () => $user ? (object) TurProgres::petaUntuk($user) : null,
             // reCAPTCHA v3 (SEC-10): hanya site key publik; kosong = lewati (lokal).
             'recaptcha' => [
                 'site_key' => config('services.recaptcha.site_key') ?: null,

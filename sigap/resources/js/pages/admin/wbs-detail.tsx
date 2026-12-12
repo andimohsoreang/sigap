@@ -164,7 +164,10 @@ export default function WbsDetail({
             {kodeBaru && <KodeBaru nomor={laporan.nomor} kode={kodeBaru} />}
 
             {/* Ringkasan: empat hal yang paling sering dicek petugas. */}
-            <dl className="mb-6 grid grid-cols-2 overflow-hidden rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] lg:grid-cols-4">
+            <dl
+                data-tour="wbsdetail.ringkasan"
+                className="mb-6 grid grid-cols-2 overflow-hidden rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)] lg:grid-cols-4"
+            >
                 <Summary label="Status">
                     <Pill tone={STATUS_TONE[laporan.status.value] ?? 'neutral'}>{laporan.status.label}</Pill>
                     {laporan.hasil && <span className="mt-1 block text-xs text-[var(--adm-text-2)]">Hasil: {laporan.hasil.label}</span>}
@@ -188,7 +191,7 @@ export default function WbsDetail({
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
                 {/* Kiri: isi laporan, bukti, riwayat */}
                 <div className="min-w-0 space-y-6">
-                    <Panel title="Uraian">
+                    <Panel title="Uraian" data-tour="wbsdetail.uraian">
                         <p className="text-[15px] leading-relaxed whitespace-pre-line text-[var(--adm-text)]">{laporan.uraian}</p>
                         <dl className="mt-5 grid grid-cols-1 gap-x-6 gap-y-3 border-t border-[var(--adm-border)] pt-4 sm:grid-cols-2">
                             <Item label="Diperbarui" value={formatDateTime(laporan.diperbarui)} />
@@ -220,7 +223,7 @@ export default function WbsDetail({
                         </dl>
                     </Panel>
 
-                    <Panel title="Bukti" count={laporan.bukti.length}>
+                    <Panel title="Bukti" count={laporan.bukti.length} data-tour="wbsdetail.bukti">
                         {laporan.bukti.length === 0 ? (
                             <p className="text-sm text-[var(--adm-text-2)]">Tidak ada berkas bukti yang dilampirkan saat laporan dibuat.</p>
                         ) : (
@@ -253,7 +256,7 @@ export default function WbsDetail({
                         )}
                     </Panel>
 
-                    <Panel title="Riwayat" count={laporan.riwayat.length}>
+                    <Panel title="Riwayat" count={laporan.riwayat.length} data-tour="wbsdetail.riwayat">
                         {laporan.riwayat.length === 0 ? (
                             <p className="text-sm text-[var(--adm-text-2)]">Belum ada riwayat.</p>
                         ) : (
@@ -268,7 +271,7 @@ export default function WbsDetail({
 
                 {/* Kanan: tindak lanjut, penelaah, pelapor (menempel di layar lebar) */}
                 <aside className="space-y-6 lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-112px)] lg:overflow-y-auto lg:pr-1">
-                    <Panel title={canKelola ? 'Ubah status' : 'Tindak lanjut'}>
+                    <Panel title={canKelola ? 'Ubah status' : 'Tindak lanjut'} data-tour="wbsdetail.status">
                         {!canKelola ? (
                             <p className="text-sm text-[var(--adm-text-2)]">
                                 Anda hanya dapat melihat laporan ini. Menelaah, mengubah status, dan membalas pelapor butuh akses Kelola.
@@ -283,12 +286,12 @@ export default function WbsDetail({
                     </Panel>
 
                     {canKelola && (
-                        <Panel title="Pesan dan catatan">
+                        <Panel title="Pesan dan catatan" data-tour="wbsdetail.pesan">
                             <PesanForm url={`${base}/pesan`} />
                         </Panel>
                     )}
 
-                    <Panel title="Penelaah">
+                    <Panel title="Penelaah" data-tour="wbsdetail.penelaah">
                         {canKelola ? (
                             <PenelaahForm url={`${base}/penelaah`} penelaah={laporan.penelaah} opsi={penelaahOpsi} />
                         ) : laporan.penelaah ? (
@@ -298,7 +301,7 @@ export default function WbsDetail({
                         )}
                     </Panel>
 
-                    <Panel title="Pelapor">
+                    <Panel title="Pelapor" data-tour="wbsdetail.pelapor">
                         <Pelapor pelapor={laporan.pelapor} />
                     </Panel>
                 </aside>
@@ -312,6 +315,7 @@ function KodeBaru({ nomor, kode }: { nomor: string; kode: string }) {
     return (
         <section
             role="status"
+            data-tour="wbsdetail.kode-baru"
             className="mb-6 rounded-xl border border-[var(--adm-warning)]/40 bg-[var(--adm-warning-soft)] p-4 text-[var(--adm-text)] sm:p-5"
         >
             <div className="flex gap-3">
@@ -362,7 +366,7 @@ function StatusForm({ url, transisi, hasilOpsi }: { url: string; transisi: Opsi[
 
     return (
         <form onSubmit={submit} className="space-y-4">
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-tour="wbsdetail.status-baru">
                 <Label className="text-[13px] font-semibold text-[var(--adm-text)]">Status baru</Label>
                 <Select value={form.data.status} onValueChange={(v) => form.setData('status', v)}>
                     <SelectTrigger aria-label="Status baru" aria-invalid={Boolean(form.errors.status)}>
@@ -410,7 +414,7 @@ function StatusForm({ url, transisi, hasilOpsi }: { url: string; transisi: Opsi[
                 </div>
             )}
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-tour="wbsdetail.catatan-status">
                 <Label htmlFor="wbs-catatan-status" className="text-[13px] font-semibold text-[var(--adm-text)]">
                     {selesai ? 'Catatan hasil' : akhir ? 'Alasan' : 'Catatan (opsional)'}
                     {akhir && <span className="text-[var(--adm-danger)]"> *</span>}
@@ -425,7 +429,10 @@ function StatusForm({ url, transisi, hasilOpsi }: { url: string; transisi: Opsi[
                     aria-describedby="wbs-catatan-status-hint"
                 />
                 {form.errors.catatan && <p className="text-xs font-semibold text-[var(--adm-danger)]">{form.errors.catatan}</p>}
-                <label className={cn('flex items-start gap-2 pt-1 text-sm text-[var(--adm-text)]', !adaCatatan && 'opacity-60')}>
+                <label
+                    data-tour="wbsdetail.sampaikan"
+                    className={cn('flex items-start gap-2 pt-1 text-sm text-[var(--adm-text)]', !adaCatatan && 'opacity-60')}
+                >
                     <input
                         type="checkbox"
                         checked={form.data.sampaikan && adaCatatan}
@@ -442,7 +449,7 @@ function StatusForm({ url, transisi, hasilOpsi }: { url: string; transisi: Opsi[
                 </p>
             </div>
 
-            <Button type="submit" disabled={form.processing || !siap} className="w-full">
+            <Button type="submit" disabled={form.processing || !siap} className="w-full" data-tour="wbsdetail.simpan-status">
                 Simpan status
             </Button>
         </form>
@@ -462,7 +469,12 @@ function PesanForm({ url }: { url: string }) {
 
     return (
         <form onSubmit={submit}>
-            <div className="grid grid-cols-2 rounded-lg border border-[var(--adm-border)] p-0.5" role="group" aria-label="Tujuan tulisan">
+            <div
+                className="grid grid-cols-2 rounded-lg border border-[var(--adm-border)] p-0.5"
+                role="group"
+                aria-label="Tujuan tulisan"
+                data-tour="wbsdetail.tujuan"
+            >
                 {(
                     [
                         { tujuan: 'internal', label: 'Catatan internal', Icon: Lock },
@@ -523,7 +535,7 @@ function PesanForm({ url }: { url: string }) {
             />
             {form.errors.isi && <p className="mt-1 text-xs font-semibold text-[var(--adm-danger)]">{form.errors.isi}</p>}
 
-            <Button type="submit" disabled={form.processing || panjang < MIN_PESAN} className="mt-3 w-full">
+            <Button type="submit" disabled={form.processing || panjang < MIN_PESAN} className="mt-3 w-full" data-tour="wbsdetail.kirim-pesan">
                 {kePelapor ? 'Kirim ke pelapor' : 'Simpan catatan'}
             </Button>
         </form>
@@ -685,9 +697,9 @@ function RiwayatItem({ item }: { item: Riwayat }) {
     );
 }
 
-function Panel({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+function Panel({ title, count, children, ...rest }: { title: string; count?: number; children: ReactNode; 'data-tour'?: string }) {
     return (
-        <section className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
+        <section {...rest} className="rounded-xl border border-[var(--adm-border)] bg-[var(--acd-surface,#fff)]">
             <h2 className="flex items-center gap-2 border-b border-[var(--adm-border)] px-5 py-3.5 text-[15px] font-semibold text-[var(--adm-text)]">
                 {title}
                 {count !== undefined && count > 0 && (

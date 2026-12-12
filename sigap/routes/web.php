@@ -19,6 +19,7 @@ use App\Http\Controllers\Web\PortalController;
 use App\Http\Controllers\Web\PublicController;
 use App\Http\Controllers\Web\ReferralController;
 use App\Http\Controllers\Web\ReferralPublicController;
+use App\Http\Controllers\Web\TurController;
 use App\Http\Controllers\Web\UnitController;
 use App\Http\Controllers\Web\VerifikasiEmailController;
 use App\Http\Controllers\Web\WargaPortalController;
@@ -115,6 +116,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/verifikasi-email/kirim-ulang', [VerifikasiEmailController::class, 'resend'])->middleware('throttle:akun')->name('verification.send');
     Route::post('/verifikasi-email/ganti', [VerifikasiEmailController::class, 'changeEmail'])->middleware('throttle:akun')->name('verification.change');
 });
+
+// Tur interaktif: progres pengguna yang masuk (tamu menyimpan di peramban). SPEC-TUR §5.
+Route::post('/tur/{kode}', [TurController::class, 'simpan'])
+    ->where('kode', '[A-Z]-[A-Z0-9-]{2,36}')
+    ->middleware(['auth', 'throttle:60,1'])
+    ->name('tur.simpan');
 
 // Live chat publik & warga (PRD D5 — Reverb, fallback polling).
 // Tamu wajib mengisi nama dulu (POST /chat/mulai); warga login memakai akunnya.
@@ -262,6 +269,8 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
         Route::put('/unit-kerja/{unit}', [UnitController::class, 'update'])->whereNumber('unit')->name('admin.unit.update');
         Route::put('/unit-kerja/{unit}/akses', [UnitController::class, 'updateAccess'])->whereNumber('unit')->name('admin.unit.akses');
         Route::delete('/unit-kerja/{unit}', [UnitController::class, 'destroy'])->whereNumber('unit')->name('admin.unit.destroy');
+        // Pemakaian panduan (tur interaktif): angka gabungan, tanpa nama.
+        Route::get('/tur/laporan', [TurController::class, 'laporan'])->name('admin.tur.laporan');
     });
 
     // Fitur yang dapat dicentang per unit/admin (dijaga di controller, FeatureAccess).

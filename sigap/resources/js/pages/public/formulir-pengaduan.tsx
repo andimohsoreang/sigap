@@ -196,236 +196,250 @@ export default function FormulirPengaduan({ categories, akun = null, internal_ak
                     <RequiredNote />
                     <ErrorSummary errors={errors} order={FIELD_ORDER} />
 
-                    <Section
-                        step={1}
-                        title="Data pelapor"
-                        desc={
-                            akun
-                                ? 'Anda sedang masuk. Laporan ini tersimpan di akun Anda dan tampil di Portal Warga.'
-                                : 'NIK dipakai untuk verifikasi dan tidak pernah ditampilkan ke publik.'
-                        }
-                    >
-                        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                            {nikAkun ? (
-                                <Field label="NIK (KTP)" htmlFor="nik" required error={errors.nik} hint="Diambil dari akun Anda.">
-                                    <input
-                                        id="nik"
-                                        value={nikAkun}
-                                        readOnly
-                                        className={cn(inputClass, 'bg-[var(--tcd-muted,#f1f4f7)] font-mono tracking-wider')}
-                                        {...fieldA11y('nik', errors.nik, true)}
-                                    />
-                                </Field>
-                            ) : (
-                                <Field label="NIK (KTP)" htmlFor="nik" required error={errors.nik} hint="16 digit angka sesuai KTP.">
-                                    <input
-                                        id="nik"
-                                        name="nik"
-                                        value={data.nik}
-                                        onChange={(e) => setData('nik', e.target.value.replace(/\D/g, '').slice(0, 16))}
-                                        inputMode="numeric"
-                                        autoComplete="off"
-                                        maxLength={16}
-                                        placeholder="3273xxxxxxxxxxxx"
-                                        className={cn(inputClass, 'font-mono tracking-wider')}
-                                        {...fieldA11y('nik', errors.nik, true)}
-                                    />
-                                </Field>
-                            )}
-                            <Field
-                                label="Nama Lengkap"
-                                htmlFor="nama"
-                                required
-                                error={errors.nama}
-                                hint={akun ? 'Diambil dari akun Anda.' : undefined}
-                            >
-                                <input
-                                    id="nama"
-                                    name="nama"
-                                    value={data.nama}
-                                    onChange={(e) => setData('nama', e.target.value)}
-                                    readOnly={Boolean(akun)}
-                                    autoComplete="name"
-                                    maxLength={150}
-                                    className={cn(inputClass, akun && 'bg-[var(--tcd-muted,#f1f4f7)]')}
-                                    {...fieldA11y('nama', errors.nama, Boolean(akun))}
-                                />
-                            </Field>
-                            <Field label="Email" htmlFor="email" error={errors.email} hint="Untuk menerima nomor tiket dan kabar perkembangan.">
-                                <input
-                                    id="email"
-                                    name="email"
-                                    type="email"
-                                    value={data.email}
-                                    onChange={(e) => setData('email', e.target.value)}
-                                    autoComplete="email"
-                                    placeholder="nama@contoh.com"
-                                    className={inputClass}
-                                    {...fieldA11y('email', errors.email, true)}
-                                />
-                            </Field>
-                            <Field
-                                label="No. Telepon / WA"
-                                htmlFor="telepon"
-                                error={errors.telepon}
-                                hint="Petugas dapat menghubungi Anda bila perlu."
-                            >
-                                <input
-                                    id="telepon"
-                                    name="telepon"
-                                    type="tel"
-                                    value={data.telepon}
-                                    onChange={(e) => setData('telepon', e.target.value)}
-                                    autoComplete="tel"
-                                    inputMode="tel"
-                                    maxLength={30}
-                                    placeholder="08xxxxxxxxxx"
-                                    className={inputClass}
-                                    {...fieldA11y('telepon', errors.telepon, true)}
-                                />
-                            </Field>
-                        </div>
-                    </Section>
-
-                    <Section step={2} title="Isi laporan" desc="Ceritakan apa yang terjadi, kapan, dan siapa yang terdampak.">
-                        <Field label="Judul Laporan" htmlFor="judul" required error={errors.judul}>
-                            <input
-                                id="judul"
-                                name="judul"
-                                value={data.judul}
-                                onChange={(e) => setData('judul', e.target.value)}
-                                maxLength={255}
-                                placeholder="Mis. Jalan poros kawasan rusak setelah banjir"
-                                className={inputClass}
-                                {...fieldA11y('judul', errors.judul)}
-                            />
-                        </Field>
-                        <Field
-                            label="Uraian Laporan"
-                            htmlFor="uraian"
-                            required
-                            error={errors.uraian}
-                            hint={`Minimal 10 karakter · ${data.uraian.trim().length} karakter`}
+                    <div data-tour="formulir.pelapor">
+                        <Section
+                            step={1}
+                            title="Data pelapor"
+                            desc={
+                                akun
+                                    ? 'Anda sedang masuk. Laporan ini tersimpan di akun Anda dan tampil di Portal Warga.'
+                                    : 'NIK dipakai untuk verifikasi dan tidak pernah ditampilkan ke publik.'
+                            }
                         >
-                            <textarea
-                                id="uraian"
-                                name="uraian"
-                                value={data.uraian}
-                                onChange={(e) => setData('uraian', e.target.value)}
-                                rows={6}
-                                placeholder="Jelaskan kejadiannya selengkap mungkin…"
-                                className={textareaClass}
-                                {...fieldA11y('uraian', errors.uraian, true)}
-                            />
-                        </Field>
-                        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                            <Field
-                                label="Kategori"
-                                htmlFor="category_id"
-                                error={errors.category_id}
-                                hint="Kosongkan bila ragu; petugas akan menyesuaikan."
-                            >
-                                <Select value={data.category_id} onValueChange={(v) => setData('category_id', v)}>
-                                    <SelectTrigger id="category_id" className={triggerClass} {...fieldA11y('category_id', errors.category_id, true)}>
-                                        <SelectValue placeholder="Pilih kategori" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {categories.map((c) => (
-                                            <SelectItem key={c.id} value={String(c.id)}>
-                                                {c.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </Field>
-                            <Field
-                                label="Tingkat Dampak"
-                                htmlFor="impact"
-                                required
-                                error={errors.impact}
-                                hint={impact ? impact.sla : 'Menentukan tenggat penanganan.'}
-                            >
-                                <Select value={data.impact} onValueChange={(v) => setData('impact', v)}>
-                                    <SelectTrigger id="impact" className={triggerClass} {...fieldA11y('impact', errors.impact, true)}>
-                                        <SelectValue placeholder="Pilih tingkat dampak" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {IMPACTS.map((i) => (
-                                            <SelectItem key={i.value} value={i.value}>
-                                                {i.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </Field>
-                        </div>
-                    </Section>
-
-                    <Section step={3} title="Lokasi kejadian" desc="Lokasi yang jelas membantu petugas menangani masalah di lapangan.">
-                        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                            <Field label="Provinsi" htmlFor="provinsi" required error={errors.provinsi}>
-                                <Select value={data.provinsi} onValueChange={(v) => setData('provinsi', v)}>
-                                    <SelectTrigger id="provinsi" className={triggerClass} {...fieldA11y('provinsi', errors.provinsi)}>
-                                        <SelectValue placeholder="Pilih provinsi" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {PROVINCE_OPTIONS.map((p) => (
-                                            <SelectItem key={p} value={p}>
-                                                {p}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </Field>
-                            <Field label="Kabupaten / Kawasan / Desa" htmlFor="lokasi" error={errors.lokasi}>
-                                <input
-                                    id="lokasi"
-                                    name="lokasi"
-                                    value={data.lokasi}
-                                    onChange={(e) => setData('lokasi', e.target.value)}
-                                    maxLength={150}
-                                    placeholder="Mis. Kab. Merauke, SP 1 Kurik"
-                                    className={inputClass}
-                                    {...fieldA11y('lokasi', errors.lokasi)}
-                                />
-                            </Field>
-                        </div>
-                        <Field
-                            label="Titik Koordinat (GPS)"
-                            htmlFor="koordinat"
-                            error={errors.koordinat ?? gpsError ?? undefined}
-                            hint="Opsional. Format lintang,bujur dalam derajat desimal, mis. -8.4991,140.4011."
-                        >
-                            <div className="flex flex-col gap-2 sm:flex-row">
-                                <input
-                                    id="koordinat"
-                                    name="koordinat"
-                                    value={data.koordinat}
-                                    onChange={(e) => setData('koordinat', e.target.value)}
-                                    inputMode="decimal"
-                                    placeholder="-8.4991,140.4011"
-                                    className={cn(inputClass, 'font-mono')}
-                                    {...fieldA11y('koordinat', errors.koordinat ?? gpsError ?? undefined, true)}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={useGeolocation}
-                                    disabled={locating}
-                                    className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--tcd-border-strong,#d9dfe6)] px-4 text-[15px] font-semibold text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f1f4f7)] disabled:opacity-70"
+                            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                {nikAkun ? (
+                                    <Field label="NIK (KTP)" htmlFor="nik" required error={errors.nik} hint="Diambil dari akun Anda.">
+                                        <input
+                                            id="nik"
+                                            value={nikAkun}
+                                            readOnly
+                                            className={cn(inputClass, 'bg-[var(--tcd-muted,#f1f4f7)] font-mono tracking-wider')}
+                                            {...fieldA11y('nik', errors.nik, true)}
+                                        />
+                                    </Field>
+                                ) : (
+                                    <Field label="NIK (KTP)" htmlFor="nik" required error={errors.nik} hint="16 digit angka sesuai KTP.">
+                                        <input
+                                            id="nik"
+                                            name="nik"
+                                            value={data.nik}
+                                            onChange={(e) => setData('nik', e.target.value.replace(/\D/g, '').slice(0, 16))}
+                                            inputMode="numeric"
+                                            autoComplete="off"
+                                            maxLength={16}
+                                            placeholder="3273xxxxxxxxxxxx"
+                                            className={cn(inputClass, 'font-mono tracking-wider')}
+                                            {...fieldA11y('nik', errors.nik, true)}
+                                        />
+                                    </Field>
+                                )}
+                                <Field
+                                    label="Nama Lengkap"
+                                    htmlFor="nama"
+                                    required
+                                    error={errors.nama}
+                                    hint={akun ? 'Diambil dari akun Anda.' : undefined}
                                 >
-                                    {locating ? (
-                                        <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
-                                    ) : (
-                                        <Crosshair className="h-4 w-4" aria-hidden="true" />
-                                    )}
-                                    {locating ? 'Mencari lokasi…' : 'Pakai lokasi saya'}
-                                </button>
+                                    <input
+                                        id="nama"
+                                        name="nama"
+                                        value={data.nama}
+                                        onChange={(e) => setData('nama', e.target.value)}
+                                        readOnly={Boolean(akun)}
+                                        autoComplete="name"
+                                        maxLength={150}
+                                        className={cn(inputClass, akun && 'bg-[var(--tcd-muted,#f1f4f7)]')}
+                                        {...fieldA11y('nama', errors.nama, Boolean(akun))}
+                                    />
+                                </Field>
+                                <Field label="Email" htmlFor="email" error={errors.email} hint="Untuk menerima nomor tiket dan kabar perkembangan.">
+                                    <input
+                                        id="email"
+                                        name="email"
+                                        type="email"
+                                        value={data.email}
+                                        onChange={(e) => setData('email', e.target.value)}
+                                        autoComplete="email"
+                                        placeholder="nama@contoh.com"
+                                        className={inputClass}
+                                        {...fieldA11y('email', errors.email, true)}
+                                    />
+                                </Field>
+                                <Field
+                                    label="No. Telepon / WA"
+                                    htmlFor="telepon"
+                                    error={errors.telepon}
+                                    hint="Petugas dapat menghubungi Anda bila perlu."
+                                >
+                                    <input
+                                        id="telepon"
+                                        name="telepon"
+                                        type="tel"
+                                        value={data.telepon}
+                                        onChange={(e) => setData('telepon', e.target.value)}
+                                        autoComplete="tel"
+                                        inputMode="tel"
+                                        maxLength={30}
+                                        placeholder="08xxxxxxxxxx"
+                                        className={inputClass}
+                                        {...fieldA11y('telepon', errors.telepon, true)}
+                                    />
+                                </Field>
                             </div>
-                        </Field>
-                    </Section>
+                        </Section>
+                    </div>
+
+                    <div data-tour="formulir.isi">
+                        <Section step={2} title="Isi laporan" desc="Ceritakan apa yang terjadi, kapan, dan siapa yang terdampak.">
+                            <Field label="Judul Laporan" htmlFor="judul" required error={errors.judul}>
+                                <input
+                                    id="judul"
+                                    name="judul"
+                                    value={data.judul}
+                                    onChange={(e) => setData('judul', e.target.value)}
+                                    maxLength={255}
+                                    placeholder="Mis. Jalan poros kawasan rusak setelah banjir"
+                                    className={inputClass}
+                                    {...fieldA11y('judul', errors.judul)}
+                                />
+                            </Field>
+                            <Field
+                                label="Uraian Laporan"
+                                htmlFor="uraian"
+                                required
+                                error={errors.uraian}
+                                hint={`Minimal 10 karakter · ${data.uraian.trim().length} karakter`}
+                            >
+                                <textarea
+                                    id="uraian"
+                                    name="uraian"
+                                    value={data.uraian}
+                                    onChange={(e) => setData('uraian', e.target.value)}
+                                    rows={6}
+                                    placeholder="Jelaskan kejadiannya selengkap mungkin…"
+                                    className={textareaClass}
+                                    {...fieldA11y('uraian', errors.uraian, true)}
+                                />
+                            </Field>
+                            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                <Field
+                                    label="Kategori"
+                                    htmlFor="category_id"
+                                    error={errors.category_id}
+                                    hint="Kosongkan bila ragu; petugas akan menyesuaikan."
+                                >
+                                    <Select value={data.category_id} onValueChange={(v) => setData('category_id', v)}>
+                                        <SelectTrigger
+                                            id="category_id"
+                                            className={triggerClass}
+                                            {...fieldA11y('category_id', errors.category_id, true)}
+                                        >
+                                            <SelectValue placeholder="Pilih kategori" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {categories.map((c) => (
+                                                <SelectItem key={c.id} value={String(c.id)}>
+                                                    {c.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </Field>
+                                <div data-tour="formulir.dampak" className="min-w-0">
+                                    <Field
+                                        label="Tingkat Dampak"
+                                        htmlFor="impact"
+                                        required
+                                        error={errors.impact}
+                                        hint={impact ? impact.sla : 'Menentukan tenggat penanganan.'}
+                                    >
+                                        <Select value={data.impact} onValueChange={(v) => setData('impact', v)}>
+                                            <SelectTrigger id="impact" className={triggerClass} {...fieldA11y('impact', errors.impact, true)}>
+                                                <SelectValue placeholder="Pilih tingkat dampak" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {IMPACTS.map((i) => (
+                                                    <SelectItem key={i.value} value={i.value}>
+                                                        {i.label}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </Field>
+                                </div>
+                            </div>
+                        </Section>
+                    </div>
+
+                    <div data-tour="formulir.lokasi">
+                        <Section step={3} title="Lokasi kejadian" desc="Lokasi yang jelas membantu petugas menangani masalah di lapangan.">
+                            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                <div data-tour="formulir.provinsi" className="min-w-0">
+                                    <Field label="Provinsi" htmlFor="provinsi" required error={errors.provinsi}>
+                                        <Select value={data.provinsi} onValueChange={(v) => setData('provinsi', v)}>
+                                            <SelectTrigger id="provinsi" className={triggerClass} {...fieldA11y('provinsi', errors.provinsi)}>
+                                                <SelectValue placeholder="Pilih provinsi" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {PROVINCE_OPTIONS.map((p) => (
+                                                    <SelectItem key={p} value={p}>
+                                                        {p}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </Field>
+                                </div>
+                                <Field label="Kabupaten / Kawasan / Desa" htmlFor="lokasi" error={errors.lokasi}>
+                                    <input
+                                        id="lokasi"
+                                        name="lokasi"
+                                        value={data.lokasi}
+                                        onChange={(e) => setData('lokasi', e.target.value)}
+                                        maxLength={150}
+                                        placeholder="Mis. Kab. Merauke, SP 1 Kurik"
+                                        className={inputClass}
+                                        {...fieldA11y('lokasi', errors.lokasi)}
+                                    />
+                                </Field>
+                            </div>
+                            <Field
+                                label="Titik Koordinat (GPS)"
+                                htmlFor="koordinat"
+                                error={errors.koordinat ?? gpsError ?? undefined}
+                                hint="Opsional. Format lintang,bujur dalam derajat desimal, mis. -8.4991,140.4011."
+                            >
+                                <div className="flex flex-col gap-2 sm:flex-row">
+                                    <input
+                                        id="koordinat"
+                                        name="koordinat"
+                                        value={data.koordinat}
+                                        onChange={(e) => setData('koordinat', e.target.value)}
+                                        inputMode="decimal"
+                                        placeholder="-8.4991,140.4011"
+                                        className={cn(inputClass, 'font-mono')}
+                                        {...fieldA11y('koordinat', errors.koordinat ?? gpsError ?? undefined, true)}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={useGeolocation}
+                                        disabled={locating}
+                                        className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--tcd-border-strong,#d9dfe6)] px-4 text-[15px] font-semibold text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f1f4f7)] disabled:opacity-70"
+                                    >
+                                        {locating ? (
+                                            <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                        ) : (
+                                            <Crosshair className="h-4 w-4" aria-hidden="true" />
+                                        )}
+                                        {locating ? 'Mencari lokasi…' : 'Pakai lokasi saya'}
+                                    </button>
+                                </div>
+                            </Field>
+                        </Section>
+                    </div>
 
                     <Section step={4} title="Privasi & bukti" desc="Pilih siapa yang boleh melihat identitas Anda, lalu lampirkan bukti bila ada.">
-                        <fieldset id="visibility" tabIndex={-1} className="outline-none">
+                        <fieldset data-tour="formulir.privasi" id="visibility" tabIndex={-1} className="outline-none">
                             <legend className="mb-2 text-sm font-semibold text-[var(--tcd-heading,var(--t-deep))]">Privasi laporan</legend>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 {VISIBILITIES.map((v) => (
@@ -451,17 +465,19 @@ export default function FormulirPengaduan({ categories, akun = null, internal_ak
                             {errors.visibility && <ErrorText id="visibility-error">{errors.visibility}</ErrorText>}
                         </fieldset>
 
-                        <AttachmentPicker
-                            label={
-                                <>
-                                    Lampiran bukti <span className="font-normal text-[var(--tcd-text-3,#6d7681)]">(opsional)</span>
-                                </>
-                            }
-                            file={data.attachment}
-                            error={errors.attachment}
-                            progress={progress?.percentage ?? null}
-                            onPick={pickFile}
-                        />
+                        <div data-tour="formulir.lampiran">
+                            <AttachmentPicker
+                                label={
+                                    <>
+                                        Lampiran bukti <span className="font-normal text-[var(--tcd-text-3,#6d7681)]">(opsional)</span>
+                                    </>
+                                }
+                                file={data.attachment}
+                                error={errors.attachment}
+                                progress={progress?.percentage ?? null}
+                                onPick={pickFile}
+                            />
+                        </div>
                     </Section>
 
                     <section
@@ -469,7 +485,10 @@ export default function FormulirPengaduan({ categories, akun = null, internal_ak
                         tabIndex={-1}
                         className="flex flex-col gap-5 rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-cream,#f7f3ee)] p-6 outline-none sm:p-8"
                     >
-                        <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-relaxed text-[var(--tcd-text,#0f2233)]">
+                        <label
+                            data-tour="formulir.pernyataan"
+                            className="flex cursor-pointer items-start gap-3 text-[15px] leading-relaxed text-[var(--tcd-text,#0f2233)]"
+                        >
                             <input
                                 type="checkbox"
                                 aria-label="Pernyataan benar"
@@ -499,7 +518,7 @@ export default function FormulirPengaduan({ categories, akun = null, internal_ak
 
                         <RecaptchaNotice enabled={recaptcha.enabled} error={recaptcha.error ?? errors.recaptcha_token} />
 
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                        <div data-tour="formulir.kirim" className="flex flex-col gap-3 sm:flex-row sm:items-center">
                             <SubmitButton busy={busy} disabled={!data.agree} icon={Send}>
                                 Kirim Pengaduan
                             </SubmitButton>
@@ -509,7 +528,10 @@ export default function FormulirPengaduan({ categories, akun = null, internal_ak
                 </form>
 
                 <aside className="flex flex-col gap-5 lg:sticky lg:top-24 lg:self-start" aria-label="Informasi pengaduan">
-                    <section className="rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6">
+                    <section
+                        data-tour="formulir.setelah-kirim"
+                        className="rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6"
+                    >
                         <h2 className="font-heading text-lg font-bold text-[var(--tcd-heading,var(--t-deep))]">Setelah Anda mengirim</h2>
                         <ol className="mt-4 flex flex-col gap-4">
                             {NEXT_STEPS.map((s, i) => (

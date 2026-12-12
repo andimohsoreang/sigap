@@ -117,6 +117,7 @@ export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, 
     return (
         <AdminLayout title="Rujukan" subtitle="Warga yang dirujuk ke portal lain. Dampingi sampai warga mengirim kode bukti dari portal tujuan.">
             <div
+                data-tour="rujukan.kpi"
                 className={cn(
                     'mb-4 grid-cols-2 divide-gray-200 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] sm:grid-cols-3 sm:divide-x lg:grid-cols-5',
                     mobileDetail && active ? 'hidden lg:grid' : 'grid',
@@ -126,11 +127,13 @@ export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, 
                 <Kpi label="Sedang didampingi" value={String(kpi.aktif)} />
                 <Kpi label="Berhasil 30 hari" value={String(kpi.berhasil_30)} />
                 <Kpi
+                    data-tour="rujukan.kpi-tingkat"
                     label="Tingkat berhasil"
                     value={kpi.tingkat_berhasil === null ? '—' : `${kpi.tingkat_berhasil}%`}
                     hint="Dari rujukan yang ditutup 30 hari terakhir"
                 />
                 <Kpi
+                    data-tour="rujukan.kpi-median"
                     label="Median sampai berhasil"
                     value={kpi.median_jam === null ? '—' : `${kpi.median_jam} jam`}
                     hint="Dari dirujuk sampai kode bukti masuk"
@@ -139,6 +142,7 @@ export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, 
 
             {board && board.length > 0 && (
                 <details
+                    data-tour="rujukan.papan"
                     className={cn(
                         'group mb-4 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]',
                         mobileDetail && active && 'hidden lg:block',
@@ -186,7 +190,12 @@ export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, 
                     )}
                 >
                     <div className="space-y-3 border-b border-gray-200 p-4">
-                        <div className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1" role="tablist" aria-label="Status rujukan">
+                        <div
+                            data-tour="rujukan.tabs"
+                            className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1"
+                            role="tablist"
+                            aria-label="Status rujukan"
+                        >
                             {TABS.map((t) => (
                                 <button
                                     key={t.value}
@@ -211,7 +220,7 @@ export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, 
                                 </button>
                             ))}
                         </div>
-                        <div className="relative">
+                        <div data-tour="rujukan.cari" className="relative">
                             <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
                             <label htmlFor="cari-rujukan" className="sr-only">
                                 Cari rujukan
@@ -225,7 +234,7 @@ export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, 
                             />
                         </div>
                         {isSuper && (
-                            <label className="flex items-center gap-2 text-sm text-gray-600">
+                            <label data-tour="rujukan.semua-petugas" className="flex items-center gap-2 text-sm text-gray-600">
                                 <input
                                     type="checkbox"
                                     checked={milik === 'semua'}
@@ -239,7 +248,7 @@ export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, 
                         )}
                     </div>
 
-                    <ul className="flex-1 divide-y divide-gray-100 overflow-y-auto">
+                    <ul data-tour="rujukan.daftar" className="flex-1 divide-y divide-gray-100 overflow-y-auto">
                         {referrals.length === 0 ? (
                             <li className="p-8 text-center text-sm text-gray-500">
                                 {q
@@ -249,8 +258,8 @@ export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, 
                                       : 'Belum ada rujukan di sini.'}
                             </li>
                         ) : (
-                            referrals.map((r) => (
-                                <li key={r.kode}>
+                            referrals.map((r, i) => (
+                                <li key={r.kode} data-tour={i === 0 ? 'rujukan.baris-pertama' : undefined}>
                                     <button
                                         type="button"
                                         onClick={() => open(r.kode)}
@@ -280,7 +289,10 @@ export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, 
                     {active ? (
                         <DetailPanel key={active.kode} detail={active} admins={admins} onBack={() => setMobileDetail(false)} />
                     ) : (
-                        <div className="flex flex-1 items-center justify-center rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-10 text-center text-sm text-gray-500">
+                        <div
+                            data-tour="rujukan.pilih"
+                            className="flex flex-1 items-center justify-center rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-10 text-center text-sm text-gray-500"
+                        >
                             Pilih rujukan di sebelah kiri. Kerjakan tab <b className="mx-1 text-gray-800">Perlu tindakan</b> lebih dulu.
                         </div>
                     )}
@@ -334,7 +346,7 @@ function DetailPanel({ detail: d, admins, onBack }: { detail: Detail; admins: { 
     return (
         <>
             <div className="rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]">
-                <div className="flex items-start gap-3 p-4">
+                <div data-tour="rujukan.kepala" className="flex items-start gap-3 p-4">
                     <button
                         type="button"
                         onClick={onBack}
@@ -355,6 +367,7 @@ function DetailPanel({ detail: d, admins, onBack }: { detail: Detail; admins: { 
                         <DropdownMenuTrigger asChild>
                             <button
                                 type="button"
+                                data-tour="rujukan.lainnya"
                                 className="flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 hover:bg-gray-50"
                             >
                                 <MoreHorizontal className="h-4 w-4" aria-hidden="true" /> Lainnya{' '}
@@ -391,7 +404,7 @@ function DetailPanel({ detail: d, admins, onBack }: { detail: Detail; admins: { 
                     </DropdownMenu>
                 </div>
 
-                <div className="border-t border-gray-100 p-4">
+                <div data-tour="rujukan.langkah" className="border-t border-gray-100 p-4">
                     <NextStep detail={d} onEnterCode={() => setExtra('kode')} />
                     {extra && <ExtraForm kind={extra} detail={d} admins={admins} onDone={() => setExtra(null)} />}
                 </div>
@@ -416,7 +429,7 @@ function DetailPanel({ detail: d, admins, onBack }: { detail: Detail; admins: { 
                 </dl>
             </div>
 
-            <div className="rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]">
+            <div data-tour="rujukan.riwayat" className="rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]">
                 <button
                     type="button"
                     onClick={() => setHistoryOpen((v) => !v)}
@@ -519,7 +532,12 @@ function NextStep({ detail: d, onEnterCode }: { detail: Detail; onEnterCode: () 
                 </p>
             )}
             {d.bisa_kelola && (
-                <button type="button" onClick={onEnterCode} className="text-primary mt-3 text-sm font-medium underline-offset-2 hover:underline">
+                <button
+                    type="button"
+                    data-tour="rujukan.masukkan-bukti"
+                    onClick={onEnterCode}
+                    className="text-primary mt-3 text-sm font-medium underline-offset-2 hover:underline"
+                >
                     Warga sudah memberi {lcfirst(d.bukti_label)} lewat telepon? Masukkan di sini
                 </button>
             )}
@@ -537,6 +555,7 @@ function Composer({ detail: d, viaChat, template, collapsed }: { detail: Detail;
         return (
             <button
                 type="button"
+                data-tour="rujukan.tulis"
                 onClick={() => setOpen(true)}
                 className="hover:border-primary hover:text-primary mt-3 flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] px-3 text-sm font-medium text-gray-700"
             >
@@ -551,7 +570,7 @@ function Composer({ detail: d, viaChat, template, collapsed }: { detail: Detail;
     };
 
     return (
-        <form onSubmit={submit} className="mt-3 space-y-2">
+        <form data-tour="rujukan.tulis" onSubmit={submit} className="mt-3 space-y-2">
             <label htmlFor="pesan-warga" className="block text-xs font-semibold text-gray-700">
                 {viaChat ? 'Pesan ke warga (masuk ke chat-nya)' : `Hubungi ${d.kontak ?? 'warga'}, lalu tulis hasilnya`}
             </label>
@@ -701,9 +720,22 @@ function Box({
     );
 }
 
-function Kpi({ label, value, warn = false, hint }: { label: string; value: string; warn?: boolean; hint?: string }) {
+function Kpi({
+    label,
+    value,
+    warn = false,
+    hint,
+    'data-tour': tur,
+}: {
+    label: string;
+    value: string;
+    warn?: boolean;
+    hint?: string;
+    /** Penanda tur interaktif; diteruskan ke kotak angka. */
+    'data-tour'?: string;
+}) {
     return (
-        <div className="px-4 py-3" title={hint}>
+        <div className="px-4 py-3" title={hint} data-tour={tur}>
             <p className="text-xs text-gray-600 sm:text-sm">{label}</p>
             <p className={cn('text-lg font-semibold tabular-nums sm:text-xl', warn ? 'text-red-600' : 'text-gray-900')}>{value}</p>
         </div>

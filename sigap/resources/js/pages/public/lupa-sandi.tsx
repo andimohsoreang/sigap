@@ -42,21 +42,23 @@ export default function LupaSandi({ status }: { status?: string | null }) {
             )}
 
             <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
-                <AuthField id="identifier" label="NIK atau Email" error={errors.identifier}>
-                    <input
-                        id="identifier"
-                        value={data.identifier}
-                        onChange={(e) => setData('identifier', e.target.value)}
-                        autoComplete="username"
-                        className={authInputClass}
-                        required
-                        {...authA11y('identifier', errors.identifier)}
-                    />
-                </AuthField>
+                <div data-tour="akun.lupa-isian">
+                    <AuthField id="identifier" label="NIK atau Email" error={errors.identifier}>
+                        <input
+                            id="identifier"
+                            value={data.identifier}
+                            onChange={(e) => setData('identifier', e.target.value)}
+                            autoComplete="username"
+                            className={authInputClass}
+                            required
+                            {...authA11y('identifier', errors.identifier)}
+                        />
+                    </AuthField>
+                </div>
 
                 <RecaptchaNotice enabled={recaptcha.enabled} error={recaptcha.error ?? errors.recaptcha_token} />
 
-                <button type="submit" disabled={busy} className={authPrimaryButtonClass}>
+                <button type="submit" disabled={busy} data-tour="akun.lupa-kirim" className={authPrimaryButtonClass}>
                     {busy ? (
                         <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
                     ) : (
@@ -73,7 +75,7 @@ export default function LupaSandi({ status }: { status?: string | null }) {
                         Masuk
                     </Link>
                 </p>
-                <div className="rounded-xl bg-[var(--tcd-muted,#f6f8fa)] px-4 py-3">
+                <div data-tour="akun.lupa-bantuan" className="rounded-xl bg-[var(--tcd-muted,#f6f8fa)] px-4 py-3">
                     <p>Tidak punya email, atau emailnya sudah tidak aktif?</p>
                     <button
                         type="button"
@@ -83,7 +85,9 @@ export default function LupaSandi({ status }: { status?: string | null }) {
                         <MessagesSquare className="h-4 w-4" aria-hidden="true" /> Minta bantuan petugas lewat chat
                     </button>
                 </div>
-                <p className="text-xs">Petugas yang lupa kata sandi: hubungi Super Admin.</p>
+                <p data-tour="akun.lupa-petugas" className="text-xs">
+                    Petugas yang lupa kata sandi: hubungi Super Admin.
+                </p>
             </AuthFooter>
         </TaraAuthShell>
     );

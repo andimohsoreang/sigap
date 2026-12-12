@@ -115,14 +115,14 @@ export default function LaporanWbs({ tab, q, jenis, tabs, jenis_opsi: jenisOpsi,
             actions={
                 canKelola ? (
                     <Button asChild className="h-10">
-                        <Link href={`${URL}/baru`}>
+                        <Link href={`${URL}/baru`} data-tour="wbs.catat">
                             <FilePenLine className="h-4 w-4" aria-hidden="true" /> Catat laporan
                         </Link>
                     </Button>
                 ) : undefined
             }
         >
-            <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div data-tour="wbs.statistik" className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <AdminStat
                     label="Baru"
                     value={stats.baru}
@@ -142,7 +142,7 @@ export default function LaporanWbs({ tab, q, jenis, tabs, jenis_opsi: jenisOpsi,
                 />
             </div>
 
-            <nav aria-label="Tahap laporan" className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1">
+            <nav aria-label="Tahap laporan" data-tour="wbs.tabs" className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1">
                 {tabs.map((t) => {
                     const active = tab === t.key;
                     return (
@@ -151,6 +151,7 @@ export default function LaporanWbs({ tab, q, jenis, tabs, jenis_opsi: jenisOpsi,
                             href={href({ tab: t.key })}
                             preserveScroll
                             aria-current={active ? 'page' : undefined}
+                            data-tour={t.key === 'diterima' ? 'wbs.tab-diterima' : undefined}
                             className={cn(
                                 'flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-[13.5px] font-medium transition-colors',
                                 active
@@ -178,7 +179,7 @@ export default function LaporanWbs({ tab, q, jenis, tabs, jenis_opsi: jenisOpsi,
 
             <Card className="gap-0 overflow-hidden rounded-xl border-[var(--acd-border,#e3e8ee)] py-0 shadow-none">
                 <div className="flex flex-col gap-2.5 border-b border-[var(--acd-border,#e3e8ee)] px-5 py-3.5 lg:flex-row lg:flex-wrap lg:items-center">
-                    <div className="relative w-full lg:w-[280px]">
+                    <div data-tour="wbs.cari" className="relative w-full lg:w-[280px]">
                         <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--acd-text-3,#667382)]" aria-hidden="true" />
                         <Input
                             type="search"
@@ -190,7 +191,7 @@ export default function LaporanWbs({ tab, q, jenis, tabs, jenis_opsi: jenisOpsi,
                         />
                     </div>
                     <Select value={jenis || 'all'} onValueChange={(value) => visit({ jenis: value })}>
-                        <SelectTrigger className="h-9 w-full gap-2 text-[13.5px] lg:w-auto" aria-label="Jenis pelanggaran">
+                        <SelectTrigger className="h-9 w-full gap-2 text-[13.5px] lg:w-auto" aria-label="Jenis pelanggaran" data-tour="wbs.jenis">
                             <SelectValue placeholder="Semua jenis" />
                         </SelectTrigger>
                         <SelectContent>
@@ -217,8 +218,8 @@ export default function LaporanWbs({ tab, q, jenis, tabs, jenis_opsi: jenisOpsi,
                     <>
                         {/* Ponsel: tiap laporan jadi kartu. */}
                         <ul className="divide-y divide-[var(--acd-border,#e3e8ee)] md:hidden">
-                            {rows.map((r) => (
-                                <li key={r.nomor} className="flex flex-col gap-2.5 px-4 py-3.5">
+                            {rows.map((r, i) => (
+                                <li key={r.nomor} data-tour={i === 0 ? 'wbs.kartu-pertama' : undefined} className="flex flex-col gap-2.5 px-4 py-3.5">
                                     <Title row={r} href={detailUrl(r.nomor)} />
                                     <dl className="grid grid-cols-[minmax(84px,auto)_1fr] gap-x-3 gap-y-1.5 text-sm">
                                         <dt className="text-xs leading-6 text-[var(--acd-text-3,#667382)]">Terlapor</dt>
@@ -255,9 +256,10 @@ export default function LaporanWbs({ tab, q, jenis, tabs, jenis_opsi: jenisOpsi,
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {rows.map((r) => (
+                                {rows.map((r, i) => (
                                     <TableRow
                                         key={r.nomor}
+                                        data-tour={i === 0 ? 'wbs.baris-pertama' : undefined}
                                         onClick={(e) => openRow(e, r.nomor)}
                                         className={cn('cursor-pointer', r.pesan_baru && 'bg-[var(--adm-danger-soft)]/40')}
                                     >

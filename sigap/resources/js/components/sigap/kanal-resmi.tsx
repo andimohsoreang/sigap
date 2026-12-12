@@ -174,7 +174,7 @@ export default function KanalResmi({ kanal, kantor }: { kanal: KanalPublik; kant
                     </p>
                 </div>
 
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                <ul data-tour="beranda.kanal-resmi" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                     {cards.map((c, i) => {
                         const Arrow = c.href?.startsWith('http') ? ArrowUpRight : ArrowRight;
                         const body = (
