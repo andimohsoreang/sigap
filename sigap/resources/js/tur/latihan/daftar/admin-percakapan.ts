@@ -7,13 +7,13 @@ export const USE_CASE: UseCase[] = [
         area: 'pesan_masuk',
         judul: 'Mengambil percakapan, membalas warga, lalu menutupnya',
         situasi:
-            'Seorang warga bertanya lewat Chat TARA tentang jadwal pembagian lahan usaha dan meminta bicara dengan petugas. Percakapan muncul di tab "Menunggu dibalas".',
+            'Seorang warga bertanya lewat Chat TARA tentang jadwal pembagian lahan usaha dan meminta bicara dengan petugas. Percakapan muncul di tab "Menunggu".',
         peran: ['layanan', 'super_admin'],
         akses: 'Pesan Masuk (Kelola)',
         tingkat: 'dasar',
         durasi: '10 menit',
         halaman: '/admin/chat',
-        prasyarat: ['Satu percakapan warga di tab "Menunggu dibalas" yang belum punya penanggung jawab.'],
+        prasyarat: ['Satu percakapan warga di tab "Menunggu" yang belum punya penanggung jawab.'],
         dataContoh: [
             'Balasan: "Jadwal pembagian lahan usaha di kawasan Anda diumumkan oleh UPT setempat. Kami bantu cek ke UPT dan kabari di sini."',
         ],
@@ -29,7 +29,7 @@ export const USE_CASE: UseCase[] = [
                 jenis: 'berhasil',
                 judul: 'Percakapan diambil, dibalas, lalu ditutup sebagai sudah terjawab',
                 langkah: [
-                    'Buka tab "Menunggu dibalas" lalu pilih percakapan warga.',
+                    'Buka tab "Menunggu" lalu pilih percakapan warga.',
                     'Tekan "Ambil percakapan".',
                     'Ketik balasan di kolom "Tulis balasan untuk ..." lalu tekan tombol kirim.',
                     'Setelah warga menjawab terima kasih, tekan "Sudah terjawab".',

@@ -48,13 +48,13 @@ export const TUR: Tur[] = [
             {
                 sorot: 'pesan.tabs',
                 judul: 'Tab antrean petugas',
-                teks: '"Menunggu dibalas" berisi percakapan yang pesan terakhir warganya belum dibalas petugas. Setelah dibalas, percakapan pindah ke "Sedang dibalas" sampai warga menulis lagi.',
+                teks: '"Menunggu" berisi percakapan yang pesan terakhir warganya belum dibalas petugas. Setelah dibalas, percakapan pindah ke "Dibalas" sampai warga menulis lagi.',
             },
             {
                 sorot: 'pesan.tabs',
                 syarat: (c) => c.aiAktif,
                 judul: 'Tab lainnya',
-                teks: '"Dijawab AI" masih dilayani asisten dan bisa Anda ambil bila perlu. "Selesai" sudah ditutup dengan satu hasil, dan "Semua" memuat seluruh percakapan.',
+                teks: '"AI" masih dilayani asisten dan bisa Anda ambil bila perlu. "Selesai" sudah ditutup dengan satu hasil, dan "Semua" memuat seluruh percakapan.',
             },
             {
                 sorot: 'pesan.tabs',
@@ -241,7 +241,7 @@ export const TUR: Tur[] = [
             },
             {
                 sorot: 'pesan.tabs',
-                judul: 'Buka tab "Menunggu dibalas"',
+                judul: 'Buka tab "Menunggu"',
                 teks: 'Tab ini memuat percakapan yang pesan terakhir warganya belum dibalas petugas. Angkanya adalah pekerjaan yang menunggu sekarang.',
             },
             {
@@ -264,7 +264,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'pesan.balas',
                 judul: 'Jawab warga',
-                teks: 'Tulis jawaban di kolom balasan paling bawah, lalu kirim. Percakapan pindah ke tab "Sedang dibalas" sampai warga menulis lagi.',
+                teks: 'Tulis jawaban di kolom balasan paling bawah, lalu kirim. Percakapan pindah ke tab "Dibalas" sampai warga menulis lagi.',
             },
             {
                 sorot: 'pesan.aksi-terjawab',
@@ -549,7 +549,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'pesan.tabs',
                 judul: 'Pantau beban antrean',
-                teks: 'Angka di tiap tab menunjukkan beban saat ini. "Menunggu dibalas" yang menumpuk berarti petugas perlu bantuan.',
+                teks: 'Angka di tiap tab menunjukkan beban saat ini. "Menunggu" yang menumpuk berarti petugas perlu bantuan.',
             },
             {
                 sorot: 'pesan.daftar',

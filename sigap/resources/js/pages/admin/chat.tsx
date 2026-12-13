@@ -167,12 +167,13 @@ interface TicketSuggestion {
     lokasi: string | null;
 }
 
-const TABS: { value: Tab; label: string; icon: LucideIcon; hint: string }[] = [
-    { value: 'menunggu', label: 'Menunggu dibalas', icon: Clock, hint: 'Pesan terakhir warga belum dibalas petugas.' },
-    { value: 'dibalas', label: 'Sedang dibalas', icon: MessagesSquare, hint: 'Sudah dibalas petugas, menunggu jawaban warga.' },
-    { value: 'ai', label: 'Dijawab AI', icon: Bot, hint: 'Sedang dijawab asisten. Ambil bila perlu campur tangan.' },
-    { value: 'selesai', label: 'Selesai', icon: CheckCircle2, hint: 'Ditutup dengan hasil: terjawab, tiket, atau dirujuk.' },
-    { value: 'semua', label: 'Semua', icon: Inbox, hint: 'Seluruh percakapan, terbaru di atas.' },
+/** `pendek`: label di deretan tab antrean yang sempit; label lengkap tetap untuk pembaca layar dan tooltip. */
+const TABS: { value: Tab; label: string; pendek: string; icon: LucideIcon; hint: string }[] = [
+    { value: 'menunggu', label: 'Menunggu dibalas', pendek: 'Menunggu', icon: Clock, hint: 'Pesan terakhir warga belum dibalas petugas.' },
+    { value: 'dibalas', label: 'Sedang dibalas', pendek: 'Dibalas', icon: MessagesSquare, hint: 'Sudah dibalas petugas, menunggu jawaban warga.' },
+    { value: 'ai', label: 'Dijawab AI', pendek: 'AI', icon: Bot, hint: 'Sedang dijawab asisten. Ambil bila perlu campur tangan.' },
+    { value: 'selesai', label: 'Selesai', pendek: 'Selesai', icon: CheckCircle2, hint: 'Ditutup dengan hasil: terjawab, tiket, atau dirujuk.' },
+    { value: 'semua', label: 'Semua', pendek: 'Semua', icon: Inbox, hint: 'Seluruh percakapan, terbaru di atas.' },
 ];
 
 /** Muat ulang daftar (dan utas aktif) tanpa kehilangan posisi gulir. */
@@ -362,7 +363,7 @@ export default function Chat({
                         {tabCounts && (
                             <div
                                 data-tour="pesan.tabs"
-                                className={cn('grid gap-1 rounded-lg bg-gray-100 p-1', visibleTabs.length > 4 ? 'grid-cols-5' : 'grid-cols-4')}
+                                className="flex gap-1 rounded-lg bg-gray-100 p-1"
                                 role="tablist"
                                 aria-label="Status percakapan"
                             >
@@ -373,15 +374,17 @@ export default function Chat({
                                         role="tab"
                                         aria-selected={tab === t.value}
                                         onClick={() => switchTab(t.value)}
+                                        aria-label={`${t.label}: ${tabCounts[t.value] ?? 0}`}
+                                        title={`${t.label}. ${t.hint}`}
                                         className={cn(
-                                            'flex flex-col items-center rounded-md px-1 py-1.5 text-center text-xs leading-tight font-medium transition-colors',
+                                            'flex min-w-0 flex-auto flex-col items-center gap-0.5 rounded-md px-1.5 py-2 text-center text-xs leading-none font-medium whitespace-nowrap transition-colors',
                                             tab === t.value
                                                 ? 'text-primary bg-[var(--acd-surface,#fff)] shadow-sm'
                                                 : 'text-gray-600 hover:text-gray-900',
                                         )}
                                     >
-                                        <span className="text-sm font-semibold tabular-nums">{tabCounts[t.value] ?? 0}</span>
-                                        {t.label}
+                                        <span className="text-base leading-none font-semibold tabular-nums">{tabCounts[t.value] ?? 0}</span>
+                                        <span className="max-w-full truncate">{t.pendek}</span>
                                     </button>
                                 ))}
                             </div>
