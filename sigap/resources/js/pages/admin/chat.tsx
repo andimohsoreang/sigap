@@ -470,8 +470,9 @@ export default function Chat({
                         <EmptyState counts={tabCounts} tabs={visibleTabs} onPick={switchTab} />
                     ) : (
                         <>
-                            {/* Kartu konteks */}
-                            <div className="shrink-0 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]">
+                            {/* Kartu konteks: di layar lebar dibatasi setengah tinggi panel dan bisa digulir,
+                                supaya utas pesan dan kolom balasan tetap di dalam panel. */}
+                            <div className="shrink-0 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] lg:max-h-[50%] lg:overflow-y-auto">
                                 <div data-tour="pesan.kepala" className="flex items-center gap-3 p-4">
                                     <button
                                         type="button"
@@ -554,108 +555,7 @@ export default function Chat({
                                     </div>
                                 )}
 
-                                {canAct && (
-                                    <AccountStrip
-                                        key={active.id}
-                                        conversationId={active.id}
-                                        guest={active.tipe === 'tamu'}
-                                        account={active.akun ?? null}
-                                        defaultName={active.nama}
-                                        defaultContact={active.kontak ?? null}
-                                        mode={accountMode}
-                                        onMode={setAccountMode}
-                                    />
-                                )}
-
-                                {canAct && !closed && (
-                                    <DataConfirmStrip
-                                        key={`k-${active.id}`}
-                                        conversationId={active.id}
-                                        defaultName={active.nama}
-                                        verifiedAt={active.data_diverifikasi_at ?? null}
-                                    />
-                                )}
-
-                                {detailsOpen && (
-                                    <div data-tour="pesan.detail" className="border-t border-gray-100 p-4">
-                                        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1.2fr]">
-                                            {(aiEnabled || active.ringkasan) && (
-                                                <div className="sm:col-span-2 xl:col-span-1">
-                                                    <dt className="text-xs text-gray-500">Ringkasan asisten</dt>
-                                                    <dd className="mt-0.5 text-gray-800">
-                                                        {active.ringkasan ?? 'Belum ada ringkasan; percakapan belum diteruskan asisten.'}
-                                                    </dd>
-                                                </div>
-                                            )}
-                                            <div>
-                                                <dt className="text-xs text-gray-500">Kontak</dt>
-                                                <dd className="mt-0.5 flex items-center gap-1.5 font-medium text-gray-900">
-                                                    {active.kontak ? (
-                                                        <>
-                                                            <Phone className="h-3.5 w-3.5 text-gray-500" aria-hidden="true" /> {active.kontak}
-                                                        </>
-                                                    ) : (
-                                                        <span className="font-normal text-gray-500">Tidak ada</span>
-                                                    )}
-                                                </dd>
-                                                {active.alasan && (
-                                                    <>
-                                                        <dt className="mt-3 text-xs text-gray-500">Alasan diteruskan</dt>
-                                                        <dd className="mt-0.5 font-medium text-gray-900">
-                                                            {active.alasan}
-                                                            {active.diteruskan_at ? (
-                                                                <span className="font-normal text-gray-500">
-                                                                    {' '}
-                                                                    · {formatDateTime(active.diteruskan_at)}
-                                                                </span>
-                                                            ) : null}
-                                                        </dd>
-                                                    </>
-                                                )}
-                                            </div>
-                                            <div>
-                                                <dt className="text-xs text-gray-500">Riwayat tiket</dt>
-                                                <dd className="mt-0.5">
-                                                    {active.riwayat_tiket && active.riwayat_tiket.length > 0 ? (
-                                                        <ul className="space-y-1">
-                                                            {active.riwayat_tiket.map((t) => (
-                                                                <li key={t.nomor}>
-                                                                    <Link href={t.url} className="text-primary font-medium hover:underline">
-                                                                        {t.nomor}
-                                                                    </Link>{' '}
-                                                                    <span className="text-gray-500">· {t.status}</span>
-                                                                </li>
-                                                            ))}
-                                                        </ul>
-                                                    ) : (
-                                                        <span className="text-gray-500">
-                                                            {active.tipe === 'tamu' ? 'Tamu belum dapat dikenali' : 'Belum ada tiket'}
-                                                        </span>
-                                                    )}
-                                                </dd>
-                                                {active.rujukan && active.rujukan.length > 0 && (
-                                                    <>
-                                                        <dt className="mt-3 text-xs text-gray-500">Rujukan</dt>
-                                                        <dd className="mt-0.5">
-                                                            <ul className="space-y-1">
-                                                                {active.rujukan.map((r) => (
-                                                                    <li key={r.kode}>
-                                                                        <Link href={r.url} className="text-primary font-medium hover:underline">
-                                                                            {r.portal}
-                                                                        </Link>{' '}
-                                                                        <span className="text-gray-500">· {r.status}</span>
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
-                                                        </dd>
-                                                    </>
-                                                )}
-                                            </div>
-                                        </dl>
-                                    </div>
-                                )}
-
-                                {/* Aksi selalu tampil, di luar blok detail yang bisa diciutkan. */}
+                                {/* Aksi paling atas: selalu terlihat tanpa menggulir kartu, di luar blok detail yang bisa diciutkan. */}
                                 <div data-tour="pesan.aksi" className="space-y-3 border-t border-gray-100 p-4">
                                     {closed ? (
                                         <div
@@ -763,12 +663,113 @@ export default function Chat({
                                         </button>
                                     )}
                                 </div>
+
+                                {canAct && (
+                                    <AccountStrip
+                                        key={active.id}
+                                        conversationId={active.id}
+                                        guest={active.tipe === 'tamu'}
+                                        account={active.akun ?? null}
+                                        defaultName={active.nama}
+                                        defaultContact={active.kontak ?? null}
+                                        mode={accountMode}
+                                        onMode={setAccountMode}
+                                    />
+                                )}
+
+                                {canAct && !closed && (
+                                    <DataConfirmStrip
+                                        key={`k-${active.id}`}
+                                        conversationId={active.id}
+                                        defaultName={active.nama}
+                                        verifiedAt={active.data_diverifikasi_at ?? null}
+                                    />
+                                )}
+
+                                {detailsOpen && (
+                                    <div data-tour="pesan.detail" className="border-t border-gray-100 p-4">
+                                        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1.2fr]">
+                                            {(aiEnabled || active.ringkasan) && (
+                                                <div className="sm:col-span-2 xl:col-span-1">
+                                                    <dt className="text-xs text-gray-500">Ringkasan asisten</dt>
+                                                    <dd className="mt-0.5 text-gray-800">
+                                                        {active.ringkasan ?? 'Belum ada ringkasan; percakapan belum diteruskan asisten.'}
+                                                    </dd>
+                                                </div>
+                                            )}
+                                            <div>
+                                                <dt className="text-xs text-gray-500">Kontak</dt>
+                                                <dd className="mt-0.5 flex items-center gap-1.5 font-medium text-gray-900">
+                                                    {active.kontak ? (
+                                                        <>
+                                                            <Phone className="h-3.5 w-3.5 text-gray-500" aria-hidden="true" /> {active.kontak}
+                                                        </>
+                                                    ) : (
+                                                        <span className="font-normal text-gray-500">Tidak ada</span>
+                                                    )}
+                                                </dd>
+                                                {active.alasan && (
+                                                    <>
+                                                        <dt className="mt-3 text-xs text-gray-500">Alasan diteruskan</dt>
+                                                        <dd className="mt-0.5 font-medium text-gray-900">
+                                                            {active.alasan}
+                                                            {active.diteruskan_at ? (
+                                                                <span className="font-normal text-gray-500">
+                                                                    {' '}
+                                                                    · {formatDateTime(active.diteruskan_at)}
+                                                                </span>
+                                                            ) : null}
+                                                        </dd>
+                                                    </>
+                                                )}
+                                            </div>
+                                            <div>
+                                                <dt className="text-xs text-gray-500">Riwayat tiket</dt>
+                                                <dd className="mt-0.5">
+                                                    {active.riwayat_tiket && active.riwayat_tiket.length > 0 ? (
+                                                        <ul className="space-y-1">
+                                                            {active.riwayat_tiket.map((t) => (
+                                                                <li key={t.nomor}>
+                                                                    <Link href={t.url} className="text-primary font-medium hover:underline">
+                                                                        {t.nomor}
+                                                                    </Link>{' '}
+                                                                    <span className="text-gray-500">· {t.status}</span>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    ) : (
+                                                        <span className="text-gray-500">
+                                                            {active.tipe === 'tamu' ? 'Tamu belum dapat dikenali' : 'Belum ada tiket'}
+                                                        </span>
+                                                    )}
+                                                </dd>
+                                                {active.rujukan && active.rujukan.length > 0 && (
+                                                    <>
+                                                        <dt className="mt-3 text-xs text-gray-500">Rujukan</dt>
+                                                        <dd className="mt-0.5">
+                                                            <ul className="space-y-1">
+                                                                {active.rujukan.map((r) => (
+                                                                    <li key={r.kode}>
+                                                                        <Link href={r.url} className="text-primary font-medium hover:underline">
+                                                                            {r.portal}
+                                                                        </Link>{' '}
+                                                                        <span className="text-gray-500">· {r.status}</span>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        </dd>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </dl>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Pesan */}
                             <div
                                 data-tour="pesan.utas"
-                                className="min-h-[360px] flex-1 overflow-y-auto rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-4 md:p-6"
+                                className="min-h-[360px] flex-1 overflow-y-auto rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] p-4 md:p-6 lg:min-h-0"
                             >
                                 {active.mode === 'ai' && !closed && (
                                     <p data-tour="pesan.catatan-ai" className="mb-5 rounded-lg bg-violet-50 px-4 py-2.5 text-sm text-violet-900">
