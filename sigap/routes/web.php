@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Web\Admin\TourController;
 use App\Http\Controllers\Web\Admin\WbsController as AdminWbsController;
 use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AiHealthController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\Web\UnitController;
 use App\Http\Controllers\Web\VerifikasiEmailController;
 use App\Http\Controllers\Web\WargaPortalController;
 use App\Http\Controllers\Web\WbsController;
+use App\Models\LatihanHasil;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -271,6 +273,9 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
         Route::delete('/unit-kerja/{unit}', [UnitController::class, 'destroy'])->whereNumber('unit')->name('admin.unit.destroy');
         // Pemakaian panduan (tur interaktif): angka gabungan, tanpa nama.
         Route::get('/tur/laporan', [TurController::class, 'laporan'])->name('admin.tur.laporan');
+        // Tour: roadmap latihan, use case per fitur, dan hasil uji tiap skenario.
+        Route::get('/tour', [TourController::class, 'index'])->name('admin.tour');
+        Route::put('/tour/hasil/{kode}', [TourController::class, 'simpanHasil'])->where('kode', LatihanHasil::POLA_KODE)->name('admin.tour.hasil');
     });
 
     // Fitur yang dapat dicentang per unit/admin (dijaga di controller, FeatureAccess).

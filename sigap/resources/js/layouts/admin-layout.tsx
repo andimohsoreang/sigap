@@ -25,6 +25,7 @@ import {
     ClipboardCheck,
     FilePenLine,
     Globe,
+    GraduationCap,
     Headset,
     Hourglass,
     LayoutGrid,
@@ -200,6 +201,15 @@ const NAV: NavEntry[] = [
         match: '/admin/unit-kerja',
         superAdminOnly: true,
         tour: 'menu.unit_kerja',
+    },
+    {
+        group: 'admin',
+        label: 'Tour',
+        href: '/admin/tour',
+        icon: GraduationCap,
+        match: '/admin/tour',
+        superAdminOnly: true,
+        tour: 'menu.tour',
     },
     {
         group: 'admin',

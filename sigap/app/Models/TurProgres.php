@@ -49,4 +49,41 @@ class TurProgres extends Model
             ->mapWithKeys(fn (self $p) => [$p->kode => ['status' => $p->status, 'versi' => $p->versi, 'langkah' => $p->langkah]])
             ->all();
     }
+
+    /**
+     * Pemakaian panduan per tur: jumlah selesai, dilewati, berjalan, dan langkah
+     * tempat orang paling sering berhenti. Hanya angka gabungan, tanpa identitas.
+     *
+     * @return list<array{kode: string, selesai: int, dilewati: int, berjalan: int, berhenti_di: ?array{langkah: int, jumlah: int}}>
+     */
+    public static function pemakaian(): array
+    {
+        $jumlah = self::query()
+            ->selectRaw('kode, status, count(*) as jumlah')
+            ->groupBy('kode', 'status')
+            ->get();
+
+        // Langkah berhenti: hanya dari tur yang dimulai lalu ditinggalkan (berjalan).
+        $berhenti = self::query()
+            ->where('status', self::STATUS_BERJALAN)
+            ->selectRaw('kode, langkah, count(*) as jumlah')
+            ->groupBy('kode', 'langkah')
+            ->orderByDesc('jumlah')
+            ->orderBy('langkah')
+            ->get()
+            ->groupBy('kode');
+
+        return $jumlah->groupBy('kode')->map(function ($grup, string $kode) use ($berhenti) {
+            $per = $grup->pluck('jumlah', 'status');
+            $puncak = $berhenti->get($kode)?->first();
+
+            return [
+                'kode' => $kode,
+                'selesai' => (int) ($per[self::STATUS_SELESAI] ?? 0),
+                'dilewati' => (int) ($per[self::STATUS_DILEWATI] ?? 0),
+                'berjalan' => (int) ($per[self::STATUS_BERJALAN] ?? 0),
+                'berhenti_di' => $puncak ? ['langkah' => (int) $puncak->langkah, 'jumlah' => (int) $puncak->jumlah] : null,
+            ];
+        })->sortKeys()->values()->all();
+    }
 }

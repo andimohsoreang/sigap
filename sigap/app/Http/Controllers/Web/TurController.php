@@ -37,34 +37,6 @@ class TurController extends Controller
      */
     public function laporan(): JsonResponse
     {
-        $jumlah = TurProgres::query()
-            ->selectRaw('kode, status, count(*) as jumlah')
-            ->groupBy('kode', 'status')
-            ->get();
-
-        // Langkah berhenti: hanya dari tur yang dimulai lalu ditinggalkan (berjalan).
-        $berhenti = TurProgres::query()
-            ->where('status', TurProgres::STATUS_BERJALAN)
-            ->selectRaw('kode, langkah, count(*) as jumlah')
-            ->groupBy('kode', 'langkah')
-            ->orderByDesc('jumlah')
-            ->orderBy('langkah')
-            ->get()
-            ->groupBy('kode');
-
-        $baris = $jumlah->groupBy('kode')->map(function ($grup, string $kode) use ($berhenti) {
-            $per = $grup->pluck('jumlah', 'status');
-            $puncak = $berhenti->get($kode)?->first();
-
-            return [
-                'kode' => $kode,
-                'selesai' => (int) ($per[TurProgres::STATUS_SELESAI] ?? 0),
-                'dilewati' => (int) ($per[TurProgres::STATUS_DILEWATI] ?? 0),
-                'berjalan' => (int) ($per[TurProgres::STATUS_BERJALAN] ?? 0),
-                'berhenti_di' => $puncak ? ['langkah' => (int) $puncak->langkah, 'jumlah' => (int) $puncak->jumlah] : null,
-            ];
-        })->sortKeys()->values();
-
-        return response()->json(['tur' => $baris]);
+        return response()->json(['tur' => TurProgres::pemakaian()]);
     }
 }

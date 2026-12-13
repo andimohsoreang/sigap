@@ -23,6 +23,7 @@ const DAFTAR_ADMIN = '/admin/petugas';
 const UNIT_KERJA = '/admin/unit-kerja';
 const KESEHATAN_AI = '/admin/kesehatan-ai';
 const LOG = '/admin/log-aktivitas';
+const TOUR = '/admin/tour';
 
 export const TUR: Tur[] = [
     /* ------------------------------ Pengaturan ------------------------------ */
@@ -1031,6 +1032,46 @@ export const TUR: Tur[] = [
                 sorot: 'log.tabel',
                 judul: 'Tekan Enter untuk mencari',
                 teks: 'Kolom cari di sini baru bekerja setelah Anda menekan Enter. Kosongkan lalu tekan Enter lagi untuk menampilkan semua entri.',
+            },
+        ],
+    },
+    {
+        kode: 'F-TOUR-01',
+        jenis: 'fitur',
+        judul: 'Mengenal halaman Tour',
+        ringkas: 'Roadmap latihan per peran, use case dari berhasil sampai gagal, dan cara menandai hasil uji.',
+        versi: 1,
+        durasi: '1 menit',
+        kelompok: 'Tour',
+        untuk: superAdmin,
+        halaman: TOUR,
+        langkah: [
+            {
+                sorot: 'tour.statistik',
+                judul: 'Ringkasan latihan',
+                teks: 'Empat angka ini merangkum jumlah use case, jumlah skenario, bagian yang sudah diuji, dan tur yang selesai ditonton pengguna.',
+            },
+            {
+                sorot: 'tour.tab',
+                judul: 'Tiga bagian',
+                teks: '"Roadmap latihan" berisi urutan belajar per peran dan "Use case" berisi semua kasus per fitur. "Pemakaian tur" menunjukkan tur yang ditonton pengguna.',
+            },
+            {
+                sorot: 'tour.peran',
+                judul: 'Pilih peran',
+                teks: 'Pilih peran yang akan dilatih. Persen di samping nama menunjukkan skenario yang sudah ditandai sesuai.',
+                opsional: true,
+            },
+            {
+                sorot: 'tour.tahap',
+                judul: 'Tahap latihan',
+                teks: 'Tiap tahap berisi tur yang ditonton dulu, use case yang dilatih, dan tanda lulusnya. Klik satu use case untuk membuka skenario berhasil dan gagalnya.',
+                opsional: true,
+            },
+            {
+                sorot: 'tour.cetak',
+                judul: 'Cetak untuk peserta',
+                teks: 'Tekan "Cetak" untuk mencetak roadmap peran yang sedang dibuka, atau use case yang sedang tampil, sebagai bahan latihan.',
             },
         ],
     },
