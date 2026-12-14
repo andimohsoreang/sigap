@@ -11,7 +11,7 @@ const stages = [
 
 describe('Corong layanan', () => {
     it('membagi semua percakapan lalu merinci segmen petugas', () => {
-        const { container } = render(
+        render(
             <FunnelChart
                 total={10}
                 totalLabel="Semua percakapan"
@@ -34,8 +34,9 @@ describe('Corong layanan', () => {
         // Segmen kosong tidak digambar, tetapi tetap di legenda.
         expect(screen.getByRole('img', { name: 'Hasil petugas: Jadi tiket 2 (67%), Masih ditangani 1 (33%)' })).toBeInTheDocument();
         expect(screen.getByText('Lainnya')).toBeInTheDocument();
-        // Penghubung berangkat dari posisi segmen "Ditangani petugas" (60%–90%).
-        expect(container.querySelector('polygon')?.getAttribute('points')).toBe('60,0 90,0 100,24 0,24');
+        // Blok rincian bergaris kiri warna segmen "Ditangani petugas"; baris 0 diredupkan.
+        expect(screen.getByText('Hasil petugas').closest('div')?.getAttribute('style')).toContain('border-color');
+        expect(screen.getByText('Lainnya').closest('button')).toHaveClass('opacity-50');
     });
 
     it('tanpa percakapan menampilkan pesan kosong', () => {
@@ -53,7 +54,7 @@ describe('Corong layanan', () => {
     });
 
     it('rincian disembunyikan bila tidak ada yang ditangani petugas', () => {
-        const { container } = render(
+        render(
             <FunnelChart
                 total={2}
                 totalLabel="Semua percakapan"
@@ -63,6 +64,5 @@ describe('Corong layanan', () => {
         );
 
         expect(screen.queryByText('Hasil petugas')).not.toBeInTheDocument();
-        expect(container.querySelector('polygon')).toBeNull();
     });
 });
