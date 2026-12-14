@@ -55,6 +55,15 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+     * Domain lama yang dialihkan ke APP_URL (RedirectLegacyHost), dipisah
+     * koma, mis. "app2.andimohamad.my.id". Kosong = tidak ada pengalihan.
+     */
+    'legacy_hosts' => array_values(array_filter(array_map(
+        fn (string $h) => strtolower(trim($h)),
+        explode(',', (string) env('LEGACY_HOSTS', '')),
+    ))),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------

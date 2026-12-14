@@ -4,6 +4,7 @@ use App\Http\Middleware\AuthenticateSession;
 use App\Http\Middleware\EnsurePortalVerified;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RedirectLegacyHost;
 use App\Http\Middleware\SecurityHeaders;
 use App\Models\ActivityLog;
 use App\Models\AiCall;
@@ -77,6 +78,9 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+
+        // Domain lama (LEGACY_HOSTS) dialihkan ke APP_URL sebelum apa pun diproses.
+        $middleware->prepend(RedirectLegacyHost::class);
 
         // Header keamanan (SEC-03) untuk SEMUA respons: web maupun API.
         $middleware->append(SecurityHeaders::class);
