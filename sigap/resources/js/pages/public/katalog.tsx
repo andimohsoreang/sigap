@@ -22,6 +22,7 @@ import { activeLinks, external, type KanalPublik, type KanalTautan, SosmedList }
 import { DIRECTORY_TITLE, type Kantor, KantorAccordion } from '@/components/sigap/kantor-direktori';
 import TaraPage, { TaraAvatar, TaraEyebrow } from '@/components/sigap/tara-shell';
 import { goToChat } from '@/lib/chat-transition';
+import { useLang } from '@/lib/i18n';
 
 /**
  * Logo resmi kanal nasional (desain Wonder). SP4N-LAPOR! memakai logo sebagai
@@ -88,6 +89,8 @@ interface Props {
 const domain = (url: string) => (url.startsWith('/') ? 'Formulir Contact Center' : url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]);
 
 export default function Katalog({ kanal, kantor }: Props) {
+    const { t } = useLang();
+
     const links = activeLinks(kanal);
     const nasional = links.filter((l) => l.key !== 'internal');
     const internal = links.find((l) => l.key === 'internal');
@@ -95,25 +98,27 @@ export default function Katalog({ kanal, kantor }: Props) {
 
     return (
         <TaraPage
-            title="Katalog Pelayanan"
-            description="Kanal pengaduan resmi serta alamat dan kontak Kantor Pusat Kementerian Transmigrasi dan balai transmigrasi di daerah."
+            title={t('Katalog Pelayanan')}
+            description={t('Kanal pengaduan resmi serta alamat dan kontak Kantor Pusat Kementerian Transmigrasi dan balai transmigrasi di daerah.')}
             active="katalog"
             breadcrumb={[{ label: 'Beranda', href: '/' }, { label: 'Katalog Pelayanan', href: '/katalog' }, { label: 'Kantor & Balai' }]}
             compact
-            eyebrow="Kantor & Balai Layanan"
+            eyebrow={t('Kantor & Balai Layanan')}
             heading={DIRECTORY_TITLE}
-            subtitle="Datang langsung atau hubungi kantor terdekat dari lokasi Anda. Setiap kantor menerima pertanyaan dan aduan warga di wilayahnya."
+            subtitle={t(
+                'Datang langsung atau hubungi kantor terdekat dari lokasi Anda. Setiap kantor menerima pertanyaan dan aduan warga di wilayahnya.',
+            )}
             heroAside={
                 <dl className="flex gap-3">
-                    <Stat value={kantor.length - balai} label="Kantor pusat" />
-                    <Stat value={balai} label="Balai daerah" />
+                    <Stat value={kantor.length - balai} label={t('Kantor pusat')} />
+                    <Stat value={balai} label={t('Balai daerah')} />
                 </dl>
             }
         >
             <div className="mx-auto flex max-w-[1312px] flex-col gap-16 px-4 py-14 sm:px-6 lg:px-16 lg:py-16">
                 <section aria-labelledby="kanal-resmi" className="flex flex-col gap-5">
                     <TaraEyebrow>
-                        <span id="kanal-resmi">Kanal resmi</span>
+                        <span id="kanal-resmi">{t('Kanal resmi')}</span>
                     </TaraEyebrow>
 
                     <article
@@ -122,14 +127,16 @@ export default function Katalog({ kanal, kantor }: Props) {
                     >
                         <Heading
                             icon={ClipboardPen}
-                            title="Formulir Pengaduan Contact Center"
-                            desc="Sampaikan pengaduan langsung kepada Kementerian Transmigrasi tanpa perlu membuat akun. Nomor tiket terbit setelah laporan terkirim."
+                            title={t('Formulir Pengaduan Contact Center')}
+                            desc={t(
+                                'Sampaikan pengaduan langsung kepada Kementerian Transmigrasi tanpa perlu membuat akun. Nomor tiket terbit setelah laporan terkirim.',
+                            )}
                         />
                         <Link
                             href="/pengaduan/baru"
                             className="transi-lift flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-6 font-semibold text-white hover:bg-[var(--tcd-primary-hover,#00508a)]"
                         >
-                            Isi Formulir Pengaduan <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                            {t('Isi Formulir Pengaduan')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </Link>
                     </article>
 
@@ -139,14 +146,16 @@ export default function Katalog({ kanal, kantor }: Props) {
                     >
                         <Heading
                             icon={ShieldAlert}
-                            title="Lapor Pelanggaran (WBS)"
-                            desc="Laporkan dugaan korupsi, pungutan liar, atau penyalahgunaan wewenang oleh pegawai. Laporan hanya ditangani Inspektorat dan dapat dikirim tanpa identitas."
+                            title={t('Lapor Pelanggaran (WBS)')}
+                            desc={t(
+                                'Laporkan dugaan korupsi, pungutan liar, atau penyalahgunaan wewenang oleh pegawai. Laporan hanya ditangani Inspektorat dan dapat dikirim tanpa identitas.',
+                            )}
                         />
                         <Link
                             href="/wbs"
                             className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-full border-[1.5px] border-[var(--tcd-link,var(--t-navy))] px-6 font-semibold text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f2f5f8)]"
                         >
-                            Buat Laporan WBS <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                            {t('Buat Laporan WBS')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </Link>
                     </article>
 
@@ -155,7 +164,7 @@ export default function Katalog({ kanal, kantor }: Props) {
                             data-tour="katalog.sosmed"
                             className="flex flex-col gap-5 rounded-[18px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-6 sm:p-7"
                         >
-                            <Heading icon={AtSign} title={kanal.sosmed.label} desc="Akun resmi dan kontak langsung Kementerian Transmigrasi." />
+                            <Heading icon={AtSign} title={kanal.sosmed.label} desc={t('Akun resmi dan kontak langsung Kementerian Transmigrasi.')} />
                             <SosmedList
                                 sosmed={kanal.sosmed}
                                 className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 sm:[&>li:last-child]:col-span-2"
@@ -172,8 +181,8 @@ export default function Katalog({ kanal, kantor }: Props) {
                                 >
                                     <Heading
                                         icon={Globe}
-                                        title="Kanal Nasional"
-                                        desc="Dikelola instansi nasional dan terhubung ke Kementerian Transmigrasi."
+                                        title={t('Kanal Nasional')}
+                                        desc={t('Dikelola instansi nasional dan terhubung ke Kementerian Transmigrasi.')}
                                         solid
                                     />
                                     <div className="grid flex-1 gap-4 sm:grid-cols-2">
@@ -182,7 +191,7 @@ export default function Katalog({ kanal, kantor }: Props) {
                                                 key={key}
                                                 icon={icon}
                                                 item={item}
-                                                cta={key === 'kpk' ? 'Buka KWS KPK' : `Buka ${item.label}`}
+                                                cta={key === 'kpk' ? 'Buka KWS KPK' : t('Buka {nama}', { nama: item.label })}
                                                 logo={LOGO[key]}
                                             />
                                         ))}
@@ -197,8 +206,8 @@ export default function Katalog({ kanal, kantor }: Props) {
                                     <Heading
                                         icon={Briefcase}
                                         emblem="/images/brand/logo-kementrans.png"
-                                        title="Kanal Aduan Pegawai Kementerian Transmigrasi"
-                                        desc="Hanya untuk pegawai kementerian."
+                                        title={t('Kanal Aduan Pegawai Kementerian Transmigrasi')}
+                                        desc={t('Hanya untuk pegawai kementerian.')}
                                         tone="bronze"
                                     />
                                     <LinkCard icon={UserRound} item={internal.item} cta="Ajukan aduan" tone="bronze" />
@@ -211,8 +220,8 @@ export default function Katalog({ kanal, kantor }: Props) {
                         <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-muted,#f1f5f9)] p-5 sm:p-6">
                             <Heading
                                 icon={Landmark}
-                                title="Layanan Publik dan Informasi"
-                                desc="Peraturan dan informasi publik resmi Kementerian Transmigrasi."
+                                title={t('Layanan Publik dan Informasi')}
+                                desc={t('Peraturan dan informasi publik resmi Kementerian Transmigrasi.')}
                                 solid
                             />
                             <div className="grid flex-1 gap-4 sm:grid-cols-2">
@@ -222,7 +231,12 @@ export default function Katalog({ kanal, kantor }: Props) {
                             </div>
                         </article>
                         <article className="flex flex-col gap-5 rounded-[18px] bg-[var(--tcd-muted,#f1f5f9)] p-5 sm:p-6">
-                            <Heading icon={ShoppingCart} title="Pengadaan" desc="Pengadaan barang dan jasa Kementerian Transmigrasi." solid />
+                            <Heading
+                                icon={ShoppingCart}
+                                title={t('Pengadaan')}
+                                desc={t('Pengadaan barang dan jasa Kementerian Transmigrasi.')}
+                                solid
+                            />
                             <LinkCard icon={LAYANAN_PENGADAAN.icon} item={LAYANAN_PENGADAAN.item} cta={LAYANAN_PENGADAAN.cta} logo={LOGO.lpse} />
                         </article>
                     </div>
@@ -230,12 +244,12 @@ export default function Katalog({ kanal, kantor }: Props) {
 
                 <section aria-labelledby="kantor-balai" className="flex flex-col gap-8 lg:gap-14">
                     <div>
-                        <TaraEyebrow>Kantor &amp; balai</TaraEyebrow>
+                        <TaraEyebrow>{t('Kantor &amp; balai')}</TaraEyebrow>
                         <h2
                             id="kantor-balai"
                             className="font-heading mt-2 text-[22px] leading-[1.33] font-bold text-[var(--tcd-heading,var(--t-deep))] sm:text-2xl"
                         >
-                            Datang langsung ke kantor terdekat
+                            {t('Datang langsung ke kantor terdekat')}
                         </h2>
                     </div>
                     <KantorAccordion
@@ -247,17 +261,17 @@ export default function Katalog({ kanal, kantor }: Props) {
                             >
                                 <TaraAvatar className="h-12 w-12" />
                                 <p className="font-heading text-[17px] leading-[1.41] font-bold text-[var(--tcd-heading,var(--t-deep))]">
-                                    Tidak perlu datang langsung?
+                                    {t('Tidak perlu datang langsung?')}
                                 </p>
                                 <p className="text-sm leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
-                                    Sebagian besar urusan bisa selesai lewat chat. TARA akan meneruskan ke balai yang tepat.
+                                    {t('Sebagian besar urusan bisa selesai lewat chat. TARA akan meneruskan ke balai yang tepat.')}
                                 </p>
                                 <button
                                     type="button"
                                     onClick={(e) => goToChat({ source: e.currentTarget })}
                                     className="transi-lift mt-1 flex h-11 items-center gap-2 rounded-full bg-[var(--t-gold)] px-5 font-semibold text-[var(--t-deep)] hover:bg-[#d0a552]"
                                 >
-                                    <MessageCircle className="h-4 w-4" aria-hidden="true" /> Tanya TARA
+                                    <MessageCircle className="h-4 w-4" aria-hidden="true" /> {t('Tanya TARA')}
                                 </button>
                             </div>
                         }
@@ -269,9 +283,11 @@ export default function Katalog({ kanal, kantor }: Props) {
 }
 
 function Stat({ value, label }: { value: number; label: string }) {
+    const { t } = useLang();
+
     return (
         <div className="flex w-[120px] flex-col-reverse gap-0.5 rounded-2xl border border-[var(--tcd-border-warm,#e3dccf)] bg-[var(--tcd-surface,#fff)] px-[18px] py-3.5">
-            <dt className="text-[13.5px] leading-normal text-[var(--tcd-text-2,#5b6b7a)]">{label}</dt>
+            <dt className="text-[13.5px] leading-normal text-[var(--tcd-text-2,#5b6b7a)]">{t(label)}</dt>
             <dd className="font-heading text-[30px] leading-tight font-bold text-[var(--tcd-heading,var(--t-deep))]">{value}</dd>
         </div>
     );
@@ -293,6 +309,8 @@ function Heading({
     solid?: boolean;
     tone?: 'navy' | 'bronze';
 }) {
+    const { t } = useLang();
+
     return (
         <div className={'flex gap-3 ' + (solid || emblem ? 'items-center' : 'items-start gap-4')}>
             {emblem ? (
@@ -310,14 +328,14 @@ function Heading({
                 </span>
             )}
             <div>
-                <h3 className="font-heading text-lg leading-[1.33] font-bold text-[var(--tcd-heading,var(--t-deep))]">{title}</h3>
+                <h3 className="font-heading text-lg leading-[1.33] font-bold text-[var(--tcd-heading,var(--t-deep))]">{t(title)}</h3>
                 <p
                     className={
                         (solid || emblem ? 'text-[13.5px] ' : 'mt-0.5 text-sm ') +
                         (tone === 'bronze' ? 'text-[var(--tcd-warm,#4b3f30)]' : 'text-[var(--tcd-text-2,#5b6b7a)]')
                     }
                 >
-                    {desc}
+                    {t(desc)}
                 </p>
             </div>
         </div>
@@ -337,6 +355,8 @@ function LinkCard({
     logo?: Logo;
     tone?: 'navy' | 'bronze';
 }) {
+    const { t } = useLang();
+
     const Arrow = item.url.startsWith('http') ? ArrowUpRight : ArrowRight;
 
     return (
@@ -360,19 +380,19 @@ function LinkCard({
                         (logo?.replacesTitle ? ' sr-only' : '')
                     }
                 >
-                    {item.label}
+                    {t(item.label)}
                 </h4>
             </div>
-            {item.deskripsi && <p className="text-sm leading-[1.625] text-[var(--tcd-text-2,#5b6b7a)]">{item.deskripsi}</p>}
+            {item.deskripsi && <p className="text-sm leading-[1.625] text-[var(--tcd-text-2,#5b6b7a)]">{t(item.deskripsi)}</p>}
             <div className="mt-auto flex items-center justify-between gap-3 border-t border-[var(--tcd-border,#e6ebf0)] pt-3.5">
                 <a
                     href={item.url}
                     {...external(item.url)}
                     className="flex items-center gap-1.5 text-[15px] font-semibold text-[var(--tcd-heading,var(--t-deep))] hover:text-[var(--tcd-link,var(--t-navy))] hover:underline"
                 >
-                    {cta} <Arrow className="h-4 w-4" aria-hidden="true" />
+                    {t(cta)} <Arrow className="h-4 w-4" aria-hidden="true" />
                 </a>
-                <span className="truncate text-[13px] text-[var(--tcd-text-2,#5b6b7a)]">{domain(item.url)}</span>
+                <span className="truncate text-[13px] text-[var(--tcd-text-2,#5b6b7a)]">{t(domain(item.url))}</span>
             </div>
         </div>
     );

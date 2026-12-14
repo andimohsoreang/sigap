@@ -2,6 +2,7 @@ import { ClipboardList, Expand, Gauge, TicketCheck, type LucideIcon } from 'luci
 import { useState, type CSSProperties } from 'react';
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { useLang } from '@/lib/i18n';
 
 /**
  * Maklumat Pelayanan di beranda, tepat sebelum bagian "Cepat, tapi tetap
@@ -47,6 +48,8 @@ const dec = (n: number) => n.toLocaleString('id-ID', { minimumFractionDigits: 2,
 
 /** Hasil IKM tahun berjalan (dan tahun lalu bila ada), wajib diumumkan ke publik. */
 function HasilIkm({ ikm }: { ikm: IkmPublik }) {
+    const { t } = useLang();
+
     const [now, ...prev] = ikm.tahun;
     if (!now) return null;
 
@@ -60,10 +63,10 @@ function HasilIkm({ ikm }: { ikm: IkmPublik }) {
             className="rounded-2xl border border-[var(--tcd-border,#dfe6ec)] bg-[var(--tcd-muted,#f2f5f8)] p-5"
         >
             <p id="hasil-ikm" className="text-sm font-semibold text-[var(--tcd-text-2,#4a5a68)]">
-                Indeks Kepuasan Masyarakat {now.tahun}
+                {t('Indeks Kepuasan Masyarakat')} {now.tahun}
             </p>
             {now.indeks === null ? (
-                <p className="mt-1.5 text-[15px] text-[var(--tcd-text-2,#4a5a68)]">Belum ada survei yang masuk tahun ini.</p>
+                <p className="mt-1.5 text-[15px] text-[var(--tcd-text-2,#4a5a68)]">{t('Belum ada survei yang masuk tahun ini.')}</p>
             ) : (
                 <>
                     <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -72,20 +75,25 @@ function HasilIkm({ ikm }: { ikm: IkmPublik }) {
                         </span>
                         {now.mutu && (
                             <span className="text-base font-semibold text-[var(--tcd-success,#0d7a5f)]">
-                                Mutu {now.mutu.huruf}, {now.mutu.mutu.toLowerCase()}
+                                {t('Mutu')} {now.mutu.huruf}, {t(now.mutu.mutu).toLowerCase()}
                             </span>
                         )}
                     </p>
                     <p className="mt-1 text-sm text-[var(--tcd-text-2,#4a5a68)]">
-                        Dari {now.responden.toLocaleString('id-ID')} responden, skala 25 sampai 100.
+                        {t('Dari')} {now.responden.toLocaleString('id-ID')} {t('responden, skala 25 sampai 100.')}
                     </p>
                 </>
             )}
             {prev.map((y) => (
                 <p key={y.tahun} className="mt-3 border-t border-[var(--tcd-border,#dfe6ec)] pt-3 text-sm text-[var(--tcd-text-2,#4a5a68)]">
-                    Tahun {y.tahun}:{' '}
+                    {t('Tahun')} {y.tahun}:{' '}
                     <strong className="text-[var(--tcd-heading,var(--t-deep))] tabular-nums">{y.indeks === null ? '-' : dec(y.indeks)}</strong>
-                    {y.mutu && <>, mutu {y.mutu.huruf}</>} ({y.responden.toLocaleString('id-ID')} responden)
+                    {y.mutu && (
+                        <>
+                            {t(', mutu')} {y.mutu.huruf}
+                        </>
+                    )}{' '}
+                    ({y.responden.toLocaleString('id-ID')} {t('responden)')}
                 </p>
             ))}
         </div>
@@ -93,6 +101,8 @@ function HasilIkm({ ikm }: { ikm: IkmPublik }) {
 }
 
 export default function MaklumatPelayanan({ ikm }: { ikm?: IkmPublik }) {
+    const { t } = useLang();
+
     const [open, setOpen] = useState(false);
 
     return (
@@ -103,12 +113,12 @@ export default function MaklumatPelayanan({ ikm }: { ikm?: IkmPublik }) {
                         type="button"
                         onClick={() => setOpen(true)}
                         aria-haspopup="dialog"
-                        aria-label="Lihat Maklumat Pelayanan ukuran penuh"
+                        aria-label={t('Lihat Maklumat Pelayanan ukuran penuh')}
                         className="group relative block w-full cursor-zoom-in overflow-hidden rounded-[20px] border border-[var(--tcd-border,#dfe6ec)] bg-white shadow-[0_24px_60px_-28px_rgba(2,43,74,0.35)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tcd-link,var(--t-navy))]"
                     >
                         <img
                             src={GAMBAR.src}
-                            alt="Naskah Maklumat Pelayanan Contact Center Kementerian Transmigrasi"
+                            alt={t('Naskah Maklumat Pelayanan Contact Center Kementerian Transmigrasi')}
                             width={GAMBAR.width}
                             height={GAMBAR.height}
                             loading="lazy"
@@ -117,18 +127,20 @@ export default function MaklumatPelayanan({ ikm }: { ikm?: IkmPublik }) {
                         />
                         <span className="absolute right-3 bottom-5 flex items-center gap-1.5 rounded-full bg-[var(--t-deep)]/85 px-3 py-1.5 text-xs font-semibold text-white transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100">
                             <Expand className="h-3.5 w-3.5" aria-hidden="true" />
-                            Lihat ukuran penuh
+                            {t('Lihat ukuran penuh')}
                         </span>
                     </button>
                 </figure>
 
                 <Dialog open={open} onOpenChange={setOpen}>
                     <DialogContent className="transi-page z-[120] w-[calc(100vw-32px)] max-w-[calc(100vw-32px)] gap-0 overflow-hidden rounded-[20px] border-0 bg-white p-0 sm:w-[min(1100px,calc(100vw-64px))] sm:max-w-[min(1100px,calc(100%-64px))] [&>button:last-child]:top-3 [&>button:last-child]:right-3 [&>button:last-child]:rounded-full [&>button:last-child]:bg-[var(--t-deep)] [&>button:last-child]:p-2 [&>button:last-child]:text-white [&>button:last-child]:opacity-100 [&>button:last-child]:hover:bg-[var(--t-navy)]">
-                        <DialogTitle className="sr-only">Maklumat Pelayanan</DialogTitle>
-                        <DialogDescription className="sr-only">Naskah Maklumat Pelayanan Contact Center Kementerian Transmigrasi.</DialogDescription>
+                        <DialogTitle className="sr-only">{t('Maklumat Pelayanan')}</DialogTitle>
+                        <DialogDescription className="sr-only">
+                            {t('Naskah Maklumat Pelayanan Contact Center Kementerian Transmigrasi.')}
+                        </DialogDescription>
                         <img
                             src={GAMBAR.src}
-                            alt="Naskah Maklumat Pelayanan Contact Center Kementerian Transmigrasi"
+                            alt={t('Naskah Maklumat Pelayanan Contact Center Kementerian Transmigrasi')}
                             width={GAMBAR.width}
                             height={GAMBAR.height}
                             className="block h-auto max-h-[calc(100dvh-64px)] w-full object-contain"
@@ -139,7 +151,7 @@ export default function MaklumatPelayanan({ ikm }: { ikm?: IkmPublik }) {
                 <div className="flex flex-col gap-8">
                     <div className="flex flex-col gap-4">
                         <p data-reveal className="text-xs font-semibold tracking-[0.12em] text-[var(--tcd-bronze,#8b682b)] uppercase sm:text-[13px]">
-                            Maklumat pelayanan
+                            {t('Maklumat pelayanan')}
                         </p>
                         <h2
                             id="maklumat-pelayanan"
@@ -147,15 +159,16 @@ export default function MaklumatPelayanan({ ikm }: { ikm?: IkmPublik }) {
                             style={delay(0.08)}
                             className="font-heading text-[30px] leading-[1.15] font-bold tracking-[-0.015em] text-balance text-[var(--tcd-heading,var(--t-deep))] sm:text-[40px]"
                         >
-                            Maklumat Pelayanan dan <span className="text-[var(--tcd-info,#0d6b8a)]">Penilaian</span>
+                            {t('Maklumat Pelayanan dan')} <span className="text-[var(--tcd-info,#0d6b8a)]">{t('Penilaian')}</span>
                         </h2>
                         <p
                             data-reveal
                             style={delay(0.16)}
                             className="max-w-[560px] text-base leading-[1.6] text-[var(--tcd-text-2,#4a5a68)] sm:text-[17px]"
                         >
-                            Komitmen kami dalam memberikan pelayanan publik dan internal yang transparan, cepat, serta profesional. Berikut penilaian
-                            langsung dari para pengguna layanan Contact Center Kementerian Transmigrasi.
+                            {t(
+                                'Komitmen kami dalam memberikan pelayanan publik dan internal yang transparan, cepat, serta profesional. Berikut penilaian langsung dari para pengguna layanan Contact Center Kementerian Transmigrasi.',
+                            )}
                         </p>
                     </div>
 
@@ -172,9 +185,9 @@ export default function MaklumatPelayanan({ ikm }: { ikm?: IkmPublik }) {
                                 </span>
                                 <div className="flex min-w-0 flex-col gap-1.5">
                                     <h3 className="font-heading text-lg leading-[1.3] font-semibold text-[var(--tcd-heading,var(--t-deep))]">
-                                        {n.title}
+                                        {t(n.title)}
                                     </h3>
-                                    <p className="text-[15px] leading-[1.6] text-[var(--tcd-text-2,#4a5a68)]">{n.desc}</p>
+                                    <p className="text-[15px] leading-[1.6] text-[var(--tcd-text-2,#4a5a68)]">{t(n.desc)}</p>
                                 </div>
                             </li>
                         ))}

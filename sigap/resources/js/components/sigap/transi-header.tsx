@@ -3,6 +3,8 @@ import { Menu, MessageCircle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { AccessibilityMenu, AccessibilityMenuRow, ThemeMenuRow, ThemeToggle } from '@/components/sigap/accessibility';
+import LangToggle from '@/components/sigap/lang-toggle';
+import { useLang } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { BarisPanduanMenu, TombolPanduanPublik } from '@/tur/tombol-panduan';
 
@@ -31,6 +33,7 @@ export default function TransiHeader({
     active?: TaraNav | null;
     className?: string;
 }) {
+    const { t } = useLang();
     const [open, setOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
 
@@ -42,8 +45,8 @@ export default function TransiHeader({
     }, []);
 
     const account = loggedIn
-        ? { label: isAdmin ? 'Panel Admin' : 'Portal Saya', href: isAdmin ? '/admin' : '/portal-warga' }
-        : { label: 'Masuk', href: '/masuk' };
+        ? { label: t(isAdmin ? 'Panel Admin' : 'Portal Saya'), href: isAdmin ? '/admin' : '/portal-warga' }
+        : { label: t('Masuk'), href: '/masuk' };
 
     return (
         <header
@@ -54,7 +57,7 @@ export default function TransiHeader({
             )}
         >
             <div className="mx-auto flex h-16 max-w-[1312px] items-center justify-between gap-4 px-4 sm:px-6 lg:h-[76px] lg:px-16">
-                <Link href="/" aria-label="Contact Center Kementerian Transmigrasi" className="flex min-w-0 shrink-0 items-center gap-3">
+                <Link href="/" aria-label={t('Contact Center Kementerian Transmigrasi')} className="flex min-w-0 shrink-0 items-center gap-3">
                     <img
                         src="/images/brand/logo-kementrans.png"
                         alt=""
@@ -67,11 +70,11 @@ export default function TransiHeader({
                         <span className="font-heading block text-base leading-tight font-bold tracking-[0.01em] whitespace-nowrap text-[var(--tcd-link,var(--t-navy))] uppercase sm:text-lg xl:text-xl">
                             Contact Center
                         </span>{' '}
-                        <span className="block truncate text-xs text-[var(--tcd-text-2,#5b6b7a)]">Kementerian Transmigrasi</span>
+                        <span className="block truncate text-xs text-[var(--tcd-text-2,#5b6b7a)]">{t('Kementerian Transmigrasi')}</span>
                     </span>
                 </Link>
 
-                <nav aria-label="Navigasi utama" data-tour="publik.menu" className="hidden items-center gap-5 lg:flex xl:gap-8">
+                <nav aria-label={t('Navigasi utama')} data-tour="publik.menu" className="hidden items-center gap-5 lg:flex xl:gap-8">
                     {NAV.map((n) => (
                         <Link
                             key={n.href}
@@ -85,12 +88,13 @@ export default function TransiHeader({
                                     : 'font-medium text-[var(--tcd-text-2,#4a5a68)]',
                             )}
                         >
-                            {n.label}
+                            {t(n.label)}
                         </Link>
                     ))}
                 </nav>
 
                 <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                    <LangToggle className="hidden md:flex" />
                     <ThemeToggle className="hidden sm:flex" />
                     <TombolPanduanPublik className="hidden sm:flex" />
                     <button
@@ -112,7 +116,7 @@ export default function TransiHeader({
                         onClick={() => setOpen((v) => !v)}
                         aria-expanded={open}
                         aria-controls="menu-ponsel"
-                        aria-label={open ? 'Tutup menu' : 'Buka menu'}
+                        aria-label={t(open ? 'Tutup menu' : 'Buka menu')}
                         data-tour="publik.menu-hp"
                         className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--tcd-border-strong,#d5dee6)] text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f2f5f8)] lg:hidden"
                     >
@@ -128,16 +132,20 @@ export default function TransiHeader({
                 inert={!open}
             >
                 <div>
-                    <nav aria-label="Menu ponsel" className="flex flex-col gap-1 px-4 py-4 sm:px-6">
+                    <nav aria-label={t('Menu ponsel')} className="flex flex-col gap-1 px-4 py-4 sm:px-6">
                         {NAV.map((n) => (
                             <Link
                                 key={n.href}
                                 href={n.href}
                                 className="rounded-lg px-3 py-3 text-base text-[var(--tcd-text,#22313f)] hover:bg-[var(--tcd-muted,#f2f5f8)]"
                             >
-                                {n.label}
+                                {t(n.label)}
                             </Link>
                         ))}
+                        <div className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 md:hidden">
+                            <span className="text-base text-[var(--tcd-text,#22313f)]">{t('Bahasa')}</span>
+                            <LangToggle />
+                        </div>
                         <ThemeMenuRow />
                         <AccessibilityMenuRow onOpen={() => setOpen(false)} />
                         <BarisPanduanMenu onOpen={() => setOpen(false)} />
@@ -149,7 +157,7 @@ export default function TransiHeader({
                             }}
                             className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--t-gold)] font-semibold text-[var(--t-deep)]"
                         >
-                            <MessageCircle className="h-5 w-5" aria-hidden="true" /> Chat dengan TARA
+                            <MessageCircle className="h-5 w-5" aria-hidden="true" /> {t('Chat dengan TARA')}
                         </button>
                     </nav>
                 </div>

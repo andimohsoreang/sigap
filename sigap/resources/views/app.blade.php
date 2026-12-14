@@ -14,6 +14,7 @@
                     var a = JSON.parse(localStorage.getItem('cc-a11y') || '{}');
                     if (a.text === 1 || a.text === 2) d.classList.add('a11y-text-' + a.text);
                     ['contrast', 'links', 'dyslexia', 'motion', 'focus', 'gray'].forEach(function (k) { if (a[k] === true) d.classList.add('a11y-' + k); });
+                    if (localStorage.getItem('cc-lang') === 'en' && !/^\/(admin|portal-warga)(\/|$)/.test(location.pathname)) d.lang = 'en';
                 } catch (e) {}
             })();
         </script>

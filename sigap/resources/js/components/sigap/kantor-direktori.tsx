@@ -3,6 +3,7 @@ import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 
 import { PLATFORMS, waLink, type SosmedPlatform } from '@/components/sigap/kanal-resmi';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useLang } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 /**
@@ -40,12 +41,14 @@ const judul = (k: Kantor) => (k.kode === 'pusat' ? k.nama : k.singkat);
 const tampilUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 
 /** Ringkasan satu baris untuk akordeon tertutup. */
-function ringkasan(k: Kantor): string {
-    const kontak = k.telepon && k.telepon === k.whatsapp ? `${k.telepon} (Telepon & WA)` : k.telepon;
-    return [k.lokasi, kontak, k.whatsapp && k.telepon !== k.whatsapp ? 'WhatsApp tersedia' : null].filter(Boolean).join(' · ');
+function ringkasan(k: Kantor, t: (id: string) => string): string {
+    const kontak = k.telepon && k.telepon === k.whatsapp ? `${k.telepon} (${t('Telepon & WA')})` : k.telepon;
+    return [k.lokasi, kontak, k.whatsapp && k.telepon !== k.whatsapp ? t('WhatsApp tersedia') : null].filter(Boolean).join(' · ');
 }
 
 export function KantorEyebrow({ kantor, small = false }: { kantor: Kantor; small?: boolean }) {
+    const { t } = useLang();
+
     return (
         <p
             className={cn(
@@ -53,16 +56,20 @@ export function KantorEyebrow({ kantor, small = false }: { kantor: Kantor; small
                 small ? 'text-xs tracking-[1.4px]' : 'text-[12.5px] tracking-[1.5px]',
             )}
         >
-            {kantor.jenis} · {kantor.provinsi}
+            {t(kantor.jenis)} · {kantor.provinsi}
         </p>
     );
 }
 
 /** Daftar lokasi (kolom kiri modal & halaman). Di layar sempit bergulir mendatar. */
 export function KantorList({ offices, selected, onSelect }: { offices: Kantor[]; selected: string | null; onSelect: (kode: string) => void }) {
+    const { t } = useLang();
+
     return (
         <div className="flex min-w-0 flex-col gap-3">
-            <p className="px-1 text-[12.5px] font-semibold tracking-[1.5px] text-[var(--tcd-text-2,#5b6b7a)] uppercase">{offices.length} lokasi</p>
+            <p className="px-1 text-[12.5px] font-semibold tracking-[1.5px] text-[var(--tcd-text-2,#5b6b7a)] uppercase">
+                {offices.length} {t('lokasi')}
+            </p>
             <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-col sm:overflow-visible sm:pb-0">
                 {offices.map((k) => {
                     const active = k.kode === selected;
@@ -114,14 +121,16 @@ export function KantorList({ offices, selected, onSelect }: { offices: Kantor[];
 
 /** Alamat, kontak, media sosial, dan tombol aksi satu kantor. */
 export function KantorDetail({ kantor }: { kantor: Kantor }) {
+    const { t } = useLang();
+
     return (
         <div className="flex flex-col gap-5">
             <dl className="divide-y divide-[var(--tcd-border,#e8edf2)] border-t border-[var(--tcd-border,#e8edf2)] text-[15px] text-[var(--tcd-text-2,#2a3a48)]">
-                <Row icon={MapPin} label="Alamat">
+                <Row icon={MapPin} label={t('Alamat')}>
                     {kantor.alamat}
                 </Row>
                 {kantor.telepon && (
-                    <Row icon={Phone} label="Telepon">
+                    <Row icon={Phone} label={t('Telepon')}>
                         <a
                             href={`tel:${kantor.telepon.replace(/[^\d+]/g, '')}`}
                             className="hover:text-[var(--tcd-link,var(--t-navy))] hover:underline"
@@ -131,7 +140,7 @@ export function KantorDetail({ kantor }: { kantor: Kantor }) {
                     </Row>
                 )}
                 {kantor.whatsapp && (
-                    <Row icon={MessageCircle} label="WhatsApp">
+                    <Row icon={MessageCircle} label={t('WhatsApp')}>
                         <a
                             href={waLink(kantor.whatsapp)}
                             target="_blank"
@@ -143,14 +152,14 @@ export function KantorDetail({ kantor }: { kantor: Kantor }) {
                     </Row>
                 )}
                 {kantor.email && (
-                    <Row icon={Mail} label="Email">
+                    <Row icon={Mail} label={t('Email')}>
                         <a href={`mailto:${kantor.email}`} className="break-all hover:text-[var(--tcd-link,var(--t-navy))] hover:underline">
                             {kantor.email}
                         </a>
                     </Row>
                 )}
                 {kantor.website && (
-                    <Row icon={Globe} label="Website">
+                    <Row icon={Globe} label={t('Website')}>
                         <a
                             href={kantor.website}
                             target="_blank"
@@ -162,7 +171,7 @@ export function KantorDetail({ kantor }: { kantor: Kantor }) {
                     </Row>
                 )}
                 {kantor.jam && (
-                    <Row icon={Clock} label="Jam layanan">
+                    <Row icon={Clock} label={t('Jam layanan')}>
                         {kantor.jam}
                     </Row>
                 )}
@@ -170,7 +179,7 @@ export function KantorDetail({ kantor }: { kantor: Kantor }) {
 
             {kantor.sosmed.length > 0 && (
                 <div className="flex flex-col gap-2.5">
-                    <p className="text-[13.5px] font-semibold text-[var(--tcd-text-2,#5b6b7a)]">Media sosial</p>
+                    <p className="text-[13.5px] font-semibold text-[var(--tcd-text-2,#5b6b7a)]">{t('Media sosial')}</p>
                     <ul className="flex flex-wrap gap-2">
                         {kantor.sosmed.map((a) => {
                             const p = PLATFORMS[a.platform] ?? PLATFORMS.lainnya;
@@ -185,7 +194,10 @@ export function KantorDetail({ kantor }: { kantor: Kantor }) {
                                     >
                                         <Icon className="h-4 w-4 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
                                         {a.nama}
-                                        <span className="sr-only">({p.label}, membuka tab baru)</span>
+                                        <span className="sr-only">
+                                            ({t(p.label)}
+                                            {t(', membuka tab baru)')}
+                                        </span>
                                     </a>
                                 </li>
                             );
@@ -201,7 +213,7 @@ export function KantorDetail({ kantor }: { kantor: Kantor }) {
                     rel="noopener noreferrer"
                     className="transi-lift font-heading inline-flex h-11 items-center gap-2 rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-5 text-[15px] font-semibold text-white hover:bg-[var(--t-deep)]"
                 >
-                    <Navigation className="h-4 w-4" aria-hidden="true" /> Buka di Google Maps
+                    <Navigation className="h-4 w-4" aria-hidden="true" /> {t('Buka di Google Maps')}
                 </a>
                 {kantor.whatsapp && (
                     <a
@@ -210,7 +222,7 @@ export function KantorDetail({ kantor }: { kantor: Kantor }) {
                         rel="noopener noreferrer"
                         className="transi-lift font-heading inline-flex h-11 items-center gap-2 rounded-full border-[1.5px] border-[var(--tcd-link,var(--t-navy))] px-5 text-[15px] font-semibold text-[var(--tcd-link,var(--t-navy))] hover:bg-[var(--tcd-muted,#f2f6fa)]"
                     >
-                        <MessageCircle className="h-4 w-4" aria-hidden="true" /> Chat WhatsApp
+                        <MessageCircle className="h-4 w-4" aria-hidden="true" /> {t('Chat WhatsApp')}
                     </a>
                 )}
             </div>
@@ -219,10 +231,12 @@ export function KantorDetail({ kantor }: { kantor: Kantor }) {
 }
 
 function Row({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
+    const { t } = useLang();
+
     return (
         <div className="grid grid-cols-[18px_1fr] gap-x-3 gap-y-0.5 py-3.5 sm:grid-cols-[18px_104px_1fr]">
             <Icon className="mt-0.5 h-[18px] w-[18px] text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
-            <dt className="text-[13.5px] leading-[1.63] font-semibold text-[var(--tcd-text-2,#5b6b7a)]">{label}</dt>
+            <dt className="text-[13.5px] leading-[1.63] font-semibold text-[var(--tcd-text-2,#5b6b7a)]">{t(label)}</dt>
             <dd className="col-start-2 min-w-0 text-[15px] leading-[1.47] text-[var(--tcd-text-2,#2a3a48)] sm:col-start-3">{children}</dd>
         </div>
     );
@@ -244,6 +258,8 @@ export function KantorPeta({ kantor, className }: { kantor: Kantor; className?: 
 
 /** Modal direktori kantor (strip "Kantor" di beranda). */
 export function KantorDirectoryDialog({ offices, open, onOpenChange }: { offices: Kantor[]; open: boolean; onOpenChange: (open: boolean) => void }) {
+    const { t } = useLang();
+
     const [selected, setSelected] = useState(offices[0]?.kode ?? null);
     const kantor = offices.find((k) => k.kode === selected) ?? offices[0];
     if (!kantor) return null;
@@ -256,7 +272,7 @@ export function KantorDirectoryDialog({ offices, open, onOpenChange }: { offices
                         {DIRECTORY_TITLE}
                     </DialogTitle>
                     <DialogDescription className="text-[15px] text-[var(--tcd-text-2,#5b6b7a)]">
-                        Datang langsung atau hubungi kantor terdekat dari lokasi Anda.
+                        {t('Datang langsung atau hubungi kantor terdekat dari lokasi Anda.')}
                     </DialogDescription>
                 </DialogHeader>
                 <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto sm:grid-cols-[300px_minmax(0,1fr)] sm:overflow-hidden">
@@ -284,6 +300,8 @@ export function KantorDirectoryDialog({ offices, open, onOpenChange }: { offices
  * dengan peta, sisanya ringkas. Pilihan di daftar kiri membuka & menggulir.
  */
 export function KantorAccordion({ offices, aside }: { offices: Kantor[]; aside?: ReactNode }) {
+    const { t } = useLang();
+
     const [open, setOpen] = useState<string | null>(offices[0]?.kode ?? null);
     const refs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -339,7 +357,7 @@ export function KantorAccordion({ offices, aside }: { offices: Kantor[]; aside?:
                                                 aria-controls={panelId}
                                                 className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[var(--tcd-primary,var(--t-navy))] pr-3 pl-4 text-sm font-semibold text-white hover:bg-[var(--t-deep)]"
                                             >
-                                                Tutup <ChevronDown className="h-3.5 w-3.5 rotate-180" aria-hidden="true" />
+                                                {t('Tutup')} <ChevronDown className="h-3.5 w-3.5 rotate-180" aria-hidden="true" />
                                             </button>
                                         </div>
                                         <KantorDetail kantor={k} />
@@ -361,10 +379,10 @@ export function KantorAccordion({ offices, aside }: { offices: Kantor[]; aside?:
                                         <span className="font-heading block text-lg leading-[1.3] font-bold text-[var(--tcd-heading,var(--t-deep))] sm:text-xl">
                                             {judul(k)}
                                         </span>
-                                        <span className="block text-sm text-[var(--tcd-text-2,#5b6b7a)]">{ringkasan(k)}</span>
+                                        <span className="block text-sm text-[var(--tcd-text-2,#5b6b7a)]">{ringkasan(k, t)}</span>
                                     </span>
                                     <span className="hidden h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--tcd-link,var(--t-navy))] pr-2.5 pl-3.5 text-sm font-semibold text-[var(--tcd-link,var(--t-navy))] sm:flex">
-                                        Lihat detail <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                        {t('Lihat detail')} <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                                     </span>
                                     <ChevronDown className="h-5 w-5 shrink-0 text-[var(--tcd-text-2,#5b6b7a)] sm:hidden" aria-hidden="true" />
                                 </button>

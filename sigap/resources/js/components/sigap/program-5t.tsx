@@ -14,6 +14,7 @@ import { type CSSProperties, useState } from 'react';
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { goToChat } from '@/lib/chat-transition';
+import { useLang } from '@/lib/i18n';
 
 /**
  * Program 5T di beranda: kartu lima program unggulan, klik → modal berisi
@@ -95,6 +96,8 @@ const PROGRAMS: Program[] = [
 const num = (i: number) => String(i + 1).padStart(2, '0');
 
 export default function Program5T() {
+    const { t } = useLang();
+
     const [active, setActive] = useState<number | null>(null);
     const program = active === null ? null : PROGRAMS[active];
     const go = (step: number) => setActive((i) => (i === null ? i : (i + step + PROGRAMS.length) % PROGRAMS.length));
@@ -104,17 +107,17 @@ export default function Program5T() {
             <div className="mx-auto max-w-[1312px] px-4 sm:px-6 lg:px-16">
                 <div className="flex flex-col gap-3 lg:max-w-[820px]">
                     <p data-reveal className="text-xs font-semibold tracking-[0.12em] text-[var(--tcd-bronze,#8b682b)] uppercase sm:text-[13px]">
-                        Program unggulan
+                        {t('Program unggulan')}
                     </p>
                     <h2
                         id="program-5t"
                         data-reveal
                         className="font-heading text-[30px] leading-[1.15] font-bold tracking-[-0.015em] text-balance text-[var(--tcd-heading,var(--t-deep))] sm:text-4xl"
                     >
-                        Program 5T Kementerian Transmigrasi
+                        {t('Program 5T Kementerian Transmigrasi')}
                     </h2>
                     <p data-reveal className="text-base leading-[1.65] text-[var(--tcd-text-2,#4a5a68)] sm:text-[17px]">
-                        {INTRO}
+                        {t(INTRO)}
                     </p>
                 </div>
 
@@ -141,11 +144,11 @@ export default function Program5T() {
                                 </span>
                                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                                     <span className="font-heading text-lg leading-tight font-bold text-[var(--tcd-heading,var(--t-deep))]">
-                                        {p.short}
+                                        {t(p.short)}
                                     </span>
-                                    <span className="text-sm leading-snug text-[var(--tcd-bronze,#8b682b)] italic">{p.slogan}</span>
+                                    <span className="text-sm leading-snug text-[var(--tcd-bronze,#8b682b)] italic">{t(p.slogan)}</span>
                                     <span className="mt-1 hidden items-center gap-1 text-sm font-semibold text-[var(--tcd-link,var(--t-navy))] sm:mt-3 sm:flex">
-                                        Lihat program
+                                        {t('Lihat program')}
                                         <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                                     </span>
                                 </span>
@@ -166,7 +169,7 @@ export default function Program5T() {
                             }}
                         >
                             <p className="text-xs font-semibold tracking-[0.14em] text-[var(--t-gold)] uppercase">
-                                Program {active + 1} dari 5 · Program 5T
+                                {t('Program')} {active + 1} {t('dari 5 · Program 5T')}
                             </p>
                             <div className="mt-3 flex items-center gap-4 pr-10">
                                 <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--t-gold)] text-[var(--t-deep)]">
@@ -174,9 +177,9 @@ export default function Program5T() {
                                 </span>
                                 <div className="min-w-0">
                                     <DialogTitle className="font-heading text-2xl leading-tight font-bold text-white sm:text-[28px]">
-                                        {program.title}
+                                        {t(program.title)}
                                     </DialogTitle>
-                                    <DialogDescription className="mt-1 text-[15px] text-[#e9d3a6] italic">“{program.slogan}”</DialogDescription>
+                                    <DialogDescription className="mt-1 text-[15px] text-[#e9d3a6] italic">“{t(program.slogan)}”</DialogDescription>
                                 </div>
                             </div>
                         </div>
@@ -191,14 +194,14 @@ export default function Program5T() {
                                 </p>
                             ))}
                             <p className="mt-5 text-xs text-[var(--tcd-text-3,#6d7681)]">
-                                Sumber:{' '}
+                                {t('Sumber:')}{' '}
                                 <a
                                     href={`${SOURCE_URL}#${program.key}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="underline hover:text-[var(--tcd-link,var(--t-navy))]"
                                 >
-                                    transmigrasi.go.id — Program Unggulan
+                                    {t('transmigrasi.go.id — Program Unggulan')}
                                 </a>
                             </p>
                         </div>
@@ -212,7 +215,7 @@ export default function Program5T() {
                                 }}
                                 className="font-heading flex h-11 items-center gap-2 rounded-full bg-[var(--t-gold)] px-5 text-sm font-bold text-[var(--t-deep)] hover:bg-[#d0a552]"
                             >
-                                <MessageCircle className="h-4 w-4" aria-hidden="true" /> Tanya TARA
+                                <MessageCircle className="h-4 w-4" aria-hidden="true" /> {t('Tanya TARA')}
                             </button>
                             <a
                                 href={`${SOURCE_URL}#${program.key}`}
@@ -220,13 +223,13 @@ export default function Program5T() {
                                 rel="noopener noreferrer"
                                 className="flex h-11 items-center gap-1.5 rounded-full border border-[var(--tcd-border-strong,#d5dee6)] px-4 text-sm font-semibold text-[var(--tcd-link,var(--t-navy))] hover:bg-[var(--tcd-muted,#f2f5f8)]"
                             >
-                                Situs resmi <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                                {t('Situs resmi')} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                             </a>
                             <div className="ml-auto flex items-center gap-2">
                                 <button
                                     type="button"
                                     onClick={() => go(-1)}
-                                    aria-label={`Program sebelumnya: ${PROGRAMS[(active + 4) % 5].title}`}
+                                    aria-label={t('Program sebelumnya: {nama}', { nama: t(PROGRAMS[(active + 4) % 5].title) })}
                                     className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--tcd-border-strong,#d5dee6)] text-[var(--tcd-link,var(--t-navy))] hover:bg-[var(--tcd-muted,#f2f5f8)]"
                                 >
                                     <ChevronLeft className="h-5 w-5" aria-hidden="true" />
@@ -234,7 +237,7 @@ export default function Program5T() {
                                 <button
                                     type="button"
                                     onClick={() => go(1)}
-                                    aria-label={`Program berikutnya: ${PROGRAMS[(active + 1) % 5].title}`}
+                                    aria-label={t('Program berikutnya: {nama}', { nama: t(PROGRAMS[(active + 1) % 5].title) })}
                                     className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--tcd-border-strong,#d5dee6)] text-[var(--tcd-link,var(--t-navy))] hover:bg-[var(--tcd-muted,#f2f5f8)]"
                                 >
                                     <ChevronRight className="h-5 w-5" aria-hidden="true" />

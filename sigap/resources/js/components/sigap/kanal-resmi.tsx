@@ -19,6 +19,7 @@ import { useState, type CSSProperties, type SVGProps } from 'react';
 
 import { KantorDirectoryDialog, type Kantor } from '@/components/sigap/kantor-direktori';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useLang } from '@/lib/i18n';
 
 /**
  * Strip "N kanal pengaduan resmi lainnya" di beranda. Isinya dari setting
@@ -108,6 +109,8 @@ type KanalKartu = { key: string; icon: LucideIcon; title: string; desc: string; 
  * modal; kanal lain langsung ke URL-nya.
  */
 export default function KanalResmi({ kanal, kantor }: { kanal: KanalPublik; kantor: Kantor[] }) {
+    const { t } = useLang();
+
     const [open, setOpen] = useState<'sosmed' | 'kantor' | null>(null);
 
     const cards: KanalKartu[] = [
@@ -140,7 +143,7 @@ export default function KanalResmi({ kanal, kantor }: { kanal: KanalPublik; kant
             icon,
             title: item.label,
             desc: item.deskripsi ?? '',
-            cta: CTA[key] ?? `Buka ${item.label}`,
+            cta: CTA[key] ?? t('Buka {nama}', { nama: item.label }),
             href: item.url,
         })),
     ];
@@ -152,16 +155,16 @@ export default function KanalResmi({ kanal, kantor }: { kanal: KanalPublik; kant
                 <div data-reveal className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
                     <div className="flex flex-col gap-3">
                         <p className="text-xs font-semibold tracking-[0.12em] text-[var(--tcd-bronze,#87652a)] uppercase sm:text-[12.5px]">
-                            Kanal pengaduan resmi
+                            {t('Kanal pengaduan resmi')}
                         </p>
                         <h2
                             id="kanal-pengaduan"
                             className="font-heading text-[30px] leading-[1.2] font-bold tracking-[-0.015em] text-balance text-[var(--tcd-heading,var(--t-deep))] sm:text-[40px]"
                         >
-                            Sampaikan aduan lewat kanal pilihan Anda
+                            {t('Sampaikan aduan lewat kanal pilihan Anda')}
                         </h2>
                         <p className="max-w-[780px] text-base leading-[1.65] text-[var(--tcd-text-2,#4a5a68)] sm:text-[17px]">
-                            Aduan dari kanal berikut dicatat, diteruskan ke unit terkait, dan dipantau sampai tuntas.
+                            {t('Aduan dari kanal berikut dicatat, diteruskan ke unit terkait, dan dipantau sampai tuntas.')}
                         </p>
                     </div>
                     <p className="flex shrink-0 items-center gap-3.5">
@@ -169,7 +172,7 @@ export default function KanalResmi({ kanal, kantor }: { kanal: KanalPublik; kant
                             {cards.length}
                         </span>
                         <span className="w-[110px] text-[15px] leading-[1.33] font-semibold text-[var(--tcd-heading,var(--t-deep))]">
-                            kanal resmi selain chat
+                            {t('kanal resmi selain chat')}
                         </span>
                     </p>
                 </div>
@@ -183,11 +186,11 @@ export default function KanalResmi({ kanal, kantor }: { kanal: KanalPublik; kant
                                     <c.icon className="h-[22px] w-[22px]" aria-hidden="true" />
                                 </span>
                                 <span className="font-heading mt-5 block min-h-11 text-[17px] leading-[1.3] font-bold text-[var(--tcd-heading,var(--t-deep))]">
-                                    {c.title}
+                                    {t(c.title)}
                                 </span>
-                                <span className="mt-2 block text-[14.5px] leading-[1.52] text-[var(--tcd-text-2,#4a5a68)]">{c.desc}</span>
+                                <span className="mt-2 block text-[14.5px] leading-[1.52] text-[var(--tcd-text-2,#4a5a68)]">{t(c.desc)}</span>
                                 <span className="mt-auto flex h-10 items-center gap-1.5 pt-4 text-[14.5px] font-semibold text-[var(--tcd-link,var(--t-navy))]">
-                                    {c.cta}
+                                    {t(c.cta)}
                                     <Arrow className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden="true" />
                                 </span>
                             </>
@@ -215,9 +218,9 @@ export default function KanalResmi({ kanal, kantor }: { kanal: KanalPublik; kant
             <Dialog open={open === 'sosmed'} onOpenChange={(v) => !v && setOpen(null)}>
                 <DialogContent className="transi-page max-w-[calc(100%-32px)] rounded-[20px] border-[var(--tcd-border,#e8edf2)] bg-[var(--tcd-surface,#fff)] p-6 sm:max-w-md sm:rounded-[20px]">
                     <DialogHeader className="text-left">
-                        <DialogTitle className="font-heading text-xl text-[var(--tcd-heading,var(--t-deep))]">{kanal.sosmed.label}</DialogTitle>
+                        <DialogTitle className="font-heading text-xl text-[var(--tcd-heading,var(--t-deep))]">{t(kanal.sosmed.label)}</DialogTitle>
                         <DialogDescription className="text-[var(--tcd-text-2,#5b6b7a)]">
-                            Akun resmi dan kontak langsung Kementerian Transmigrasi.
+                            {t('Akun resmi dan kontak langsung Kementerian Transmigrasi.')}
                         </DialogDescription>
                     </DialogHeader>
                     <SosmedList sosmed={kanal.sosmed} />
@@ -231,15 +234,17 @@ export default function KanalResmi({ kanal, kantor }: { kanal: KanalPublik; kant
 
 /** Daftar akun media sosial, email, dan Hotline WhatsApp. */
 export function SosmedList({ sosmed, className = 'space-y-2' }: { sosmed: KanalPublik['sosmed']; className?: string }) {
+    const { t } = useLang();
+
     return (
         <ul className={className}>
             {sosmed.akun.map((a) => {
                 const p = PLATFORMS[a.platform] ?? PLATFORMS.lainnya;
                 return <ContactRow key={`${a.platform}-${a.url}`} href={a.url} icon={p.icon} title={a.nama} hint={p.label} />;
             })}
-            {sosmed.email && <ContactRow href={`mailto:${sosmed.email}`} icon={Mail} title={sosmed.email} hint="Email" />}
+            {sosmed.email && <ContactRow href={`mailto:${sosmed.email}`} icon={Mail} title={sosmed.email} hint={t('Email')} />}
             {sosmed.whatsapp && (
-                <ContactRow href={waLink(sosmed.whatsapp)} icon={MessageCircle} title={sosmed.whatsapp} hint="Hotline WhatsApp" highlight />
+                <ContactRow href={waLink(sosmed.whatsapp)} icon={MessageCircle} title={sosmed.whatsapp} hint={t('Hotline WhatsApp')} highlight />
             )}
         </ul>
     );
@@ -258,6 +263,8 @@ function ContactRow({
     hint: string;
     highlight?: boolean;
 }) {
+    const { t } = useLang();
+
     return (
         <li>
             <a
@@ -280,9 +287,9 @@ function ContactRow({
                 </span>
                 <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-[var(--tcd-heading,var(--t-deep))]" title={title}>
-                        {title}
+                        {t(title)}
                     </span>
-                    <span className="block text-[13px] text-[var(--tcd-text-2,#5b6b7a)]">{hint}</span>
+                    <span className="block text-[13px] text-[var(--tcd-text-2,#5b6b7a)]">{t(hint)}</span>
                 </span>
                 <ArrowUpRight
                     className="h-4 w-4 shrink-0 text-[var(--tcd-text-3,#6d7681)] group-hover:text-[var(--tcd-link,var(--t-navy))]"

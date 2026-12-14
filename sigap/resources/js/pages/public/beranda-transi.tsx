@@ -37,6 +37,7 @@ import { FlashNotice } from '@/components/sigap/tara-form';
 import { TaraFooter, TaraLauncher } from '@/components/sigap/tara-shell';
 import TransiHeader from '@/components/sigap/transi-header';
 import { goToChat } from '@/lib/chat-transition';
+import { useLang } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { type SharedData } from '@/types';
 
@@ -222,6 +223,8 @@ export default function BerandaTransi({
     beritaSemua: string;
     ikm?: IkmPublik;
 }) {
+    const { t: tr } = useLang();
+
     const { auth, assistant } = usePage<SharedData>().props;
     const aiEnabled = Boolean(assistant?.enabled);
     const pageRef = useRef<HTMLDivElement>(null);
@@ -229,10 +232,12 @@ export default function BerandaTransi({
 
     return (
         <>
-            <Head title="Contact Center Kementerian Transmigrasi">
+            <Head title={tr('Contact Center Kementerian Transmigrasi')}>
                 <meta
                     name="description"
-                    content="Contact Center Kementerian Transmigrasi. Tanya, lapor, cek status tiket, sampai dibuatkan akun, cukup mulai dari chat dengan TARA."
+                    content={tr(
+                        'Contact Center Kementerian Transmigrasi. Tanya, lapor, cek status tiket, sampai dibuatkan akun, cukup mulai dari chat dengan TARA.',
+                    )}
                 />
             </Head>
 
@@ -241,7 +246,7 @@ export default function BerandaTransi({
                     href="#konten"
                     className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[110] focus:rounded-lg focus:bg-[var(--tcd-primary,var(--t-navy))] focus:px-4 focus:py-2 focus:text-white"
                 >
-                    Langsung ke konten utama
+                    {tr('Langsung ke konten utama')}
                 </a>
                 <TransiHeader loggedIn={Boolean(auth?.user)} isAdmin={Boolean(auth?.user?.is_admin)} onChat={() => goToChat()} />
                 <main id="konten">
@@ -266,6 +271,8 @@ export default function BerandaTransi({
 /* ------------------------------------------------------------------- hero */
 
 function Hero({ aiEnabled }: { aiEnabled: boolean }) {
+    const { t: tr } = useLang();
+
     return (
         <section className="relative overflow-hidden bg-[var(--t-deep)] text-white">
             <HeroMakarti />
@@ -278,22 +285,23 @@ function Hero({ aiEnabled }: { aiEnabled: boolean }) {
                         <span className="transi-live-dot h-2 w-2 rounded-full bg-[#4ade80]" aria-hidden="true" />
                         {aiEnabled ? (
                             <>
-                                <span className="hidden sm:inline">Contact Center Kementerian Transmigrasi · Online 24 jam</span>
-                                <span className="sm:hidden">Online 24 jam · Kementerian Transmigrasi</span>
+                                <span className="hidden sm:inline">{tr('Contact Center Kementerian Transmigrasi · Online 24 jam')}</span>
+                                <span className="sm:hidden">{tr('Online 24 jam · Kementerian Transmigrasi')}</span>
                             </>
                         ) : (
-                            'Contact Center Kementerian Transmigrasi'
+                            tr('Contact Center Kementerian Transmigrasi')
                         )}
                     </span>
                     <h1
                         className="transi-rise font-heading max-w-[580px] text-[40px] leading-[1.06] font-bold tracking-[-0.02em] text-balance sm:text-5xl lg:text-[58px] lg:leading-[1.1] lg:tracking-[-1.74px]"
                         style={delay(0.15)}
                     >
-                        Semua urusan transmigrasi, cukup mulai dari chat.
+                        {tr('Semua urusan transmigrasi, cukup mulai dari chat.')}
                     </h1>
                     <p className="transi-rise max-w-[540px] text-[17px] leading-[1.58] text-[#b8c8d6] sm:text-[19px]" style={delay(0.28)}>
-                        Tanya, lapor, cek status tiket, sampai dibuatkan akun. TARA dan petugas kami membantu dalam satu percakapan: tanpa formulir
-                        panjang, tanpa harus punya email.
+                        {tr(
+                            'Tanya, lapor, cek status tiket, sampai dibuatkan akun. TARA dan petugas kami membantu dalam satu percakapan: tanpa formulir panjang, tanpa harus punya email.',
+                        )}
                     </p>
                     <div className="transi-rise flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-3.5" style={delay(0.4)}>
                         <button
@@ -302,23 +310,23 @@ function Hero({ aiEnabled }: { aiEnabled: boolean }) {
                             data-tour="beranda.mulai-chat"
                             className="transi-lift font-heading flex h-14 items-center justify-center gap-2.5 rounded-full bg-[var(--t-gold)] px-[26px] text-[17px] font-bold text-[var(--t-deep)] shadow-[0_10px_30px_rgba(194,150,66,0.35)] hover:bg-[#d0a552] hover:shadow-[0_14px_34px_rgba(194,150,66,0.45)]"
                         >
-                            <MessageCircle className="h-5 w-5" aria-hidden="true" /> Mulai chat dengan TARA
+                            <MessageCircle className="h-5 w-5" aria-hidden="true" /> {tr('Mulai chat dengan TARA')}
                         </button>
                         <Link
                             href="/lacak"
                             data-tour="beranda.lacak"
                             className="transi-lift flex h-14 items-center justify-center gap-2.5 rounded-full border border-white/30 px-6 text-[17px] font-semibold text-white hover:border-white/60 hover:bg-white/[0.06]"
                         >
-                            <Search className="h-5 w-5" aria-hidden="true" /> Lacak tiket
+                            <Search className="h-5 w-5" aria-hidden="true" /> {tr('Lacak tiket')}
                         </Link>
                     </div>
                     <p data-tour="beranda.formulir" className="transi-rise text-[15px] text-[#b8c8d6]" style={delay(0.46)}>
-                        Lebih suka mengisi formulir?{' '}
+                        {tr('Lebih suka mengisi formulir?')}{' '}
                         <Link
                             href="/pengaduan/baru"
                             className="font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
                         >
-                            Isi Formulir Pengaduan
+                            {tr('Isi Formulir Pengaduan')}
                         </Link>
                     </p>
                     <ul className="transi-rise flex flex-col gap-2.5 pt-1 text-[15px] text-[#b8c8d6]" style={delay(0.52)}>
@@ -331,7 +339,7 @@ function Hero({ aiEnabled }: { aiEnabled: boolean }) {
                             return (
                                 <li key={text as string} className="flex items-center gap-2">
                                     <I className="h-[17px] w-[17px] text-[var(--t-gold)]" aria-hidden="true" />
-                                    {text as string}
+                                    {tr(text as string)}
                                 </li>
                             );
                         })}
@@ -350,10 +358,12 @@ function Hero({ aiEnabled }: { aiEnabled: boolean }) {
  * lebih kecil: gambar di bawah teks.
  */
 function HeroMakarti({ mobile = false }: { mobile?: boolean }) {
+    const { t: tr } = useLang();
+
     const gedung = (
         <img
             src="/images/brand/gedung-grand-makarti.webp"
-            alt="Gedung Grand Makarti Kementerian Transmigrasi"
+            alt={tr('Gedung Grand Makarti Kementerian Transmigrasi')}
             width={1434}
             height={736}
             fetchPriority={mobile ? 'auto' : 'high'}
@@ -412,6 +422,8 @@ function HeroMakarti({ mobile = false }: { mobile?: boolean }) {
 /* -------------------------------------------------------------- just type */
 
 function JustType() {
+    const { t: tr } = useLang();
+
     const [value, setValue] = useState('');
     const [focused, setFocused] = useState(false);
     const typed = useTypewriter(
@@ -429,14 +441,14 @@ function JustType() {
         <section className="bg-[var(--tcd-cream,var(--t-cream))] py-12 sm:py-[72px]">
             <div className="mx-auto flex max-w-[1312px] flex-col gap-6 px-4 sm:items-center sm:gap-7 sm:px-6 lg:px-16">
                 <p data-reveal className="text-xs font-semibold tracking-[0.12em] text-[var(--tcd-bronze,#8b682b)] uppercase sm:text-[13px]">
-                    Tidak perlu tahu harus ke menu mana
+                    {tr('Tidak perlu tahu harus ke menu mana')}
                 </p>
                 <h2
                     data-reveal
                     style={delay(0.08)}
                     className="font-heading text-[28px] leading-[1.15] font-bold tracking-[-0.015em] text-balance text-[var(--tcd-heading,var(--t-deep))] sm:text-center sm:text-[40px]"
                 >
-                    Cukup ketik seperti bicara dengan petugas.
+                    {tr('Cukup ketik seperti bicara dengan petugas.')}
                 </h2>
                 <form
                     ref={formRef}
@@ -452,7 +464,7 @@ function JustType() {
                         aria-hidden="true"
                     />
                     <label htmlFor="tanya-transi" className="sr-only">
-                        Tulis pertanyaan atau keluhan Anda
+                        {tr('Tulis pertanyaan atau keluhan Anda')}
                     </label>
                     <div className="relative min-w-0 flex-1">
                         <input
@@ -463,7 +475,7 @@ function JustType() {
                             onBlur={() => setFocused(false)}
                             autoComplete="off"
                             maxLength={500}
-                            placeholder={focused ? 'Tulis pertanyaan atau keluhan Anda…' : ''}
+                            placeholder={focused ? tr('Tulis pertanyaan atau keluhan Anda…') : ''}
                             className="w-full bg-transparent text-base text-[var(--tcd-text,#1f2d3a)] outline-none placeholder:text-[var(--tcd-text-3,#6d7681)] sm:text-lg"
                         />
                         {!focused && value === '' && (
@@ -473,8 +485,8 @@ function JustType() {
                             >
                                 {typed || (
                                     <>
-                                        <span className="hidden sm:inline">Tulis pertanyaan atau keluhan Anda…</span>
-                                        <span className="sm:hidden">Tulis pertanyaan Anda…</span>
+                                        <span className="hidden sm:inline">{tr('Tulis pertanyaan atau keluhan Anda…')}</span>
+                                        <span className="sm:hidden">{tr('Tulis pertanyaan Anda…')}</span>
                                     </>
                                 )}
                                 {typed && <span className="transi-caret ml-0.5 inline-block h-5 w-[2px] bg-[var(--t-gold)]" />}
@@ -483,10 +495,10 @@ function JustType() {
                     </div>
                     <button
                         type="submit"
-                        aria-label="Tanya TARA"
+                        aria-label={tr('Tanya TARA')}
                         className="transi-lift font-heading flex h-12 w-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--t-gold)] text-base font-bold text-[var(--t-deep)] hover:bg-[#d0a552] sm:h-[52px] sm:w-auto sm:px-[22px]"
                     >
-                        <span className="hidden sm:inline">Tanya TARA</span>
+                        <span className="hidden sm:inline">{tr('Tanya TARA')}</span>
                         <ArrowUpRight className="hidden h-[18px] w-[18px] sm:block" aria-hidden="true" />
                         <ArrowUp className="h-5 w-5 sm:hidden" aria-hidden="true" />
                     </button>
@@ -498,8 +510,8 @@ function JustType() {
                     className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-2.5"
                 >
                     <span className="text-sm font-medium text-[var(--tcd-warm,#6b5a45)] sm:text-[15px]">
-                        <span className="sm:hidden">Coba tanyakan:</span>
-                        <span className="hidden sm:inline">Coba:</span>
+                        <span className="sm:hidden">{tr('Coba tanyakan:')}</span>
+                        <span className="hidden sm:inline">{tr('Coba:')}</span>
                     </span>
                     <div className="transi-chips -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0 sm:pb-0">
                         {SAMPLE_QUESTIONS.map(({ icon: Icon, text }) => (
@@ -510,7 +522,7 @@ function JustType() {
                                 className="transi-lift flex shrink-0 items-center gap-2 rounded-full border border-[var(--tcd-border-warm,#e3d9cf)] bg-[var(--tcd-surface,#fff)] px-3.5 py-2.5 text-sm text-[var(--tcd-text-2,#2a3a48)] hover:border-[var(--t-gold)] hover:shadow-[0_8px_18px_rgba(59,42,18,0.08)]"
                             >
                                 <Icon className="h-[15px] w-[15px] text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
-                                {text}
+                                {tr(text)}
                             </button>
                         ))}
                     </div>
@@ -539,23 +551,26 @@ function Eyebrow({ children, tone = 'teal', className }: { children: ReactNode; 
 }
 
 function Journey() {
+    const { t: tr } = useLang();
+
     return (
         <section className="bg-[var(--tcd-surface,#fff)] py-14 sm:py-24">
             <div className="mx-auto grid max-w-[1312px] gap-10 px-4 sm:px-6 lg:grid-cols-[440px_minmax(0,1fr)] lg:gap-[72px] lg:px-16">
                 <div className="flex flex-col gap-5">
                     <div data-reveal>
-                        <Eyebrow>Satu percakapan</Eyebrow>
+                        <Eyebrow>{tr('Satu percakapan')}</Eyebrow>
                     </div>
                     <h2
                         data-reveal
                         style={delay(0.08)}
                         className="font-heading text-[30px] leading-[1.15] font-bold tracking-[-0.015em] text-balance text-[var(--tcd-heading,var(--t-deep))] sm:text-[40px]"
                     >
-                        Dari bertanya sampai tuntas, Anda tidak perlu pindah tempat.
+                        {tr('Dari bertanya sampai tuntas, Anda tidak perlu pindah tempat.')}
                     </h2>
                     <p data-reveal style={delay(0.16)} className="text-base leading-[1.6] text-[var(--tcd-text-2,#4a5a68)] sm:text-[17px]">
-                        TARA menjawab lebih dulu. Bila urusan Anda butuh tindakan, petugas masuk ke percakapan yang sama, menerbitkan tiket, merujuk
-                        ke portal yang tepat, bahkan membuatkan akun Anda.
+                        {tr(
+                            'TARA menjawab lebih dulu. Bila urusan Anda butuh tindakan, petugas masuk ke percakapan yang sama, menerbitkan tiket, merujuk ke portal yang tepat, bahkan membuatkan akun Anda.',
+                        )}
                     </p>
                     <img
                         data-reveal="left"
@@ -589,11 +604,13 @@ function Journey() {
                                     {!last && <span className="transi-rail-line w-0.5 flex-1 bg-[var(--tcd-muted-2,#d5dee6)]" aria-hidden="true" />}
                                 </div>
                                 <div className={cn('flex min-w-0 flex-1 flex-col gap-2.5 pt-1.5', !last && 'pb-10')}>
-                                    <span className="text-xs font-semibold tracking-[0.1em] text-[var(--tcd-bronze,#8b682b)]">LANGKAH {i + 1}</span>
+                                    <span className="text-xs font-semibold tracking-[0.1em] text-[var(--tcd-bronze,#8b682b)]">
+                                        {tr('LANGKAH')} {i + 1}
+                                    </span>
                                     <h3 className="font-heading text-xl leading-[1.25] font-bold text-[var(--tcd-heading,var(--t-deep))] sm:text-[22px]">
-                                        {s.title}
+                                        {tr(s.title)}
                                     </h3>
-                                    <p className="text-[15px] leading-[1.6] text-[var(--tcd-text-2,#4a5a68)] sm:text-base">{s.desc}</p>
+                                    <p className="text-[15px] leading-[1.6] text-[var(--tcd-text-2,#4a5a68)] sm:text-base">{tr(s.desc)}</p>
                                     <span
                                         className={cn(
                                             'flex w-fit items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] font-semibold',
@@ -604,7 +621,7 @@ function Journey() {
                                         )}
                                     >
                                         <s.pillIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                                        {s.pill}
+                                        {tr(s.pill)}
                                     </span>
                                 </div>
                             </li>
@@ -619,6 +636,8 @@ function Journey() {
 /* ------------------------------------------------------------------ trust */
 
 function Trust() {
+    const { t: tr } = useLang();
+
     return (
         <section
             className="relative overflow-hidden py-14 text-white sm:py-24"
@@ -628,14 +647,14 @@ function Trust() {
                 <div className="order-2 flex flex-col gap-8 lg:order-1 lg:gap-10">
                     <div className="flex max-w-[620px] flex-col gap-4">
                         <div data-reveal>
-                            <Eyebrow tone="gold">Cepat, tapi tetap bertanggung jawab</Eyebrow>
+                            <Eyebrow tone="gold">{tr('Cepat, tapi tetap bertanggung jawab')}</Eyebrow>
                         </div>
                         <h2
                             data-reveal
                             style={delay(0.08)}
                             className="font-heading text-[30px] leading-[1.15] font-bold tracking-[-0.015em] text-balance sm:text-[40px]"
                         >
-                            TARA menjawab cepat. Petugas memastikan tuntas.
+                            {tr('TARA menjawab cepat. Petugas memastikan tuntas.')}
                         </h2>
                     </div>
                     <div className="grid gap-6 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-8">
@@ -647,8 +666,8 @@ function Trust() {
                                 className="flex flex-col gap-3 border-t border-white/15 pt-5"
                             >
                                 <t.icon className="h-[26px] w-[26px] text-[var(--t-gold)]" aria-hidden="true" />
-                                <h3 className="font-heading text-lg leading-[1.3] font-semibold sm:text-xl">{t.title}</h3>
-                                <p className="text-[15px] leading-[1.6] text-[#b8c8d6] sm:text-base">{t.desc}</p>
+                                <h3 className="font-heading text-lg leading-[1.3] font-semibold sm:text-xl">{tr(t.title)}</h3>
+                                <p className="text-[15px] leading-[1.6] text-[#b8c8d6] sm:text-base">{tr(t.desc)}</p>
                             </div>
                         ))}
                     </div>
@@ -656,11 +675,11 @@ function Trust() {
 
                 <div data-reveal="zoom" className="order-1 flex items-end gap-2 lg:order-2 lg:flex-col lg:items-center lg:gap-0">
                     <p className="order-2 mb-16 max-w-[220px] rounded-[18px] rounded-bl-[4px] bg-[var(--tcd-surface,#fff)] px-4 py-3 text-sm leading-[1.45] font-medium text-[var(--tcd-heading,var(--t-deep))] sm:text-base lg:order-1 lg:mb-0 lg:max-w-[300px] lg:rounded-bl-[18px]">
-                        Kalau saya belum tahu jawabannya, saya panggilkan petugas, ya!
+                        {tr('Kalau saya belum tahu jawabannya, saya panggilkan petugas, ya!')}
                     </p>
                     <img
                         src={`${IMG}/jempol.webp`}
-                        alt="TARA mengacungkan jempol"
+                        alt={tr('TARA mengacungkan jempol')}
                         width={267}
                         height={900}
                         loading="lazy"
@@ -699,6 +718,8 @@ function BeritaFromProps({ all }: { all: string }) {
 }
 
 function BeritaSection({ all, items }: { all: string; items: BeritaResmi[] | null }) {
+    const { t: tr } = useLang();
+
     const track = useRef<HTMLUListElement>(null);
     const [edge, setEdge] = useState({ start: true, end: false });
 
@@ -724,15 +745,15 @@ function BeritaSection({ all, items }: { all: string; items: BeritaResmi[] | nul
             <div className="mx-auto flex max-w-[1312px] flex-col gap-8 px-4 sm:px-6 lg:px-16">
                 <div className="flex items-end justify-between gap-8">
                     <div className="flex flex-col gap-3">
-                        <Eyebrow tone="bronze">Berita</Eyebrow>
+                        <Eyebrow tone="bronze">{tr('Berita')}</Eyebrow>
                         <h2
                             id="berita-transmigrasi"
                             className="font-heading text-[30px] leading-[1.2] font-bold tracking-[-0.015em] text-[var(--tcd-heading,var(--t-deep))] sm:text-[40px]"
                         >
-                            Berita Transmigrasi
+                            {tr('Berita Transmigrasi')}
                         </h2>
                         <p className="max-w-[660px] text-base leading-[1.65] text-[var(--tcd-text-2,#4a5a68)] sm:text-[17px]">
-                            Kabar resmi dari Kementerian Transmigrasi.
+                            {tr('Kabar resmi dari Kementerian Transmigrasi.')}
                         </p>
                     </div>
                     {items && (
@@ -741,7 +762,7 @@ function BeritaSection({ all, items }: { all: string; items: BeritaResmi[] | nul
                                 type="button"
                                 onClick={() => geser(-1)}
                                 disabled={edge.start}
-                                aria-label="Berita sebelumnya"
+                                aria-label={tr('Berita sebelumnya')}
                                 className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--tcd-border,#e8edf2)] text-[var(--tcd-text-2,#5b6b7a)] transition-colors hover:border-[var(--tcd-link,var(--t-navy))] hover:text-[var(--tcd-link,var(--t-navy))] disabled:cursor-default disabled:opacity-40 disabled:hover:border-[var(--tcd-border,#e8edf2)] disabled:hover:text-[var(--tcd-text-2,#5b6b7a)]"
                             >
                                 <ChevronLeft className="h-[22px] w-[22px]" aria-hidden="true" />
@@ -750,7 +771,7 @@ function BeritaSection({ all, items }: { all: string; items: BeritaResmi[] | nul
                                 type="button"
                                 onClick={() => geser(1)}
                                 disabled={edge.end}
-                                aria-label="Berita berikutnya"
+                                aria-label={tr('Berita berikutnya')}
                                 className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--tcd-primary,var(--t-navy))] text-white transition-colors hover:bg-[var(--t-deep)] disabled:cursor-default disabled:opacity-40"
                             >
                                 <ChevronRight className="h-[22px] w-[22px]" aria-hidden="true" />
@@ -802,7 +823,7 @@ function BeritaSection({ all, items }: { all: string; items: BeritaResmi[] | nul
                                       </span>
                                       <span className="flex flex-1 flex-col gap-3 p-6">
                                           <span className="font-heading line-clamp-2 min-h-[52px] text-[19px] leading-[1.37] font-bold tracking-[-0.19px] text-[var(--tcd-heading,var(--t-deep))]">
-                                              {b.judul}
+                                              {tr(b.judul)}
                                           </span>
                                           <span className="line-clamp-3 text-[15px] leading-[1.6] text-[var(--tcd-text-2,#4a5a68)]">
                                               {b.ringkasan}
@@ -814,7 +835,7 @@ function BeritaSection({ all, items }: { all: string; items: BeritaResmi[] | nul
                                                   {b.lokasi && ` · ${b.lokasi}`}
                                               </span>
                                               <ArrowUpRight className="h-[18px] w-[18px] text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
-                                              <span className="sr-only">(membuka berita di situs Kementerian, tab baru)</span>
+                                              <span className="sr-only">{tr('(membuka berita di situs Kementerian, tab baru)')}</span>
                                           </span>
                                       </span>
                                   </a>
@@ -829,7 +850,7 @@ function BeritaSection({ all, items }: { all: string; items: BeritaResmi[] | nul
                         rel="noopener noreferrer"
                         className="flex h-11 w-fit items-center gap-2 text-[15px] font-semibold text-[var(--tcd-link,var(--t-navy))] hover:underline"
                     >
-                        Lihat semua berita <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
+                        {tr('Lihat semua berita')} <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
                     </a>
                 )}
             </div>
@@ -840,6 +861,8 @@ function BeritaSection({ all, items }: { all: string; items: BeritaResmi[] | nul
 /* -------------------------------------------------------------------- faq */
 
 function Faq() {
+    const { t: tr } = useLang();
+
     const [openIndex, setOpenIndex] = useState<number | null>(0);
 
     const askButton = (className: string) => (
@@ -851,7 +874,7 @@ function Faq() {
                 className,
             )}
         >
-            <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" /> Tanya TARA
+            <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" /> {tr('Tanya TARA')}
         </button>
     );
 
@@ -872,14 +895,14 @@ function Faq() {
                     <div className="flex items-start justify-between gap-4">
                         <div className="flex flex-col gap-3">
                             <div data-reveal>
-                                <Eyebrow tone="bronze">Pertanyaan umum</Eyebrow>
+                                <Eyebrow tone="bronze">{tr('Pertanyaan umum')}</Eyebrow>
                             </div>
                             <h2
                                 data-reveal
                                 style={delay(0.08)}
                                 className="font-heading text-[30px] leading-[1.15] font-bold tracking-[-0.015em] text-balance text-[var(--tcd-heading,var(--t-deep))] sm:text-4xl"
                             >
-                                Yang sering ditanyakan warga
+                                {tr('Yang sering ditanyakan warga')}
                             </h2>
                         </div>
                         <img
@@ -894,7 +917,7 @@ function Faq() {
                         />
                     </div>
                     <p data-reveal style={delay(0.12)} className="text-base leading-[1.6] text-[var(--tcd-warm,#5b4a36)]">
-                        Tidak menemukan jawabannya? TARA siap menjawab pertanyaan lain, dan memanggil petugas bila perlu.
+                        {tr('Tidak menemukan jawabannya? TARA siap menjawab pertanyaan lain, dan memanggil petugas bila perlu.')}
                     </p>
                     <div data-reveal style={delay(0.16)} className="hidden lg:block">
                         {askButton('w-fit')}
@@ -925,7 +948,7 @@ function Faq() {
                                             onClick={() => setOpenIndex(open ? null : i)}
                                             className="font-heading flex w-full items-center gap-4 px-5 py-[18px] text-left text-base leading-[1.3] font-semibold text-[var(--tcd-heading,var(--t-deep))] sm:px-6 sm:py-5 sm:text-lg"
                                         >
-                                            <span className="flex-1">{f.q}</span>
+                                            <span className="flex-1">{tr(f.q)}</span>
                                             <span
                                                 className={cn(
                                                     'flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-[transform,background-color] duration-300',
@@ -948,7 +971,7 @@ function Faq() {
                                     >
                                         <div>
                                             <p className="px-5 pb-5 text-[15px] leading-[1.6] text-[var(--tcd-text-2,#4a5a68)] sm:px-6 sm:text-base">
-                                                {f.a}
+                                                {tr(f.a)}
                                             </p>
                                         </div>
                                     </div>
@@ -958,12 +981,14 @@ function Faq() {
                     })}
                     <div data-tour="beranda.pedoman" data-reveal className="flex items-center gap-3.5 px-1 pt-4">
                         <FileText className="h-5 w-5 shrink-0 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
-                        <span className="flex-1 text-[15px] text-[var(--tcd-text-2,#4a5a68)]">Maklumat Pelayanan dan Penilaian Contact Center</span>
+                        <span className="flex-1 text-[15px] text-[var(--tcd-text-2,#4a5a68)]">
+                            {tr('Maklumat Pelayanan dan Penilaian Contact Center')}
+                        </span>
                         <Link
                             href="/pedoman-layanan"
                             className="text-[15px] font-semibold text-[var(--tcd-link,var(--t-navy))] underline underline-offset-4 hover:text-[var(--tcd-link,#00508a)]"
                         >
-                            Baca
+                            {tr('Baca')}
                         </Link>
                     </div>
                     <div className="pt-4 lg:hidden">{askButton('w-full')}</div>

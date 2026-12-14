@@ -5,6 +5,7 @@ import { MapPin, Minus, Plus, RotateCcw } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { GeoJSON, MapContainer, useMap } from 'react-leaflet';
 
+import { useLang } from '@/lib/i18n';
 import { usePreferences } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
 
@@ -66,23 +67,25 @@ function loadGeo() {
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
 function Controls() {
+    const { t } = useLang();
+
     const map = useMap();
     const button = 'flex h-10 w-10 items-center justify-center text-[var(--tcd-text-2,#33414e)] hover:bg-[var(--tcd-muted,#f1f4f7)]';
 
     return (
         <div className="absolute top-3 right-3 z-[500] flex flex-col overflow-hidden rounded-xl border border-[var(--tcd-border,#e3e8ee)] bg-[var(--tcd-surface,#fff)] shadow-sm">
-            <button type="button" className={button} onClick={() => map.zoomIn()} aria-label="Perbesar">
+            <button type="button" className={button} onClick={() => map.zoomIn()} aria-label={t('Perbesar')}>
                 <Plus className="h-4 w-4" />
             </button>
             <button
                 type="button"
                 className={cn(button, 'border-y border-[var(--tcd-border,#e3e8ee)]')}
                 onClick={() => map.zoomOut()}
-                aria-label="Perkecil"
+                aria-label={t('Perkecil')}
             >
                 <Minus className="h-4 w-4" />
             </button>
-            <button type="button" className={button} onClick={() => map.fitBounds(INDONESIA)} aria-label="Kembali ke seluruh Indonesia">
+            <button type="button" className={button} onClick={() => map.fitBounds(INDONESIA)} aria-label={t('Kembali ke seluruh Indonesia')}>
                 <RotateCcw className="h-4 w-4" />
             </button>
         </div>
@@ -118,6 +121,8 @@ export default function ProvinceMap<T extends ProvinceDatum>({
     hint?: string;
     className?: string;
 }) {
+    const { t } = useLang();
+
     const { dark, a11y } = usePreferences();
     // Warna garis & provinsi tanpa pengaduan mengikuti tema (terang / gelap / kontras tinggi).
     const ink = a11y.contrast
@@ -215,7 +220,9 @@ export default function ProvinceMap<T extends ProvinceDatum>({
                         <Scale />
                     </MapContainer>
                 ) : (
-                    <div className="flex h-full items-center justify-center text-sm text-[var(--tcd-text-3,#667382)]">{error ?? 'Memuat peta…'}</div>
+                    <div className="flex h-full items-center justify-center text-sm text-[var(--tcd-text-3,#667382)]">
+                        {error ?? t('Memuat peta…')}
+                    </div>
                 )}
 
                 {hover && (
@@ -229,12 +236,12 @@ export default function ProvinceMap<T extends ProvinceDatum>({
                             {hovered?.provinsi ?? hover.name}
                         </p>
                         <div className="mt-3 border-t border-white/15 pt-3">{tooltip(hover.name, hovered)}</div>
-                        {hint && <p className="mt-3 border-t border-white/15 pt-2.5 text-center text-xs text-white/70">{hint}</p>}
+                        {hint && <p className="mt-3 border-t border-white/15 pt-2.5 text-center text-xs text-white/70">{t(hint)}</p>}
                     </div>
                 )}
 
                 <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-[var(--tcd-border,#e3e8ee)] bg-[var(--tcd-surface,#fff)]/95 px-3 py-2 text-[11px] text-[var(--tcd-text-2,#4a5868)]">
-                    <p className="mb-1 font-semibold">Jumlah pengaduan</p>
+                    <p className="mb-1 font-semibold">{t('Jumlah pengaduan')}</p>
                     <div className="flex items-center gap-1">
                         <span
                             className="h-3 w-5 rounded-sm border border-[var(--tcd-border-strong,#cbd5e1)] bg-[var(--tcd-surface,#fff)]"
@@ -252,21 +259,21 @@ export default function ProvinceMap<T extends ProvinceDatum>({
             </div>
 
             <p className="mt-1.5 text-right text-[11px] text-[var(--tcd-text-3,#667382)]">
-                Batas provinsi ©{' '}
+                {t('Batas provinsi ©')}{' '}
                 <a
                     href="https://www.openstreetmap.org/copyright"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="underline hover:text-[var(--tcd-text-2,#33414e)]"
                 >
-                    OpenStreetMap contributors
+                    {t('OpenStreetMap contributors')}
                 </a>{' '}
-                (ODbL)
+                {t('(ODbL)')}
             </p>
 
             {unmapped.length > 0 && (
                 <p className="mt-2 text-xs text-[var(--tcd-text-3,#667382)]">
-                    Belum terpetakan (nama provinsi kawasan tidak dikenali):{' '}
+                    {t('Belum terpetakan (nama provinsi kawasan tidak dikenali):')}{' '}
                     {unmapped.map((d) => `${d.provinsi} (${d.total.toLocaleString('id-ID')})`).join(', ')}
                 </p>
             )}
@@ -276,9 +283,11 @@ export default function ProvinceMap<T extends ProvinceDatum>({
 
 /** Satu baris tooltip: label kiri, nilai kanan. */
 export function TooltipRow({ label, value, tone }: { label: string; value: ReactNode; tone?: string }) {
+    const { t } = useLang();
+
     return (
         <p className="flex items-baseline justify-between gap-4 py-0.5">
-            <span className="text-white/70">{label}</span>
+            <span className="text-white/70">{t(label)}</span>
             <span className={cn('font-semibold tabular-nums', tone)}>{value}</span>
         </p>
     );

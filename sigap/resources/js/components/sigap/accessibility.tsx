@@ -17,20 +17,22 @@ import {
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useLang } from '@/lib/i18n';
 import { type A11yPrefs, DEFAULT_A11Y, resetA11y, setA11y, setTheme, type ThemeChoice, usePreferences } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
 
 /** Tombol ☀️/🌙 di header: beralih terang ↔ gelap ("Ikuti sistem" ada di panel aksesibilitas). */
 export function ThemeToggle({ className, tone = 'tara' }: { className?: string; tone?: 'tara' | 'admin' }) {
     const { dark } = usePreferences();
+    const { t: tr } = useLang();
 
     return (
         <button
             type="button"
             onClick={() => setTheme(dark ? 'light' : 'dark')}
             aria-pressed={dark}
-            aria-label="Mode gelap"
-            title={dark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
+            aria-label={tr('Mode gelap')}
+            title={tr(dark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap')}
             className={cn(
                 'flex shrink-0 items-center justify-center transition-colors',
                 tone === 'admin'
@@ -47,6 +49,7 @@ export function ThemeToggle({ className, tone = 'tara' }: { className?: string; 
 /** Baris "Mode gelap" di menu ponsel (tombol ☀️/🌙 header disembunyikan di layar kecil). */
 export function ThemeMenuRow() {
     const { dark } = usePreferences();
+    const { t: tr } = useLang();
 
     return (
         <button
@@ -58,7 +61,7 @@ export function ThemeMenuRow() {
         >
             <span className="flex items-center gap-2.5">
                 {dark ? <Sun className="h-5 w-5" aria-hidden="true" /> : <Moon className="h-5 w-5" aria-hidden="true" />}
-                Mode gelap
+                {tr('Mode gelap')}
             </span>
             <span
                 aria-hidden="true"
@@ -82,6 +85,8 @@ export function openAccessibilityMenu(): void {
 
 /** Baris "Aksesibilitas" di menu ponsel. */
 export function AccessibilityMenuRow({ onOpen }: { onOpen?: () => void }) {
+    const { t: tr } = useLang();
+
     return (
         <button
             type="button"
@@ -91,7 +96,7 @@ export function AccessibilityMenuRow({ onOpen }: { onOpen?: () => void }) {
             }}
             className="flex items-center gap-2.5 rounded-lg px-3 py-3 text-left text-base text-[var(--tcd-text,#22313f)] hover:bg-[var(--tcd-muted,#f2f5f8)]"
         >
-            <Accessibility className="h-5 w-5" aria-hidden="true" /> Aksesibilitas
+            <Accessibility className="h-5 w-5" aria-hidden="true" /> {tr('Aksesibilitas')}
         </button>
     );
 }
@@ -123,6 +128,7 @@ const THEMES: { value: ThemeChoice; label: string; icon: LucideIcon }[] = [
  */
 export function AccessibilityMenu() {
     const { theme, a11y } = usePreferences();
+    const { t: tr } = useLang();
     const [open, setOpen] = useState(false);
     // Di halaman Chat versi ponsel tombol melayang menutupi kolom ketik: buka lewat menu ☰.
     const onChatPage = usePage().url.startsWith('/chat');
@@ -169,7 +175,7 @@ export function AccessibilityMenu() {
                 onClick={() => setOpen((v) => !v)}
                 aria-expanded={open}
                 aria-controls="panel-aksesibilitas"
-                title="Aksesibilitas"
+                title={tr('Aksesibilitas')}
                 data-tour="publik.aksesibilitas"
                 className={cn(
                     // Ponsel: tombol bulat kiri bawah (TARA di kanan bawah); layar lebar: tab di tepi kiri.
@@ -179,11 +185,11 @@ export function AccessibilityMenu() {
             >
                 <Accessibility className="h-6 w-6" aria-hidden="true" />
                 {/* Nama tombol dari isinya: "Aksesibilitas 2 pengaturan aktif" (angka lencana ikut terbaca). */}
-                <span className="sr-only">Aksesibilitas </span>
+                <span className="sr-only">{tr('Aksesibilitas')} </span>
                 {active > 0 && (
                     <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--t-gold)] px-1 text-[11px] font-bold text-[var(--t-deep)]">
                         {active}
-                        <span className="sr-only"> pengaturan aktif</span>
+                        <span className="sr-only"> {tr('pengaturan aktif')}</span>
                     </span>
                 )}
             </button>
@@ -199,7 +205,7 @@ export function AccessibilityMenu() {
                 >
                     <div className="flex items-center justify-between gap-3 border-b border-[var(--tcd-border,#e8edf2)] px-5 py-4">
                         <h2 id={titleId} className="font-heading flex items-center gap-2 text-lg font-bold text-[var(--tcd-heading,var(--t-deep))]">
-                            <Accessibility className="h-5 w-5 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" /> Aksesibilitas
+                            <Accessibility className="h-5 w-5 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" /> {tr('Aksesibilitas')}
                         </h2>
                         <button
                             type="button"
@@ -207,7 +213,7 @@ export function AccessibilityMenu() {
                                 setOpen(false);
                                 buttonRef.current?.focus();
                             }}
-                            aria-label="Tutup panel aksesibilitas"
+                            aria-label={tr('Tutup panel aksesibilitas')}
                             className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--tcd-text-2,#4a5868)] hover:bg-[var(--tcd-muted,#f2f5f8)]"
                         >
                             <X className="h-5 w-5" aria-hidden="true" />
@@ -217,7 +223,7 @@ export function AccessibilityMenu() {
                     <div className="flex flex-col gap-5 overflow-y-auto px-5 py-5">
                         <fieldset>
                             <legend className="mb-2 text-xs font-semibold tracking-[0.1em] text-[var(--tcd-text-3,#667382)] uppercase">
-                                Ukuran teks
+                                {tr('Ukuran teks')}
                             </legend>
                             <div className="grid grid-cols-3 gap-2">
                                 {TEXT_SIZES.map((t) => (
@@ -226,7 +232,7 @@ export function AccessibilityMenu() {
                                         type="button"
                                         onClick={() => setA11y({ text: t.value })}
                                         aria-pressed={a11y.text === t.value}
-                                        aria-label={t.name}
+                                        aria-label={tr(t.name)}
                                         className={cn(
                                             'font-heading h-11 rounded-xl border font-bold transition-colors',
                                             t.value === 0 ? 'text-sm' : t.value === 1 ? 'text-base' : 'text-lg',
@@ -242,7 +248,9 @@ export function AccessibilityMenu() {
                         </fieldset>
 
                         <fieldset>
-                            <legend className="mb-2 text-xs font-semibold tracking-[0.1em] text-[var(--tcd-text-3,#667382)] uppercase">Tema</legend>
+                            <legend className="mb-2 text-xs font-semibold tracking-[0.1em] text-[var(--tcd-text-3,#667382)] uppercase">
+                                {tr('Tema')}
+                            </legend>
                             <div className="grid grid-cols-3 gap-2">
                                 {THEMES.map(({ value, label, icon: Icon }) => (
                                     <button
@@ -258,7 +266,7 @@ export function AccessibilityMenu() {
                                         )}
                                     >
                                         <Icon className="h-4 w-4" aria-hidden="true" />
-                                        {label}
+                                        {tr(label)}
                                     </button>
                                 ))}
                             </div>
@@ -283,8 +291,8 @@ export function AccessibilityMenu() {
                                             <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                                         </span>
                                         <span className="min-w-0 flex-1">
-                                            <span className="block text-sm font-semibold text-[var(--tcd-text,#0f2233)]">{label}</span>
-                                            <span className="block text-xs text-[var(--tcd-text-3,#667382)]">{hint}</span>
+                                            <span className="block text-sm font-semibold text-[var(--tcd-text,#0f2233)]">{tr(label)}</span>
+                                            <span className="block text-xs text-[var(--tcd-text-3,#667382)]">{tr(hint)}</span>
                                         </span>
                                         <span
                                             aria-hidden="true"
@@ -315,7 +323,7 @@ export function AccessibilityMenu() {
                             }}
                             className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-[var(--tcd-border-strong,#d5dee6)] text-sm font-semibold text-[var(--tcd-text,#0f2233)] hover:bg-[var(--tcd-muted,#f2f5f8)]"
                         >
-                            <RotateCcw className="h-4 w-4" aria-hidden="true" /> Atur ulang semua
+                            <RotateCcw className="h-4 w-4" aria-hidden="true" /> {tr('Atur ulang semua')}
                         </button>
                     </div>
                 </div>

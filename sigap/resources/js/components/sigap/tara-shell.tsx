@@ -5,6 +5,7 @@ import { type ReactNode } from 'react';
 import { FlashNotice } from '@/components/sigap/tara-form';
 import TransiHeader, { type TaraNav } from '@/components/sigap/transi-header';
 import { goToChat } from '@/lib/chat-transition';
+import { useLang } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { TautanPanduanFooter } from '@/tur/tombol-panduan';
 import { type SharedData } from '@/types';
@@ -76,6 +77,8 @@ export function TaraEyebrow({ children, tone = 'teal', className }: { children: 
 
 /** Tombol TARA melayang: membuka halaman chat layar penuh. */
 export function TaraLauncher() {
+    const { t } = useLang();
+
     return (
         <div data-tour="publik.tara" className="transi-launcher fixed right-4 bottom-4 z-[100] flex items-center gap-3 sm:right-6 sm:bottom-6">
             <button
@@ -83,12 +86,12 @@ export function TaraLauncher() {
                 onClick={(e) => goToChat({ source: e.currentTarget.parentElement })}
                 className="transi-launcher__bubble hidden rounded-2xl rounded-br-sm bg-[var(--tcd-surface,#fff)] px-4 py-2.5 text-sm font-semibold text-[var(--tcd-heading,#022b4a)] shadow-[0_10px_24px_rgba(0,18,36,0.18)] sm:block"
             >
-                Ada yang bisa dibantu?
+                {t('Ada yang bisa dibantu?')}
             </button>
             <button
                 type="button"
                 onClick={(e) => goToChat({ source: e.currentTarget })}
-                aria-label="Chat dengan TARA"
+                aria-label={t('Chat dengan TARA')}
                 className="transi-launcher__face h-16 w-16 rounded-full border-[3px] border-[#c29642] bg-[var(--tcd-cream,#f8f3ef)] bg-cover bg-center shadow-[0_12px_28px_rgba(0,18,36,0.35)] sm:h-[72px] sm:w-[72px]"
                 style={{ backgroundImage: `url(${TARA_IMG}/avatar.webp)` }}
             />
@@ -97,6 +100,7 @@ export function TaraLauncher() {
 }
 
 export function TaraFooter() {
+    const { t } = useLang();
     const cols: [string, [string, string][]][] = [
         [
             'Layanan',
@@ -125,7 +129,7 @@ export function TaraFooter() {
                 <div className="flex flex-col gap-10 lg:flex-row lg:gap-16">
                     <div className="flex flex-col gap-3 lg:w-[420px]">
                         <span className="font-heading text-[22px] font-bold text-white">Contact Center</span>
-                        <p className="text-sm text-[var(--t-gold)] italic">“Komitmen Melayani, Menuntaskan Tanpa Henti”</p>
+                        <p className="text-sm text-[var(--t-gold)] italic">“{t('Komitmen Melayani, Menuntaskan Tanpa Henti')}”</p>
                     </div>
                     <div className="grid flex-1 grid-cols-2 gap-6 lg:gap-16">
                         {cols.map(([title, links]) => (
@@ -133,10 +137,11 @@ export function TaraFooter() {
                                 <span className="text-[13px] font-semibold tracking-[0.1em] text-[#d6e0ea] uppercase">
                                     {title === 'Informasi' ? (
                                         <>
-                                            Informasi<span className="hidden lg:inline"> &amp; Kebijakan</span>
+                                            {t('Informasi')}
+                                            <span className="hidden lg:inline"> &amp; {t('Kebijakan')}</span>
                                         </>
                                     ) : (
-                                        title
+                                        t(title)
                                     )}
                                 </span>
                                 {title === 'Layanan' && (
@@ -150,7 +155,7 @@ export function TaraFooter() {
                                 )}
                                 {links.map(([label, href]) => (
                                     <Link key={href} href={href} className="w-fit text-[15px] transition-colors hover:text-white">
-                                        {label}
+                                        {t(label)}
                                     </Link>
                                 ))}
                                 {title === 'Informasi' && (
@@ -161,8 +166,8 @@ export function TaraFooter() {
                     </div>
                 </div>
                 <div className="flex flex-col gap-2 border-t border-white/10 pt-6 text-[13px] text-[var(--tcd-text-3,#738899)] sm:flex-row sm:items-center sm:justify-between">
-                    <span>© 2026 Kementerian Transmigrasi Republik Indonesia. Seluruh hak cipta dilindungi.</span>
-                    <span>Maskot TARA</span>
+                    <span>{t('© 2026 Kementerian Transmigrasi Republik Indonesia. Seluruh hak cipta dilindungi.')}</span>
+                    <span>{t('Maskot TARA')}</span>
                 </div>
             </div>
         </footer>
@@ -171,6 +176,8 @@ export function TaraFooter() {
 
 /** Kartu ajakan "tanya TARA" (dipakai di akhir halaman katalog, lacak, dll.). */
 export function AskTaraCard({ title, desc, label = 'Tanya TARA', dark = false }: { title: string; desc?: string; label?: string; dark?: boolean }) {
+    const { t } = useLang();
+
     return (
         <div
             className={cn(
@@ -180,15 +187,15 @@ export function AskTaraCard({ title, desc, label = 'Tanya TARA', dark = false }:
         >
             <TaraAvatar className="h-14 w-14" />
             <div className="min-w-0 flex-1">
-                <p className={cn('font-heading text-lg font-bold', dark ? 'text-white' : 'text-[var(--tcd-heading,var(--t-deep))]')}>{title}</p>
-                {desc && <p className={cn('text-[15px]', dark ? 'text-[#bcd0e0]' : 'text-[var(--tcd-text-2,#4a5868)]')}>{desc}</p>}
+                <p className={cn('font-heading text-lg font-bold', dark ? 'text-white' : 'text-[var(--tcd-heading,var(--t-deep))]')}>{t(title)}</p>
+                {desc && <p className={cn('text-[15px]', dark ? 'text-[#bcd0e0]' : 'text-[var(--tcd-text-2,#4a5868)]')}>{t(desc)}</p>}
             </div>
             <button
                 type="button"
                 onClick={(e) => goToChat({ source: e.currentTarget })}
                 className="transi-lift flex h-12 w-fit items-center gap-2 rounded-full bg-[var(--t-gold)] px-6 font-semibold text-[var(--t-deep)] hover:bg-[#d0a552]"
             >
-                <MessageCircle className="h-5 w-5" aria-hidden="true" /> {label}
+                <MessageCircle className="h-5 w-5" aria-hidden="true" /> {t(label)}
             </button>
         </div>
     );
@@ -235,17 +242,18 @@ export default function TaraPage({
     children: ReactNode;
 }) {
     const { auth } = usePage<SharedData>().props;
+    const { t } = useLang();
 
     return (
         <>
-            <Head title={`${title} — Contact Center`}>{description && <meta name="description" content={description} />}</Head>
+            <Head title={`${t(title)} — Contact Center`}>{description && <meta name="description" content={t(description)} />}</Head>
 
             <div className="transi-page min-h-screen bg-[var(--tcd-surface,#fff)] text-[var(--tcd-text,#0f2233)] antialiased">
                 <a
                     href="#konten"
                     className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[110] focus:rounded-lg focus:bg-[var(--tcd-primary,var(--t-navy))] focus:px-4 focus:py-2 focus:text-white"
                 >
-                    Langsung ke konten utama
+                    {t('Langsung ke konten utama')}
                 </a>
                 <TransiHeader loggedIn={Boolean(auth?.user)} isAdmin={Boolean(auth?.user?.is_admin)} onChat={() => goToChat()} active={active} />
 
@@ -260,7 +268,7 @@ export default function TaraPage({
                         >
                             <div className="min-w-0">
                                 {breadcrumb && (
-                                    <nav aria-label="Jejak halaman" className="mb-5">
+                                    <nav aria-label={t('Jejak halaman')} className="mb-5">
                                         <ol className="flex flex-wrap items-center gap-2 text-sm text-[var(--tcd-text-2,#4a5565)]">
                                             {breadcrumb.map((b, i) => (
                                                 <li key={b.label} className="flex items-center gap-1.5">
@@ -269,11 +277,11 @@ export default function TaraPage({
                                                     )}
                                                     {b.href ? (
                                                         <Link href={b.href} className="hover:text-[var(--tcd-heading,var(--t-deep))] hover:underline">
-                                                            {b.label}
+                                                            {t(b.label)}
                                                         </Link>
                                                     ) : (
                                                         <span aria-current="page" className="font-semibold text-[var(--tcd-heading,var(--t-deep))]">
-                                                            {b.label}
+                                                            {t(b.label)}
                                                         </span>
                                                     )}
                                                 </li>
@@ -281,18 +289,18 @@ export default function TaraPage({
                                         </ol>
                                     </nav>
                                 )}
-                                <TaraEyebrow tone="bronze">{eyebrow}</TaraEyebrow>
+                                <TaraEyebrow tone="bronze">{t(eyebrow)}</TaraEyebrow>
                                 <h1
                                     className={cn(
                                         'font-heading mt-3 text-[34px] leading-[1.08] font-bold text-[var(--tcd-heading,var(--t-deep))] sm:text-[44px]',
                                         compact ? 'lg:max-w-[760px] lg:leading-[1.18]' : 'lg:text-[52px]',
                                     )}
                                 >
-                                    {heading}
+                                    {typeof heading === 'string' ? t(heading) : heading}
                                 </h1>
                                 {subtitle && (
                                     <div className="mt-4 max-w-[640px] text-base leading-relaxed text-[var(--tcd-warm,#4b3f30)] sm:text-[17px]">
-                                        {subtitle}
+                                        {typeof subtitle === 'string' ? t(subtitle) : subtitle}
                                     </div>
                                 )}
                                 {heroChildren && <div className="mt-7">{heroChildren}</div>}
@@ -302,7 +310,7 @@ export default function TaraPage({
                         {pose && !heroAside && (
                             <TaraPoseImage
                                 pose={pose}
-                                alt={poseAlt}
+                                alt={poseAlt && t(poseAlt)}
                                 eager
                                 className="transi-rise hidden h-[330px] w-auto shrink-0 self-end md:block lg:h-[380px]"
                             />

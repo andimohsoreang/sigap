@@ -2,6 +2,7 @@ import { CircleHelp } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
+import { useLang } from '@/lib/i18n';
 import { useTur } from './penyedia';
 
 /**
@@ -33,13 +34,14 @@ export function TombolPanduanAdmin({ className }: { className?: string }) {
 /** Header halaman publik (layar lebar): tombol bulat seperti tombol tema. */
 export function TombolPanduanPublik({ className }: { className?: string }) {
     const { bukaPusat } = useTur();
+    const { t } = useLang();
     return (
         <button
             type="button"
             data-tour="publik.panduan"
             onClick={bukaPusat}
-            aria-label="Pusat Panduan"
-            title="Pusat Panduan"
+            aria-label={t('Pusat Panduan')}
+            title={t('Pusat Panduan')}
             className={cn(
                 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--tcd-border-strong,#d5dee6)] text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f2f5f8)]',
                 className,
@@ -53,6 +55,7 @@ export function TombolPanduanPublik({ className }: { className?: string }) {
 /** Baris "Pusat Panduan" di menu ponsel halaman publik. */
 export function BarisPanduanMenu({ onOpen }: { onOpen?: () => void }) {
     const { bukaPusat } = useTur();
+    const { t } = useLang();
     return (
         <button
             type="button"
@@ -63,7 +66,7 @@ export function BarisPanduanMenu({ onOpen }: { onOpen?: () => void }) {
             }}
             className="flex items-center gap-2.5 rounded-lg px-3 py-3 text-left text-base text-[var(--tcd-text,#22313f)] hover:bg-[var(--tcd-muted,#f2f5f8)]"
         >
-            <CircleHelp className="h-5 w-5" aria-hidden="true" /> Pusat Panduan
+            <CircleHelp className="h-5 w-5" aria-hidden="true" /> {t('Pusat Panduan')}
         </button>
     );
 }
@@ -71,9 +74,10 @@ export function BarisPanduanMenu({ onOpen }: { onOpen?: () => void }) {
 /** Tautan "Pusat Panduan" di footer halaman publik. */
 export function TautanPanduanFooter({ className }: { className?: string }) {
     const { bukaPusat } = useTur();
+    const { t } = useLang();
     return (
         <button type="button" data-tour="publik.panduan" onClick={bukaPusat} className={className}>
-            Pusat Panduan
+            {t('Pusat Panduan')}
         </button>
     );
 }
