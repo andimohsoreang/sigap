@@ -156,7 +156,7 @@ export const EN: Record<string, string> = {
     Kantor: 'Offices',
     'Kantor & Balai': 'Offices',
     'Kantor & Balai Layanan': 'Service Offices',
-    'Kantor & balai': 'Offices',
+    'Kantor Pusat & Balai Ketransmigrasian': 'Head Office & Transmigration Centers',
     'Kantor Kementerian Transmigrasi & Balai Transmigrasi': 'Ministry of Transmigration Offices & Regional Offices',
     'Kantor Pemerintahan': 'Government Offices',
     'Kantor Pusat': 'Head Office',
