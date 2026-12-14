@@ -244,7 +244,7 @@ export default function Katalog({ kanal, kantor }: Props) {
 
                 <section aria-labelledby="kantor-balai" className="flex flex-col gap-8 lg:gap-14">
                     <div>
-                        <TaraEyebrow>{t('Kantor &amp; balai')}</TaraEyebrow>
+                        <TaraEyebrow>{t('Kantor & balai')}</TaraEyebrow>
                         <h2
                             id="kantor-balai"
                             className="font-heading mt-2 text-[22px] leading-[1.33] font-bold text-[var(--tcd-heading,var(--t-deep))] sm:text-2xl"
