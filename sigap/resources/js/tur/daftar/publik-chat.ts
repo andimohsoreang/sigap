@@ -131,7 +131,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'chat.kanal-lain',
                 judul: 'Kanal pengaduan lain',
-                teks: 'Baris ini memuat kanal resmi lain yang sedang dibuka. "Form Pengaduan Masyarakat" selalu ada bila Anda lebih suka melapor lewat formulir.',
+                teks: 'Baris ini memuat kanal resmi lain yang sedang dibuka. "Formulir Pengaduan & WBS" selalu ada dan membuka Katalog Pelayanan, tempat Anda memilih formulir pengaduan atau Lapor Pelanggaran (WBS).',
             },
         ],
     },
