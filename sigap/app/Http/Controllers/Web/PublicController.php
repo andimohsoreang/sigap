@@ -7,10 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSurveyRequest;
 use App\Http\Resources\V1\TicketResource;
 use App\Models\Ticket;
+use App\Services\MatrixService;
 use App\Services\OfficialNews;
 use App\Services\PublicChannels;
 use App\Services\SurveyService;
 use App\Services\TicketService;
+use App\Support\Provinces;
 use App\Support\SurveyQuestionnaire;
 use App\Support\TicketFilters;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -66,10 +68,16 @@ class PublicController extends Controller
     }
 
     /** Peta Wilayah: sebaran pengaduan per provinsi asal pengaduan. */
-    public function map(): Response
+    public function map(Request $request, MatrixService $matrix): Response
     {
+        $pilihan = $request->string('provinsi')->trim()->toString();
+        $pilihan = in_array($pilihan, Provinces::ALL, true) ? $pilihan : null;
+        $scope = Ticket::query()->public()->when($pilihan, fn ($q) => $q->where('tickets.province', $pilihan));
+
         return Inertia::render('public/peta', [
             'provinsi' => $this->complaintsByProvince(),
+            'pilihan' => $pilihan,
+            'matriks' => fn () => $matrix->publicSummary($scope),
         ]);
     }
 

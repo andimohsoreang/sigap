@@ -1,5 +1,8 @@
+import { router } from '@inertiajs/react';
 import { Map as MapIcon, MapPinned, MessageSquareText } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+
+import PetaMatriksSection, { type PetaMatriks } from '@/components/sigap/peta-matriks';
 
 import ProvinceMap, { TooltipRow } from '@/components/sigap/province-map';
 import TaraPage from '@/components/sigap/tara-shell';
@@ -17,13 +20,26 @@ interface ProvinceTotal {
 
 interface Props {
     provinsi: ProvinceTotal[];
+    pilihan: string | null;
+    matriks: PetaMatriks;
 }
 
 const nf = (n: number) => n.toLocaleString('id-ID');
 
-export default function Peta({ provinsi }: Props) {
+export default function Peta({ provinsi, pilihan, matriks }: Props) {
     const [mounted, setMounted] = useState(false);
-    const [province, setProvince] = useState('all');
+    const [province, setProvinceState] = useState(pilihan ?? 'all');
+
+    /** Ganti provinsi: data matriks dimuat ulang dari server untuk provinsi itu. */
+    const setProvince = (p: string) => {
+        setProvinceState(p);
+        router.get('/peta', p === 'all' ? {} : { provinsi: p }, {
+            only: ['matriks', 'pilihan'],
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    };
 
     useEffect(() => setMounted(true), []);
 
@@ -125,6 +141,8 @@ export default function Peta({ provinsi }: Props) {
                         </div>
                     )}
                 </section>
+
+                <PetaMatriksSection data={matriks} wilayah={province === 'all' ? 'Seluruh Indonesia' : province} />
 
                 <section data-tour="peta.daftar" aria-labelledby="judul-peringkat" className="flex flex-col gap-4">
                     <h2 id="judul-peringkat" className="font-heading text-xl font-bold text-[var(--tcd-heading,var(--t-deep))]">

@@ -125,6 +125,55 @@ class MatrixService
     }
 
     /**
+     * Ringkasan publik untuk halaman Peta Wilayah: hanya angka agregat dari
+     * tiket publik (tanpa identitas, tanpa tiket internal).
+     *
+     * "Lewat tenggat" = tiket selesai yang punya tenggat SLA dan selesai
+     * sesudahnya; "tepat waktu" = selesai sebelum tenggat atau tanpa tenggat.
+     *
+     * @param  Builder  $scope  tiket publik, sudah disaring provinsi bila ada
+     * @return array<string, mixed>
+     */
+    public function publicSummary(Builder $scope): array
+    {
+        $now = now();
+        $all = $this->aggregate($scope, null, $now)->first() ?? $this->emptyMetrics();
+        $byKanal = $this->aggregate($scope, TicketIntake::kanalSql(), $now);
+        $kategori = $this->categoryRows($this->aggregate($scope, 'tickets.category_id', $now));
+
+        $selesai = (clone $scope)->where('tickets.status', TicketStatus::Selesai->value);
+        $lewat = (clone $selesai)->whereNotNull('tickets.sla_due_at')->whereColumn('tickets.resolved_at', '>', 'tickets.sla_due_at');
+        $tepat = (clone $selesai)->where(fn (Builder $q) => $q->whereNull('tickets.sla_due_at')->orWhereColumn('tickets.resolved_at', '<=', 'tickets.sla_due_at'));
+        $durasi = fn (Builder $q) => [
+            'jam' => $this->stats->averageHours($q, 'tickets.created_at', 'tickets.resolved_at'),
+            'jumlah' => (clone $q)->whereNotNull('tickets.resolved_at')->count(),
+        ];
+
+        return [
+            'total' => $all['total'],
+            'pelapor' => $all['pelapor'],
+            'ews' => $all['ews'],
+            'status' => collect(TicketStatus::cases())
+                ->map(fn (TicketStatus $st) => ['key' => $st->value, 'label' => $st->label(), 'total' => $all['counts'][$st->value]])
+                ->values()
+                ->all(),
+            'kanal' => collect(TicketIntake::KANAL)
+                ->filter(fn (string $label, string $key) => ($byKanal[$key]['total'] ?? 0) > 0)
+                ->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label, 'total' => $byKanal[$key]['total'], 'pelapor' => $byKanal[$key]['pelapor']])
+                ->sortByDesc('total')
+                ->values()
+                ->all(),
+            'kategori' => array_slice($kategori, 0, 10),
+            'kategori_jumlah' => count($kategori),
+            'penyelesaian' => [
+                'semua' => $durasi($selesai),
+                'lewat_tenggat' => $durasi($lewat),
+                'tepat_waktu' => $durasi($tepat),
+            ],
+        ];
+    }
+
+    /**
      * Pilihan bulan untuk pemilih periode: bulan berjalan mundur sampai bulan
      * tiket pertama dalam cakupan (maks. 24 bulan).
      *
