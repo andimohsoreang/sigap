@@ -2,7 +2,7 @@ import type { KonteksTur, Tur } from '../types';
 
 /**
  * Tur halaman publik: Beranda, Formulir Pengaduan, Lacak Tiket, Survei
- * Kepuasan, Katalog Pengaduan, Peta Wilayah, Lapor Pelanggaran (WBS), Pantau
+ * Kepuasan, Katalog Pelayanan, Peta Wilayah, Lapor Pelanggaran (WBS), Pantau
  * Laporan WBS, dan Pengaduan Internal Pegawai.
  *
  * Isi diperiksa ke kode halaman (bukan ke docs/tur-interaktif/02). Tur hanya
@@ -53,7 +53,7 @@ export const TUR: Tur[] = [
                 sorot: 'publik.menu',
                 hp: { sorot: 'publik.menu-hp' },
                 judul: 'Menu utama',
-                teks: 'Menu memuat Lacak Tiket, Katalog Pengaduan untuk kanal resmi dan alamat kantor, serta Peta Wilayah untuk sebaran pengaduan. Di HP, menu dibuka lewat tombol "Buka menu".',
+                teks: 'Menu memuat Lacak Tiket, Katalog Pelayanan untuk kanal resmi dan alamat kantor, serta Peta Wilayah untuk sebaran pengaduan. Di HP, menu dibuka lewat tombol "Buka menu".',
             },
             {
                 sorot: 'publik.aksesibilitas',
@@ -387,7 +387,7 @@ export const TUR: Tur[] = [
             },
             {
                 judul: 'Bila menyangkut pelanggaran pegawai',
-                teks: 'Dugaan korupsi atau pungutan liar oleh pegawai dilaporkan lewat Lapor Pelanggaran (WBS) di Katalog Pengaduan. Laporan itu hanya ditangani Inspektorat dan boleh tanpa identitas.',
+                teks: 'Dugaan korupsi atau pungutan liar oleh pegawai dilaporkan lewat Lapor Pelanggaran (WBS) di Katalog Pelayanan. Laporan itu hanya ditangani Inspektorat dan boleh tanpa identitas.',
             },
         ],
     },
@@ -699,15 +699,15 @@ export const TUR: Tur[] = [
         ],
     },
 
-    /* --------------------------------------------------- Katalog Pengaduan */
+    /* --------------------------------------------------- Katalog Pelayanan */
     {
         kode: 'F-KATALOG-01',
         jenis: 'fitur',
-        judul: 'Katalog Pengaduan',
+        judul: 'Katalog Pelayanan',
         ringkas: 'Kanal resmi untuk melapor dan alamat kantor serta balai transmigrasi.',
         versi: 1,
         durasi: '2 menit',
-        kelompok: 'Katalog Pengaduan',
+        kelompok: 'Katalog Pelayanan',
         untuk: publik,
         halaman: '/katalog',
         langkah: [
@@ -770,7 +770,7 @@ export const TUR: Tur[] = [
         ringkas: 'Memilih kantor menurut wilayah, memeriksa jam layanan, dan membuka petunjuk arah.',
         versi: 1,
         durasi: '1 menit',
-        kelompok: 'Katalog Pengaduan',
+        kelompok: 'Katalog Pelayanan',
         untuk: publik,
         halaman: '/katalog',
         langkah: [

@@ -13,7 +13,7 @@ export type TaraNav = 'beranda' | 'chat' | 'lacak' | 'katalog' | 'peta' | 'pandu
 const NAV: { key: TaraNav; label: string; href: string }[] = [
     { key: 'beranda', label: 'Beranda', href: '/' },
     { key: 'lacak', label: 'Lacak Tiket', href: '/lacak' },
-    { key: 'katalog', label: 'Katalog Pengaduan', href: '/katalog' },
+    { key: 'katalog', label: 'Katalog Pelayanan', href: '/katalog' },
     { key: 'peta', label: 'Peta Wilayah', href: '/peta' },
 ];
 

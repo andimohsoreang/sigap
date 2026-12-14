@@ -35,7 +35,7 @@ export const USE_CASE: UseCase[] = [
                 ],
                 hasil: [
                     'Halaman Chat TARA, Lacak Tiket, dan Formulir Pengaduan terbuka sesuai tombol yang ditekan.',
-                    'Menu atas di setiap halaman memuat "Beranda", "Lacak Tiket", "Katalog Pengaduan", dan "Peta Wilayah".',
+                    'Menu atas di setiap halaman memuat "Beranda", "Lacak Tiket", "Katalog Pelayanan", dan "Peta Wilayah".',
                     'Tidak ada data yang dibuat karena Anda hanya berpindah halaman.',
                 ],
                 pesan: ['Semua urusan transmigrasi, cukup mulai dari chat.', 'Lebih suka mengisi formulir?'],
@@ -128,7 +128,7 @@ export const USE_CASE: UseCase[] = [
                     'Pada "Ukuran teks", tekan "A+" lalu "A++" dan perhatikan ukuran huruf halaman.',
                     'Pada "Tema", tekan "Gelap".',
                     'Nyalakan sakelar "Kontras tinggi" dan "Penanda fokus tebal".',
-                    'Tutup panel, lalu buka "Lacak Tiket" dan "Katalog Pengaduan" dari menu atas.',
+                    'Tutup panel, lalu buka "Lacak Tiket" dan "Katalog Pelayanan" dari menu atas.',
                     'Muat ulang halaman.',
                 ],
                 hasil: [
@@ -596,7 +596,7 @@ export const USE_CASE: UseCase[] = [
                 pesan: ['Verifikasi reCAPTCHA gagal dimuat. Periksa koneksi lalu coba lagi.'],
                 pemulihan: [
                     'Periksa sambungan internet, matikan pemblokir iklan atau VPN untuk situs ini, lalu tekan "Kirim Pengaduan" lagi.',
-                    'Bila tetap gagal, sampaikan laporan lewat Chat TARA atau kanal resmi lain di halaman Katalog Pengaduan.',
+                    'Bila tetap gagal, sampaikan laporan lewat Chat TARA atau kanal resmi lain di halaman Katalog Pelayanan.',
                 ],
                 ubahData: false,
             },
@@ -1489,13 +1489,13 @@ export const USE_CASE: UseCase[] = [
         ],
     },
 
-    // ── Katalog Pengaduan ─────────────────────────────────────────────────
+    // ── Katalog Pelayanan ─────────────────────────────────────────────────
     {
         kode: 'UC-KATALOG-01',
         area: 'katalog',
         judul: 'Menemukan kanal resmi yang sesuai dengan keperluan',
         situasi:
-            'Seorang pengunjung punya beberapa keperluan berbeda: mengadukan layanan, melaporkan dugaan pelanggaran pegawai, dan mencari dokumen peraturan. Ia membuka Katalog Pengaduan untuk memilih kanal yang tepat.',
+            'Seorang pengunjung punya beberapa keperluan berbeda: mengadukan layanan, melaporkan dugaan pelanggaran pegawai, dan mencari dokumen peraturan. Ia membuka Katalog Pelayanan untuk memilih kanal yang tepat.',
         peran: ['pengunjung'],
         tingkat: 'dasar',
         durasi: '10 menit',
@@ -1516,7 +1516,7 @@ export const USE_CASE: UseCase[] = [
                 jenis: 'berhasil',
                 judul: 'Memilih kanal untuk aduan layanan, pelanggaran, dan informasi',
                 langkah: [
-                    'Buka "Katalog Pengaduan" dari menu atas.',
+                    'Buka "Katalog Pelayanan" dari menu atas.',
                     'Di bagian "Kanal resmi", tekan "Isi Formulir Pengaduan", lihat formulir terbuka, lalu kembali.',
                     'Tekan "Buat Laporan WBS", lihat halaman Lapor Pelanggaran terbuka, lalu kembali.',
                     'Baca bagian "Kanal Nasional" dan "Layanan Publik dan Informasi".',
@@ -1537,7 +1537,7 @@ export const USE_CASE: UseCase[] = [
                 judul: 'Kanal yang dicari tidak tampil karena dinonaktifkan',
                 langkah: [
                     'Pastikan satu kanal, misalnya salah satu kanal nasional, sedang dinonaktifkan admin.',
-                    'Buka Katalog Pengaduan dan cari kartu kanal itu.',
+                    'Buka Katalog Pelayanan dan cari kartu kanal itu.',
                 ],
                 hasil: [
                     'Kartu kanal itu tidak ada di halaman, dan tidak ada keterangan bahwa kanal sedang dinonaktifkan.',
@@ -1605,7 +1605,7 @@ export const USE_CASE: UseCase[] = [
                 jenis: 'berhasil',
                 judul: 'Membuka rincian kantor lalu mencari arah ke sana',
                 langkah: [
-                    'Buka Katalog Pengaduan dan gulir ke bagian "Datang langsung ke kantor terdekat".',
+                    'Buka Katalog Pelayanan dan gulir ke bagian "Datang langsung ke kantor terdekat".',
                     'Pilih kantor atau balai yang paling dekat, lalu tekan "Lihat detail".',
                     'Baca "Alamat", "Telepon", dan "Jam layanan".',
                     'Tekan "Buka di Google Maps".',
@@ -1808,7 +1808,7 @@ export const USE_CASE: UseCase[] = [
                 pesan: ['Klik provinsi untuk melihat rinciannya.'],
                 pemulihan: [
                     'Untuk laporan milik sendiri, pakai halaman Lacak dengan nomor tiket.',
-                    'Untuk permohonan data resmi, gunakan portal PPID yang tercantum di Katalog Pengaduan.',
+                    'Untuk permohonan data resmi, gunakan portal PPID yang tercantum di Katalog Pelayanan.',
                 ],
                 ubahData: false,
             },

@@ -8,7 +8,7 @@ export const AREA: InfoArea[] = [
     { kunci: 'formulir', awalan: 'FORMULIR', label: 'Formulir Pengaduan', kelompok: 'publik' },
     { kunci: 'lacak', awalan: 'LACAK', label: 'Lacak Tiket', kelompok: 'publik' },
     { kunci: 'survei', awalan: 'SURVEI', label: 'Survei kepuasan', kelompok: 'publik' },
-    { kunci: 'katalog', awalan: 'KATALOG', label: 'Katalog Pengaduan', kelompok: 'publik' },
+    { kunci: 'katalog', awalan: 'KATALOG', label: 'Katalog Pelayanan', kelompok: 'publik' },
     { kunci: 'peta', awalan: 'PETA', label: 'Peta Wilayah', kelompok: 'publik' },
     { kunci: 'wbs_publik', awalan: 'WBSPUBLIK', label: 'Laporan WBS (pelapor)', kelompok: 'publik' },
     { kunci: 'internal_pegawai', awalan: 'INTERNALPEGAWAI', label: 'Pengaduan Internal Pegawai', kelompok: 'publik' },

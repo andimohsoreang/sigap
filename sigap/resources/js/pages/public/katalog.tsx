@@ -95,10 +95,10 @@ export default function Katalog({ kanal, kantor }: Props) {
 
     return (
         <TaraPage
-            title="Katalog Pengaduan"
+            title="Katalog Pelayanan"
             description="Kanal pengaduan resmi serta alamat dan kontak Kantor Pusat Kementerian Transmigrasi dan balai transmigrasi di daerah."
             active="katalog"
-            breadcrumb={[{ label: 'Beranda', href: '/' }, { label: 'Katalog Pengaduan', href: '/katalog' }, { label: 'Kantor & Balai' }]}
+            breadcrumb={[{ label: 'Beranda', href: '/' }, { label: 'Katalog Pelayanan', href: '/katalog' }, { label: 'Kantor & Balai' }]}
             compact
             eyebrow="Kantor & Balai Layanan"
             heading={DIRECTORY_TITLE}

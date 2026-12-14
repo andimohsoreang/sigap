@@ -102,7 +102,7 @@ export function TaraFooter() {
             'Layanan',
             [
                 ['Lacak Tiket', '/lacak'],
-                ['Katalog Pengaduan', '/katalog'],
+                ['Katalog Pelayanan', '/katalog'],
                 ['Lapor Pelanggaran (WBS)', '/wbs'],
                 ['Portal Warga', '/portal-warga'],
             ],

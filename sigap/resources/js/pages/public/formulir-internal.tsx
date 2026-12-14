@@ -56,7 +56,7 @@ export default function FormulirInternal({ units, categories, tutup = false }: P
 const PAGE = {
     title: 'Pengaduan Internal Pegawai',
     description: 'Laporkan gangguan sarana dan TIK kantor, khusus pegawai Kementerian Transmigrasi.',
-    breadcrumb: [{ label: 'Beranda', href: '/' }, { label: 'Katalog Pengaduan', href: '/katalog' }, { label: 'Pengaduan Internal Pegawai' }],
+    breadcrumb: [{ label: 'Beranda', href: '/' }, { label: 'Katalog Pelayanan', href: '/katalog' }, { label: 'Pengaduan Internal Pegawai' }],
     eyebrow: 'Khusus Pegawai Kementerian',
     heading: 'Pengaduan Internal Pegawai',
 };
@@ -88,7 +88,7 @@ function InternalClosed() {
                             Lacak Tiket
                         </Link>
                         <Link href="/katalog" className={outlineButtonClass}>
-                            Katalog Pengaduan
+                            Katalog Pelayanan
                         </Link>
                     </div>
                 </section>

@@ -232,7 +232,7 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
             title="Lapor Pelanggaran (WBS)"
             description="Laporkan dugaan korupsi, pungutan liar, atau penyalahgunaan wewenang di Kementerian Transmigrasi. Laporan hanya ditangani Inspektorat."
             active="katalog"
-            breadcrumb={[{ label: 'Beranda', href: '/' }, { label: 'Katalog Pengaduan', href: '/katalog' }, { label: 'Lapor Pelanggaran (WBS)' }]}
+            breadcrumb={[{ label: 'Beranda', href: '/' }, { label: 'Katalog Pelayanan', href: '/katalog' }, { label: 'Lapor Pelanggaran (WBS)' }]}
             eyebrow="Whistleblowing System (WBS)"
             heading="Lapor Pelanggaran"
             subtitle="Laporkan dugaan korupsi, pungutan liar, penyalahgunaan wewenang, atau pelanggaran lain oleh pegawai Kementerian Transmigrasi. Laporan ini hanya dibuka dan ditangani Inspektorat."

@@ -54,7 +54,7 @@ class PublicController extends Controller
     }
 
     /**
-     * Katalog Pengaduan: kanal resmi serta Kantor Pusat & balai transmigrasi
+     * Katalog Pelayanan: kanal resmi serta Kantor Pusat & balai transmigrasi
      * (desain Wonder "SIGAP Kantor dan Balai Accordion").
      */
     public function catalog(): Response

@@ -48,7 +48,7 @@ Route::get('/panduan', [PublicController::class, 'guide'])->name('panduan');
 // Halaman Data dipindah ke dashboard admin; tautan lama diarahkan ke Beranda.
 Route::redirect('/tentang', '/', 301);
 Route::get('/katalog', [PublicController::class, 'catalog'])->name('katalog');
-// Halaman Kantor & Balai kini menjadi isi Katalog Pengaduan.
+// Halaman Kantor & Balai kini menjadi isi Katalog Pelayanan.
 Route::redirect('/katalog/kantor-balai', '/katalog', 301);
 Route::get('/peta', [PublicController::class, 'map'])->name('peta');
 // Lacak tiket publik dibatasi limiter 'lookup' (anti-enumerasi nomor tiket).

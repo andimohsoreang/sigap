@@ -73,7 +73,7 @@ const FITUR_WARGA: Feature[] = [
         desc: (
             <>
                 Halaman awal Contact Center. Dari sini Anda bisa <strong>mulai chat dengan TARA</strong>, melacak tiket, atau membuka menu{' '}
-                <strong>Katalog Pengaduan</strong>, <strong>Peta Wilayah</strong>, <strong>Data</strong>, dan <strong>Panduan</strong> di bagian atas.
+                <strong>Katalog Pelayanan</strong>, <strong>Peta Wilayah</strong>, <strong>Data</strong>, dan <strong>Panduan</strong> di bagian atas.
                 Tombol TARA di pojok kanan bawah selalu tersedia di setiap halaman.
             </>
         ),
@@ -213,7 +213,7 @@ const FITUR_WARGA: Feature[] = [
     {
         id: 'w-katalog',
         icon: Inbox,
-        title: 'Katalog Pengaduan',
+        title: 'Katalog Pelayanan',
         desc: (
             <>
                 Kumpulan kanal resmi Kementerian Transmigrasi: media sosial, email, hotline WhatsApp, kanal nasional seperti SP4N-LAPOR!, kanal aduan
@@ -221,7 +221,7 @@ const FITUR_WARGA: Feature[] = [
                 datang langsung.
             </>
         ),
-        shots: [s('w16-katalog', 'Katalog pengaduan', 'Katalog Pengaduan: kanal resmi serta kantor dan balai transmigrasi.')],
+        shots: [s('w16-katalog', 'Katalog pelayanan', 'Katalog Pelayanan: kanal resmi serta kantor dan balai transmigrasi.')],
     },
     {
         id: 'w-peta-data',
@@ -433,7 +433,7 @@ const FITUR_ADMIN: Feature[] = [
         title: 'Manajemen Kanal',
         desc: (
             <>
-                Daftar kanal pengaduan resmi (media sosial, kanal nasional, kantor pemerintahan, kanal internal) yang tampil di Katalog Pengaduan,
+                Daftar kanal pengaduan resmi (media sosial, kanal nasional, kantor pemerintahan, kanal internal) yang tampil di Katalog Pelayanan,
                 serta <strong>integrasi kanal nasional</strong> SP4N-LAPOR! dan Whistleblowing System dengan tombol <strong>Sinkron sekarang</strong>.
             </>
         ),
@@ -717,7 +717,7 @@ export default function Panduan() {
                                 href: '/pedoman-layanan',
                             },
                             { icon: Search, title: 'Lacak Tiket', desc: 'Pantau status laporan Anda kapan saja.', href: '/lacak' },
-                            { icon: Inbox, title: 'Katalog Pengaduan', desc: 'Daftar kanal & kategori layanan pengaduan.', href: '/katalog' },
+                            { icon: Inbox, title: 'Katalog Pelayanan', desc: 'Daftar kanal & kategori layanan pengaduan.', href: '/katalog' },
                         ].map(({ icon: Icon, title, desc, href }) => (
                             <Link
                                 key={href}
