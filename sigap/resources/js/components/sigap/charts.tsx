@@ -320,6 +320,7 @@ function Legend({
                             'flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors disabled:cursor-default',
                             (onSelect || active === s.key) && 'hover:bg-[var(--adm-surface-2)]',
                             active === s.key && 'bg-[var(--adm-surface-2)]',
+                            s.value === 0 && 'opacity-50',
                         )}
                     >
                         <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
@@ -627,7 +628,7 @@ function SegmentBar({
 
     return (
         <div
-            className="flex h-10 overflow-hidden rounded-lg bg-[var(--adm-surface-2)]"
+            className="flex h-3 overflow-hidden rounded-full bg-[var(--adm-surface-2)]"
             role="img"
             aria-label={`${label}: ${shown.map((s) => `${s.label} ${nf(s.value)} (${pct(s.value, total)}%)`).join(', ')}`}
         >
@@ -650,8 +651,7 @@ function SegmentBar({
 
 /**
  * Corong dua tingkat: batang atas membagi semua item, lalu satu segmennya
- * (`drill.from`) dirinci pada batang bawah; penghubung trapesium menautkan
- * posisi segmen itu dengan lebar penuh batang rincian.
+ * (`drill.from`) dirinci di blok bawah yang bergaris kiri warna segmen itu.
  */
 export function FunnelChart({
     total,
@@ -671,16 +671,6 @@ export function FunnelChart({
         return <p className="py-10 text-center text-sm text-[var(--adm-text-2)]">Belum ada data pada periode ini.</p>;
     }
 
-    // Posisi segmen yang dirinci pada batang atas (persen dari lebar).
-    let start = 0;
-    let width = 0;
-    for (const s of stages) {
-        if (s.key === drill.from) {
-            width = (s.value / total) * 100;
-            break;
-        }
-        start += (s.value / total) * 100;
-    }
     const drillTotal = drill.segments.reduce((n, s) => n + s.value, 0);
     const drillColor = stages.find((s) => s.key === drill.from)?.color ?? 'var(--adm-border)';
 
@@ -695,10 +685,7 @@ export function FunnelChart({
             </div>
 
             {drillTotal > 0 && (
-                <>
-                    <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="mt-2 block h-8 w-full" aria-hidden="true">
-                        <polygon points={`${start},0 ${start + width},0 100,24 0,24`} fill={drillColor} opacity="0.14" />
-                    </svg>
+                <div className="mt-5 border-l-[3px] pl-4" style={{ borderColor: drillColor }}>
                     <p className="mb-2 text-[13px] font-semibold text-[var(--adm-text)]">
                         {drill.label} <span className="font-normal text-[var(--adm-text-2)] tabular-nums">· {nf(drillTotal)}</span>
                     </p>
@@ -706,7 +693,7 @@ export function FunnelChart({
                     <div className="mt-3">
                         <Legend items={drill.segments} total={drillTotal} active={activeDrill} onHover={setActiveDrill} />
                     </div>
-                </>
+                </div>
             )}
         </div>
     );

@@ -600,7 +600,7 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
 
                         <KepuasanCard survei={rekap.survei} tahunan={rekap.ikm_tahunan} periode={periode.label} />
 
-                        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+                        <div className={cn('grid grid-cols-1 items-start gap-6', !isEmpty && 'xl:grid-cols-2')}>
                             <LayananCard
                                 layanan={rekap.layanan}
                                 tanpa={rekap.alur.tanpa_tiket}
