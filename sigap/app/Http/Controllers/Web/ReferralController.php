@@ -208,7 +208,7 @@ class ReferralController extends Controller
     private function detail(Referral $r, User $viewer): array
     {
         // Daftar memuat portal sebagian (id, nama); detail butuh tautannya.
-        $r->load(['portal', 'assignee:id,name', 'events.user:id,name', 'user:id,name,email,phone']);
+        $r->load(['portal', 'ticket', 'assignee:id,name', 'events.user:id,name', 'user:id,name,email,phone']);
 
         return $this->row($r) + [
             'ringkasan' => $r->summary,
@@ -219,6 +219,8 @@ class ReferralController extends Controller
             'tautan_warga' => $r->publicUrl(),
             'portal_url' => $r->portal?->destination(),
             'percakapan_id' => $r->conversation_id,
+            'jenis_laporan' => $r->report_type,
+            'tiket' => $r->ticket ? ['nomor' => $r->ticket->ticket_no, 'status_label' => $r->ticket->status?->label(), 'boleh_buka' => $viewer->can('view', $r->ticket)] : null,
             'assigned_to' => $r->assigned_to,
             'bisa_kelola' => $viewer->canFeature(Feature::Rujukan, Level::Kelola) || $r->assigned_to === $viewer->id,
             'terbuka' => $r->isOpen(),
@@ -242,7 +244,7 @@ class ReferralController extends Controller
     private function kpi(Builder $scope): array
     {
         $since = now()->subDays(30);
-        $closed = (clone $scope)->whereNotIn('status', Referral::OPEN)->where('closed_at', '>=', $since)->get(['status', 'created_at', 'confirmed_at']);
+        $closed = (clone $scope)->whereIn('status', [Referral::STATUS_DONE, Referral::STATUS_FAILED])->where('closed_at', '>=', $since)->get(['status', 'created_at', 'confirmed_at']);
         $done = $closed->where('status', Referral::STATUS_DONE);
 
         return [

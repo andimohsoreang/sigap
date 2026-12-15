@@ -8,7 +8,6 @@ use App\Models\AiCall;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Portal;
-use App\Models\Referral;
 use App\Models\User;
 use App\Modules\Ai\LlmClient;
 use Database\Seeders\MasterSeeder;
@@ -217,7 +216,7 @@ class PesanMasukPerbaikanTest extends TestCase
         $this->assertSame(1, ActivityLog::query()->where('action', 'chat.taken')->count());
     }
 
-    public function test_unreachable_portal_stays_listed_with_url_and_can_be_referred(): void
+    public function test_unreachable_portal_stays_listed_with_url(): void
     {
         $portal = Portal::query()->publicActive()->where('track_completion', true)->orderBy('sort')->firstOrFail();
         $portal->forceFill(['is_reachable' => false])->save();
@@ -227,9 +226,6 @@ class PesanMasukPerbaikanTest extends TestCase
             ->where('portal_rujukan', fn ($rows) => collect($rows)->contains(fn ($p) => $p['kode'] === $portal->code
                 && $p['tersedia'] === false
                 && $p['url'] === $portal->destination())));
-
-        $this->actingAs($this->admin)->post("/admin/chat/{$conversation->id}/rujuk", ['portal' => $portal->code])->assertSessionHas('success');
-        $this->assertSame(1, Referral::query()->where('conversation_id', $conversation->id)->count());
     }
 
     public function test_thread_and_list_show_the_current_handler(): void

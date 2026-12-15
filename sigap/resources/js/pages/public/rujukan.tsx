@@ -1,3 +1,4 @@
+import { useLive } from '@/hooks/use-live';
 import { Head, useForm } from '@inertiajs/react';
 import { CheckCircle2, ClipboardCheck, Copy, ExternalLink, Info, LifeBuoy, ListChecks, MessageCircle, ShieldCheck, UserRound } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -25,7 +26,7 @@ interface PortalInfo {
 interface RujukanInfo {
     token: string;
     kode: string;
-    status: 'dirujuk' | 'dibuka' | 'butuh_bantuan' | 'berhasil' | 'gagal';
+    status: 'dirujuk' | 'dibuka' | 'butuh_bantuan' | 'berhasil' | 'gagal' | 'ditutup';
     status_label: string;
     ringkasan: string | null;
     pendamping: string | null;
@@ -36,6 +37,8 @@ interface RujukanInfo {
 }
 
 interface Props {
+    /** Kanal tanda perubahan (lihat use-live). */
+    kanal_live?: string | null;
     portal: PortalInfo;
     rujukan: RujukanInfo;
 }
@@ -50,12 +53,13 @@ function csrfToken(): string {
  * apa portal itu, apa yang perlu disiapkan, langkahnya, ringkasan aduan
  * untuk disalin, lalu tempat memasukkan bukti setelah berhasil.
  */
-export default function Rujukan({ portal, rujukan }: Props) {
+export default function Rujukan({ portal, rujukan, kanal_live: kanalLive }: Props) {
+    useLive({ channel: kanalLive, only: ['rujukan'], enabled: Boolean(kanalLive) });
     const [opened, setOpened] = useState(rujukan.status !== 'dirujuk');
     const [fillingProof, setFillingProof] = useState(false);
     const step = !opened ? 1 : fillingProof ? 3 : 2;
     const done = rujukan.status === 'berhasil';
-    const closed = rujukan.status === 'gagal';
+    const closed = rujukan.status === 'gagal' || rujukan.status === 'ditutup';
 
     const go = () => {
         setOpened(true);

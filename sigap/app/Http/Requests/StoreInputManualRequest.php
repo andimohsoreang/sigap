@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\TicketImpact;
 use App\Enums\UserRole;
+use App\Models\Portal;
 use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\Level;
@@ -140,6 +141,13 @@ class StoreInputManualRequest extends FormRequest
             self::JENIS_PENGADUAN => $jenis + $this->pengaduanRules(self::sourceChoices()) + [
                 // Tiket dari percakapan contact center (nomor tiket dikirim balik ke chat).
                 'percakapan_id' => ['nullable', 'integer', 'exists:chat_conversations,id'],
+                // Keputusan petugas saat memverifikasi percakapan: dirujuk ke portal
+                // (dengan jenis laporannya) dan/atau didisposisikan ke unit kerja.
+                'portal' => ['nullable', 'string', Rule::exists('portals', 'code')->where('is_active', true)->where('audience', Portal::AUDIENCE_PUBLIC)->where('track_completion', true)],
+                'jenis_rujukan' => ['nullable', 'string', 'max:150'],
+                'catatan_warga' => ['nullable', 'string', 'max:1000'],
+                'unit_id' => ['nullable', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
+                'catatan_disposisi' => ['nullable', 'string', 'max:2000'],
             ],
             self::JENIS_LAPOR => $jenis + $this->pengaduanRules([self::SOURCE_LAPOR]) + [
                 'external_ref' => ['required', 'string', 'max:60'],
@@ -188,6 +196,8 @@ class StoreInputManualRequest extends FormRequest
         return [
             'jenis_laporan.in' => 'Jenis laporan ini tidak dicatat lewat Input Manual. Laporan WBS dicatat lewat menu Laporan WBS.',
             'external_ref.required' => 'Nomor tracking LAPOR wajib diisi.',
+            'portal.exists' => 'Portal tujuan tidak ditemukan atau sudah nonaktif.',
+            'unit_id.exists' => 'Unit kerja tidak ditemukan atau sudah nonaktif.',
             'external_ref.max' => 'Nomor tracking LAPOR maksimal 60 karakter.',
             ...($this->jenis() === self::JENIS_INTERNAL ? StorePengaduanInternalRequest::fieldMessages() : []),
         ];

@@ -33,6 +33,9 @@ class Referral extends Model
     /** Ditutup petugas tanpa bukti (alasan wajib). */
     public const STATUS_FAILED = 'gagal';
 
+    /** Ditutup bersama tiketnya; tidak dihitung berhasil maupun gagal. */
+    public const STATUS_CLOSED = 'ditutup';
+
     public const OPEN = [self::STATUS_REFERRED, self::STATUS_OPENED, self::STATUS_HELP];
 
     public const LABELS = [
@@ -41,6 +44,7 @@ class Referral extends Model
         self::STATUS_HELP => 'Butuh bantuan',
         self::STATUS_DONE => 'Berhasil',
         self::STATUS_FAILED => 'Tidak berhasil',
+        self::STATUS_CLOSED => 'Ditutup bersama tiket',
     ];
 
     protected $fillable = [
@@ -48,6 +52,8 @@ class Referral extends Model
         'code',
         'portal_id',
         'conversation_id',
+        'ticket_id',
+        'report_type',
         'user_id',
         'citizen_name',
         'contact',
@@ -94,6 +100,11 @@ class Referral extends Model
     public function conversation(): BelongsTo
     {
         return $this->belongsTo(ChatConversation::class, 'conversation_id');
+    }
+
+    public function ticket(): BelongsTo
+    {
+        return $this->belongsTo(Ticket::class);
     }
 
     public function user(): BelongsTo

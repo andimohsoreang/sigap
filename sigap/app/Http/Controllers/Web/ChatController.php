@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StartChatRequest;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
+use App\Models\Referral;
 use App\Modules\Assistant\Assistant;
 use App\Modules\ContactCenter\ChatService;
 use App\Modules\ContactCenter\ContactCenterStats;
@@ -15,6 +16,7 @@ use App\Modules\Referral\ReferralService;
 use App\Services\ChatAttachmentService;
 use App\Services\PublicChannels;
 use App\Support\ChatSatisfaction;
+use App\Support\Live;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -80,6 +82,8 @@ class ChatController extends Controller
             'messages' => $conversation ? $this->chat->messages($conversation) : [],
             'asisten' => $this->assistantState($conversation),
             'panel' => $conversation ? $this->chat->participantPanel($conversation) : null,
+            // Kanal pembaruan langsung (juga untuk tamu); hanya berisi tanda, bukan isi pesan.
+            'kanal_live' => $conversation ? Live::channel('chat', $conversation->id) : null,
         ]);
     }
 
@@ -334,6 +338,41 @@ class ChatController extends Controller
 
         $this->assistant->reopenIfClosed($conversation);
         $reply = $this->chat->answerConfirmation($conversation, $message, $data['jawaban'], $data['koreksi'] ?? null, $request->user() ? 'user' : 'guest', $request->user()?->id, $data['perbaikan'] ?? []);
+
+        return response()->json([
+            'kartu' => ChatService::present($message->refresh()),
+            'message' => ChatService::present($reply),
+            'panel' => $this->chat->participantPanel($conversation->refresh()),
+        ]);
+    }
+
+    /**
+     * POST /chat/rujukan/{message}/isian — warga melengkapi data yang diminta
+     * formulir portal tujuan sebelum membuka portalnya.
+     */
+    public function referralForm(Request $request, ChatMessage $message): JsonResponse
+    {
+        $conversation = $this->current($request, createForUser: false);
+        $form = ChatService::referralForm($message);
+        abort_unless($conversation && $message->conversation_id === $conversation->id && $form !== null, 404);
+
+        if ($form['status'] !== 'menunggu') {
+            return response()->json(['message' => 'Data di kartu ini sudah dikirim.'], 422);
+        }
+        $referral = Referral::query()->open()->with(['portal', 'assignee', 'ticket'])
+            ->where('conversation_id', $conversation->id)->where('code', $message->meta['rujukan']['kode'] ?? '')->first();
+        if ($referral === null) {
+            return response()->json(['message' => 'Rujukan ini sudah ditutup. Tulis pesan di chat bila masih perlu bantuan.'], 422);
+        }
+
+        $rules = $names = [];
+        foreach ($form['kolom'] as $i => $field) {
+            $rules["jawaban.{$i}"] = [$field['wajib'] ? 'required' : 'nullable', 'string', 'max:1000'];
+            $names["jawaban.{$i}"] = $field['label'];
+        }
+        $data = $request->validate(['jawaban' => ['required', 'array']] + $rules, ['required' => ':attribute wajib diisi.'], $names);
+
+        $reply = $this->referrals->answerCard($referral, $conversation, $message, $data['jawaban'], $request->user() ? 'user' : 'guest', $request->user()?->id);
 
         return response()->json([
             'kartu' => ChatService::present($message->refresh()),

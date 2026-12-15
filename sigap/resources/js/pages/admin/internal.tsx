@@ -1,3 +1,4 @@
+import { useLive } from '@/hooks/use-live';
 import { Link } from '@inertiajs/react';
 import { AlertTriangle, CalendarDays, ChevronRight, LoaderCircle, Tag, Timer } from 'lucide-react';
 
@@ -44,6 +45,7 @@ function durasi(jam: number): { value: string; unit: string } {
 }
 
 export default function Internal({ tickets, stats, filters, statuses }: Props) {
+    useLive({ topics: ['tiket'], only: ['tickets', 'stats'] });
     const rata = durasi(stats.avg_resolution_hours);
 
     const columns: DataTableColumn<Row>[] = [

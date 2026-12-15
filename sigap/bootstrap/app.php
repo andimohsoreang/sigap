@@ -35,6 +35,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('sigap:ews-check')->dailyAt('07:00')->timezone($wib)->withoutOverlapping();
         $schedule->command('sigap:pengingat-survei')->dailyAt('09:00')->timezone($wib)->withoutOverlapping();
         $schedule->command('sigap:pantau-rujukan')->timezone($wib)->weekdays()->hourly()->between('8:00', '17:00')->withoutOverlapping();
+        // Warga belum membalas petugas melewati batas menit di Pengaturan (bawaan 15).
+        $schedule->command('cc:warga-belum-membalas')->everyMinute()->withoutOverlapping();
         $schedule->command('sigap:cek-portal')->hourly()->timezone($wib)->withoutOverlapping();
         // Artikel terbit yang lewat tanggal tinjau ulang: penulis diingatkan sekali per tanggal.
         $schedule->command('sigap:pengingat-tinjau-pengetahuan')->weekdays()->dailyAt('08:00')->timezone($wib)->withoutOverlapping();

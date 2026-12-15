@@ -55,6 +55,7 @@ class PortalController extends Controller
                 'keywords' => $p->keywords,
                 'steps' => $p->steps,
                 'prepare' => $p->prepare,
+                'report_types' => $p->report_types,
                 'proof_label' => $p->proof_label,
                 'track_completion' => $p->track_completion,
                 'managed_by' => $p->managed_by,
@@ -152,6 +153,12 @@ class PortalController extends Controller
             'keywords' => ['nullable', 'string', 'max:500'],
             'steps' => ['nullable', 'string', 'max:3000'],
             'prepare' => ['nullable', 'string', 'max:2000'],
+            'report_types' => ['nullable', 'string', 'max:5000', function (string $attribute, mixed $value, \Closure $fail): void {
+                // NIK hanya diisi di portal resminya, tidak pernah lewat chat.
+                if (preg_match('/^\s*-.*\b(NIK|nomor KTP|no\.? KTP)\b/imu', (string) $value)) {
+                    $fail('Jangan meminta NIK atau nomor KTP lewat chat. Warga mengisinya langsung di portal tujuan; cantumkan di "Yang perlu disiapkan".');
+                }
+            }],
             'proof_label' => ['nullable', 'string', 'max:60'],
             'track_completion' => ['boolean'],
             'managed_by' => ['nullable', 'string', 'max:150'],

@@ -1,3 +1,5 @@
+import { ReferralFormCard } from '@/components/sigap/kartu-rujukan';
+import { useLive } from '@/hooks/use-live';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { echo, echoIsConfigured } from '@laravel/echo-react';
 import {
@@ -208,6 +210,8 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
     const links = useMemo(() => channelLinks(kanal), [kanal]);
     const topics = useMemo(() => topicsFor(loggedIn), [loggedIn]);
 
+    const [liveChannel, setLiveChannel] = useState<string | null>(null);
+
     const load = useCallback(async () => {
         try {
             const res = await fetch('/chat/pesan?baca=1', { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
@@ -218,6 +222,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
             setConversationId(data.conversation_id ?? null);
             setAssistant(data.asisten ?? null);
             setPanel(data.panel ?? null);
+            setLiveChannel(data.kanal_live ?? null);
         } catch {
             /* offline: tetap tampilkan pesan lama */
         } finally {
@@ -233,6 +238,9 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
     // Polling saat tab terlihat (tamu tidak bisa ikut kanal privat; pengguna login sebagai cadangan).
     const pollTick = useCallback(() => void load(), [load]);
     useChatPolling(conversationId !== null, Boolean(assistant?.mengetik), POLL_MS, pollTick);
+
+    // Balasan petugas dan status tiket masuk langsung, juga untuk tamu (polling di atas tetap jadi cadangan).
+    useLive({ channel: liveChannel, onChange: pollTick, enabled: liveChannel !== null, poll: false });
 
     // Realtime (Reverb) untuk pengguna login.
     useEffect(() => {
@@ -257,7 +265,16 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
     }, [loaded, needsIdentity]);
 
     useEffect(() => {
-        threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: 'smooth' });
+        const thread = threadRef.current;
+        if (!thread) return;
+        // Kartu isian lebih tinggi dari layar: mulai dari penjelasannya, bukan dari tombol di bawahnya.
+        const card = [...thread.querySelectorAll<HTMLElement>('[data-kartu-isian]')].at(-1) ?? null;
+        const unfilled = messages.at(-1)?.isian?.status === 'menunggu' ? card : null;
+        const top = unfilled
+            ? unfilled.getBoundingClientRect().top - thread.getBoundingClientRect().top + thread.scrollTop - 12
+            : thread.scrollHeight;
+        thread.scrollTo({ top, behavior: 'smooth' });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [messages.length, sending, needsIdentity, pending, assistant?.butuh_kontak, resumeOpen, contactOpen]);
 
     const send = useCallback(
@@ -453,6 +470,26 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
             setError('Tidak ada koneksi. Coba lagi.');
         }
         return false;
+    };
+
+    const submitReferralForm = async (card: ChatMessage, jawaban: string[]): Promise<string | null> => {
+        try {
+            const res = await postJson(`/chat/rujukan/${card.id}/isian`, { jawaban });
+            const data = (await res.json().catch(() => ({}))) as {
+                kartu?: ChatMessage;
+                message?: ChatMessage | string;
+                panel?: Panel;
+                errors?: Record<string, string[]>;
+            };
+            if (res.ok && data.kartu && data.message && typeof data.message !== 'string') {
+                setMessages((prev) => merge(prev, [data.kartu!, data.message as ChatMessage]));
+                if (data.panel) setPanel(data.panel);
+                return null;
+            }
+            return Object.values(data.errors ?? {})[0]?.[0] ?? (typeof data.message === 'string' ? data.message : 'Data belum tersimpan. Coba lagi.');
+        } catch {
+            return 'Tidak ada koneksi. Data belum tersimpan.';
+        }
     };
 
     const submit = (e: FormEvent) => {
@@ -772,6 +809,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                         onSatisfy={(m, nilai) => void satisfy(m, nilai)}
                                         onStaff={() => void requestStaff()}
                                         onAnswer={answerCard}
+                                        onReferralForm={submitReferralForm}
                                     />
 
                                     {(needsIdentity ? pending : outgoing) && (
@@ -1386,8 +1424,9 @@ function TicketPanel({ panel, aiAktif }: { panel: Panel | null; aiAktif: boolean
                   {
                       label: 'Ditindaklanjuti',
                       at: t?.diproses_at ?? null,
-                      done: Boolean(t?.diproses_at) || done,
-                      sub: !t?.diproses_at && t?.target_at ? `Target selesai ${tanggalPendek(t.target_at)}` : null,
+                      // Masih berjalan sampai tiketnya benar-benar selesai.
+                      done,
+                      sub: t?.diproses_at ? 'Sedang diproses' : t?.target_at ? `Target selesai ${tanggalPendek(t.target_at)}` : null,
                   },
                   { label: 'Selesai & penilaian', at: t?.selesai_at ?? null, done },
               ]),
@@ -1559,6 +1598,7 @@ function MessageList({
     onSatisfy,
     onStaff,
     onAnswer,
+    onReferralForm,
 }: {
     messages: ChatMessage[];
     withAi: boolean;
@@ -1567,6 +1607,7 @@ function MessageList({
     onSatisfy: (m: ChatMessage, nilai: number) => void;
     onStaff: () => void;
     onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string, perbaikan?: ConfirmationFix) => Promise<boolean>;
+    onReferralForm: (m: ChatMessage, answers: string[]) => Promise<string | null>;
 }) {
     // "Tanyakan ke petugas" hanya di jawaban "belum tahu/kurang jelas" yang terakhir.
     const lastUnknownId = useMemo(
@@ -1610,6 +1651,7 @@ function MessageList({
                         onSatisfy={onSatisfy}
                         onStaff={onStaff}
                         onAnswer={onAnswer}
+                        onReferralForm={onReferralForm}
                     />
                 ),
             )}
@@ -1625,8 +1667,10 @@ function MessageRow({
     onSatisfy,
     onStaff,
     onAnswer,
+    onReferralForm,
 }: {
     m: ChatMessage;
+    onReferralForm: (m: ChatMessage, answers: string[]) => Promise<string | null>;
     canAskStaff: boolean;
     marks?: readonly ChatTourMark[];
     onRate: (m: ChatMessage, helpful: boolean) => void;
@@ -1638,7 +1682,11 @@ function MessageRow({
         return (
             <div className="transi-msg-in flex justify-center">
                 <div className="w-full max-w-[560px]">
-                    <SystemNotice message={m} onSatisfy={onSatisfy} marks={marks} />
+                    {m.isian && m.portal ? (
+                        <ReferralFormCard message={m} onSubmit={onReferralForm} mark={marks.includes('portal')} />
+                    ) : (
+                        <SystemNotice message={m} onSatisfy={onSatisfy} marks={marks} />
+                    )}
                 </div>
             </div>
         );

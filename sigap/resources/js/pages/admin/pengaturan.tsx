@@ -14,7 +14,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 
 interface Props {
     /** null bila admin tidak punya fitur Pengaturan (hanya tab Profil). */
-    settings: { ews_enabled: boolean } | null;
+    settings: { ews_enabled: boolean; citizen_reminder_minutes: number } | null;
     /** Target layanan per tingkat dampak (tetap di sistem, hanya dibaca). */
     sla_dampak?: SlaDampak[];
     categories: Category[];
@@ -84,7 +84,7 @@ export default function Pengaturan({
     };
 
     // EWS (target SLA per dampak tetap di sistem, hanya ditampilkan).
-    const sla = useForm({ ews_enabled: settings?.ews_enabled ?? false });
+    const sla = useForm({ ews_enabled: settings?.ews_enabled ?? false, citizen_reminder_minutes: String(settings?.citizen_reminder_minutes ?? 15) });
 
     // Profil
     const profil = useForm({
@@ -298,10 +298,36 @@ export default function Pengaturan({
                                             onChange={(v) => sla.setData('ews_enabled', v)}
                                             disabled={!canEdit}
                                         />
+                                        <div data-tour="pengaturan.pengingat-warga" className="space-y-1.5">
+                                            <label htmlFor="pengingat-warga" className="block text-sm font-medium text-gray-800">
+                                                Ingatkan petugas bila warga belum membalas
+                                            </label>
+                                            <div className="flex items-center gap-2 text-sm text-gray-700">
+                                                <input
+                                                    id="pengingat-warga"
+                                                    type="number"
+                                                    min={1}
+                                                    max={1440}
+                                                    required
+                                                    value={sla.data.citizen_reminder_minutes}
+                                                    onChange={(e) => sla.setData('citizen_reminder_minutes', e.target.value)}
+                                                    aria-describedby="pengingat-warga-bantuan"
+                                                    className="h-10 w-24 rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] px-3 tabular-nums"
+                                                />
+                                                menit setelah pesan petugas
+                                            </div>
+                                            <p id="pengingat-warga-bantuan" className="text-xs text-gray-600">
+                                                Petugas yang memegang percakapan mendapat notifikasi, lalu bisa mengingatkan warga atau menutup
+                                                percakapan.
+                                            </p>
+                                            {sla.errors.citizen_reminder_minutes && (
+                                                <p className="text-xs font-semibold text-rose-600">{sla.errors.citizen_reminder_minutes}</p>
+                                            )}
+                                        </div>
                                     </fieldset>
                                     <div className="flex justify-end">
                                         <Button type="submit" disabled={!canEdit || sla.processing}>
-                                            <Save className="h-4 w-4" /> Simpan EWS
+                                            <Save className="h-4 w-4" /> Simpan
                                         </Button>
                                     </div>
                                 </form>

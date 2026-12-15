@@ -220,16 +220,16 @@ class ReplyGoldenTest extends TestCase
         $this->golden('aduan_tanpa_sumber', ['Jalan poros di kawasan SP1 rusak parah sejak Juli, mohon ditindaklanjuti']);
     }
 
-    public function test_aduan_dirujuk_portal(): void
+    public function test_aduan_portal_disarankan(): void
     {
         $this->model(['jenis' => 'aduan', 'portal' => 'trans-tuntas', 'ringkasan' => 'Lahan usaha diserobot perusahaan.']);
-        $this->golden('aduan_dirujuk_portal', ['Lahan usaha saya diserobot perusahaan sawit, mohon dibantu']);
+        $this->golden('aduan_portal_disarankan', ['Lahan usaha saya diserobot perusahaan sawit, mohon dibantu']);
     }
 
-    public function test_aduan_dirujuk_portal_bersumber(): void
+    public function test_aduan_portal_disarankan_bersumber(): void
     {
         $this->model(['jenis' => 'aduan', 'portal' => 'sibarduktrans', 'jawaban' => 'Pendaftaran di dinas kabupaten/kota [1].', 'sumber' => [1], 'ringkasan' => 'Warga gagal mendaftar daring.']);
-        $this->golden('aduan_dirujuk_portal_bersumber', ['Bagaimana cara daftar program transmigrasi? Saya gagal terus.']);
+        $this->golden('aduan_portal_disarankan_bersumber', ['Bagaimana cara daftar program transmigrasi? Saya gagal terus.']);
     }
 
     public function test_aduan_portal_gangguan(): void
@@ -237,15 +237,6 @@ class ReplyGoldenTest extends TestCase
         Portal::query()->where('code', 'trans-tuntas')->update(['is_reachable' => false]);
         $this->model(['jenis' => 'aduan', 'portal' => 'trans-tuntas', 'ringkasan' => 'Lahan usaha diserobot perusahaan.']);
         $this->golden('aduan_portal_gangguan', ['Lahan usaha saya diserobot perusahaan sawit, mohon dibantu']);
-    }
-
-    public function test_aduan_portal_rujukan_kedua(): void
-    {
-        $this->model(['jenis' => 'aduan', 'portal' => 'trans-tuntas', 'ringkasan' => 'Lahan usaha diserobot perusahaan.']);
-        $this->golden('aduan_portal_rujukan_kedua', [
-            'Lahan usaha saya diserobot perusahaan sawit, mohon dibantu',
-            'Formulir Trans Tuntas tidak bisa dikirim, lahan saya masih diserobot',
-        ]);
     }
 
     public function test_pribadi_bersumber(): void

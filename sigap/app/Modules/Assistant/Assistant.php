@@ -7,6 +7,7 @@ use App\Models\ChatMessage;
 use App\Models\KnowledgeArticle;
 use App\Models\User;
 use App\Modules\Ai\AiException;
+use App\Modules\ContactCenter\ChatService;
 use App\Modules\ContactCenter\ServiceHours;
 use App\Modules\Knowledge\KnowledgeSearch;
 use App\Modules\Referral\PortalDirectory;
@@ -38,6 +39,7 @@ final class Assistant
         private readonly PortalDirectory $portals,
         private readonly TicketLookup $tickets,
         private readonly ServiceHours $hours,
+        private readonly ChatService $chat,
     ) {}
 
     public static function enabled(): bool
@@ -162,6 +164,13 @@ final class Assistant
             return;
         }
 
+        // Tiketnya masih berjalan: kembali ke petugas yang memegangnya, bukan sesi baru.
+        if ($conversation->hasOpenTicket()) {
+            $this->chat->resume($conversation);
+
+            return;
+        }
+
         $conversation->forceFill([
             'handled_by' => self::enabled() ? ChatConversation::HANDLED_AI : ChatConversation::HANDLED_STAFF,
             'outcome' => null,
@@ -173,6 +182,8 @@ final class Assistant
             'assigned_to' => null,
             'contact' => null,
             'data_verified_at' => null,
+            'suggested_portal' => null,
+            'close_note' => null,
             'reopened_at' => now(),
         ])->save();
     }

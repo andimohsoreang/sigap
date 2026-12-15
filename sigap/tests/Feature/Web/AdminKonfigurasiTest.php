@@ -54,7 +54,7 @@ class AdminKonfigurasiTest extends TestCase
         $this->actingAs($this->super)->get('/admin/pengaturan')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/pengaturan')
-                ->where('settings', ['ews_enabled' => true])
+                ->where('settings', ['ews_enabled' => true, 'citizen_reminder_minutes' => 15])
                 ->has('sla_dampak', 4)
                 ->where('sla_dampak.0', ['dampak' => 'Kritis', 'respons_jam' => 24, 'selesai_hari' => 3])
                 ->where('sla_dampak.3', ['dampak' => 'Rendah', 'respons_jam' => 120, 'selesai_hari' => 14]));

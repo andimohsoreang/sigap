@@ -22,6 +22,8 @@ class ReferralEvent extends Model
         'pengingat_warga' => 'Warga diingatkan lewat chat',
         'berhasil' => 'Warga berhasil',
         'gagal' => 'Ditutup tidak berhasil',
+        'isian' => 'Warga melengkapi data',
+        'ditutup' => 'Ditutup bersama tiket',
     ];
 
     protected $fillable = ['referral_id', 'user_id', 'actor', 'type', 'note'];

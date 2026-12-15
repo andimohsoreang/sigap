@@ -440,15 +440,15 @@ export const USE_CASE: UseCase[] = [
             'Chat sudah dimulai dan masih dilayani TARA (AI aktif).',
             'Dijalankan pada jam layanan dengan satu petugas layanan di Pesan Masuk yang siap meminta konfirmasi data dan menerbitkan tiket.',
             'Satu foto JPG di bawah 5 MB, satu berkas DOCX, dan satu PDF di atas 5 MB untuk uji lampiran.',
-            'Untuk G4: portal Trans Tuntas aktif di Katalog Portal.',
+            'Untuk B3: portal Trans Tuntas aktif di Katalog Portal.',
         ],
         dataContoh: [
             'Laporan: Jalan poros SP 2 Kurik rusak berat sejak dua minggu, truk hasil panen tidak bisa lewat.',
-            'Laporan lahan (G4): Lahan usaha saya di SP 2 diserobot pihak lain dan sertifikatnya belum terbit.',
+            'Laporan lahan (B3): Lahan usaha saya di SP 2 diserobot pihak lain dan sertifikatnya belum terbit.',
         ],
         dibelakang: [
             'TARA tidak menerbitkan tiket. Tiket dibuat petugas dari Pesan Masuk dengan isian yang disarankan dari ringkasan percakapan.',
-            'Saat tiket terbit, percakapan ditutup dengan hasil "Jadi tiket" dan panel kanan menampilkan nomor, kategori, prioritas, dan tahapannya.',
+            'Saat tiket terbit, percakapan tetap terbuka sampai tiketnya selesai dan panel kanan menampilkan nomor, kategori, prioritas, dan tahapannya.',
             'Foto disimpan di penyimpanan privat dan dikodekan ulang, sehingga data lokasi dan EXIF terbuang.',
             'Bila penanya punya akun, tiket tercatat atas nama akunnya.',
             'Saat tiket selesai, ajakan mengisi survei kepuasan dikirim ke percakapan ini.',
@@ -477,7 +477,7 @@ export const USE_CASE: UseCase[] = [
                 pesan: [
                     'Terima kasih. Laporan Anda saya ringkas untuk petugas agar bisa langsung ditindaklanjuti.',
                     'Anda menyatakan data sudah benar',
-                    'telah diterbitkan untuk laporan Anda. Perkembangannya dapat dipantau di halaman Lacak Tiket.',
+                    'telah diterbitkan untuk laporan Anda. Petugas mengawal laporan ini sampai selesai',
                 ],
                 ubahData: true,
             },
@@ -498,6 +498,23 @@ export const USE_CASE: UseCase[] = [
                     'Bila dikirim saat masih dilayani TARA, tampil pemberitahuan bahwa TARA tidak membaca isi lampiran.',
                 ],
                 pesan: ['Tambahkan keterangan bila perlu, lalu kirim', 'Lampiran tersimpan. TARA tidak membaca isi foto atau dokumen'],
+                ubahData: true,
+            },
+            {
+                kode: 'UC-CHAT-04-B3',
+                jenis: 'berhasil',
+                judul: 'Aduan lahan diverifikasi petugas, lalu dirujuk ke portal dengan tiket',
+                langkah: [
+                    'Pada chat baru yang masih dilayani TARA, ketik laporan lahan contoh lalu tekan "Kirim".',
+                    'Minta petugas memilih "Verifikasi & disposisi", "Dirujuk ke portal", Trans Tuntas, lalu jenis laporannya.',
+                    'Di kartu Trans Tuntas pada chat, lengkapi data yang diminta lalu tekan tombol simpan.',
+                ],
+                hasil: [
+                    'Laporan masuk ke Pesan Masuk petugas; TARA tidak merujuk sendiri.',
+                    'Chat menampilkan nomor tiket dan kartu Trans Tuntas berisi data yang harus diisi.',
+                    'Setelah data tersimpan, portal Trans Tuntas terbuka di tab baru dan tiket tetap berstatus "Diproses".',
+                ],
+                pesan: ['Lengkapi data di bawah dulu, lalu lanjut ke portalnya.', 'Data Anda sudah kami terima'],
                 ubahData: true,
             },
             {
@@ -544,24 +561,6 @@ export const USE_CASE: UseCase[] = [
                 pemulihan: ['Perkecil berkas atau pecah menjadi beberapa berkas di bawah 5 MB, lalu kirim satu per satu.'],
                 ubahData: false,
             },
-            {
-                kode: 'UC-CHAT-04-G4',
-                jenis: 'gagal',
-                judul: 'Aduan lahan dirujuk ke portal lain, tidak menjadi tiket',
-                sebab: 'keadaan',
-                langkah: ['Pada chat baru yang masih dilayani TARA, ketik laporan lahan contoh lalu tekan "Kirim".'],
-                hasil: [
-                    'TARA menjelaskan bahwa masalah ini ditangani Trans Tuntas dan menampilkan kartu portal dengan kode rujukan berawalan RJK.',
-                    'Tombol pada kartu itu adalah "Buka pengantar & langkahnya".',
-                    'Tidak ada tiket Contact Center yang dibuat. Satu rujukan tercatat dengan petugas pendamping.',
-                ],
-                pesan: ['Saya sudah menyiapkan pengantar berisi langkah, hal yang perlu disiapkan, dan ringkasan aduan Anda.'],
-                pemulihan: [
-                    'Tekan "Buka pengantar & langkahnya" dan lanjutkan dengan UC-RUJUKANWARGA-01.',
-                    'Bila menurut Anda laporan ini bukan urusan portal itu, tekan "Bicara dengan petugas".',
-                ],
-                ubahData: true,
-            },
         ],
     },
     {
@@ -577,7 +576,7 @@ export const USE_CASE: UseCase[] = [
         prasyarat: [
             'Dua peramban atau perangkat yang berbeda (mis. jendela biasa dan jendela privat), keduanya tanpa masuk akun.',
             'Di perangkat pertama: chat sudah dimulai dan sudah ada minimal satu pesan.',
-            'Untuk G4: satu akun warga contoh.',
+            'Untuk B3: satu akun warga contoh.',
         ],
         dataContoh: [
             'Kontak: 081200000000',
@@ -1065,8 +1064,8 @@ export const USE_CASE: UseCase[] = [
         durasi: '15 menit',
         halaman: '/chat',
         prasyarat: [
-            'Satu rujukan terbuka ke portal Trans Tuntas pada percakapan Anda: dibuat TARA saat Anda melaporkan masalah lahan, atau dibuat petugas layanan dari Pesan Masuk.',
-            'Kartu portal dengan tombol "Buka pengantar & langkahnya" tampil di chat.',
+            'Satu rujukan terbuka ke portal Trans Tuntas pada percakapan Anda: dibuat petugas layanan dari Pesan Masuk setelah laporan diverifikasi.',
+            'Kartu portal dengan tautan "Buka pengantar & langkahnya" tampil di chat.',
             'Untuk G3: cek otomatis terakhir terhadap portal itu gagal (lihat statusnya di Katalog Portal).',
         ],
         dataContoh: ['Kendala: Formulir di portal tidak bisa dikirim setelah semua kolom saya isi.', 'Kontak: 081200000000'],
@@ -1183,7 +1182,7 @@ export const USE_CASE: UseCase[] = [
         prasyarat: [
             'Dua rujukan terbuka beserta halaman pengantarnya (UC-RUJUKANWARGA-01): satu untuk B1, satu untuk B2.',
             'Kode bukti contoh dari portal tujuan.',
-            'Untuk G4: satu rujukan terbuka lain dan petugas pemegangnya yang siap menutupnya dari halaman Rujukan.',
+            'Untuk B3: satu rujukan terbuka lain dan petugas pemegangnya yang siap menutupnya dari halaman Rujukan.',
         ],
         dataContoh: [
             'Kode bukti: TT-2026-00123',

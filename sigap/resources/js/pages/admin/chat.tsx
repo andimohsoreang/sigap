@@ -1,20 +1,18 @@
-import { CHAT_UNREAD_EVENT, type ChatUnreadPayload } from '@/hooks/use-chat-unread';
+import { Avatar, MessageItem, WaitingCitizenBar, formatMinutes, type ThreadMessage, type WaitingCitizen } from '@/components/sigap/chat-thread';
+import { VerificationPanel, type ReferralPortal, type TicketOptions, type UnitOption } from '@/components/sigap/verifikasi-panel';
+import { useLive } from '@/hooks/use-live';
 import AdminLayout from '@/layouts/admin-layout';
 import { useFeature } from '@/lib/fitur';
-import { PROVINCE_OPTIONS } from '@/lib/provinces';
 import { cn } from '@/lib/utils';
 import { Link, router, useForm } from '@inertiajs/react';
-import { echo, echoIsConfigured } from '@laravel/echo-react';
 import {
     ArrowLeft,
     BadgeCheck,
-    BookOpen,
     Bot,
     CheckCircle2,
     ChevronUp,
     ClipboardCheck,
     Clock,
-    FileText,
     Hand,
     Inbox,
     KeyRound,
@@ -27,12 +25,11 @@ import {
     Ticket,
     UserPlus,
     UserRound,
-    Waypoints,
     type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
-type Tab = 'menunggu' | 'dibalas' | 'ai' | 'selesai' | 'semua';
+type Tab = 'menunggu' | 'dibalas' | 'tiket' | 'ai' | 'selesai' | 'semua';
 
 interface Conversation {
     id: number;
@@ -50,40 +47,9 @@ interface Conversation {
     referensi?: string | null;
     butuh_dihubungi?: boolean;
     petugas?: string | null;
-}
-
-interface Message {
-    id: number;
-    body: string;
-    sender_type: string;
-    penulis: string;
-    pada: string | null;
-    dibaca?: boolean;
-    jenis?: string | null;
-    sumber?: {
-        no?: number;
-        jenis?: 'artikel' | 'kutipan';
-        id?: number;
-        kutipan_id?: number;
-        judul: string;
-        label: string | null;
-        url?: string | null;
-        kutipan?: string;
-    }[];
-    beda_sumber?: boolean;
-    kebijakan?: boolean;
-    nilai?: number | null;
-    lampiran?: { nama: string; mime: string; ukuran: number; gambar: boolean; url: string } | null;
-    konfirmasi?: {
-        id: number;
-        pengantar: string;
-        data: { label: string; nilai: string }[];
-        status: 'menunggu' | 'benar' | 'ubah';
-        koreksi: string | null;
-        perbaikan?: { label: string; lama: string | null; baru: string }[];
-    } | null;
-    /** Kartu kepuasan chat: jawaban warga, null = belum dijawab. */
-    kepuasan?: { nilai: number | null; label: string | null } | null;
+    /** Nomor tiket yang masih berjalan. */
+    tiket?: string | null;
+    tunggu_warga?: WaitingCitizen | null;
 }
 
 interface Active {
@@ -106,11 +72,26 @@ interface Active {
     milik_saya?: boolean;
     hasil?: string | null;
     ditutup_at?: string | null;
-    tiket?: { nomor: string; url: string } | null;
+    catatan_tutup?: string | null;
+    tiket?: {
+        nomor: string;
+        url: string;
+        status: string | null;
+        status_label: string | null;
+        /** Tiket masih terbuka: percakapan dikawal sampai tiketnya selesai. */
+        berjalan: boolean;
+        unit: string | null;
+        petugas: string | null;
+        boleh_tutup: boolean;
+        boleh_buka: boolean;
+    } | null;
+    /** Portal yang disarankan asisten; keputusan di petugas. */
+    portal_saran?: string | null;
+    tunggu_warga?: WaitingCitizen | null;
     rujukan?: { kode: string; portal: string | null; status: string; url: string }[];
     akun?: AccountInfo | null;
     data_diverifikasi_at?: string | null;
-    messages: Message[];
+    messages: ThreadMessage[];
 }
 
 /** Akun warga yang didaftarkan / dipulihkan petugas dari percakapan ini. */
@@ -122,15 +103,6 @@ interface AccountInfo {
     status: 'aktif' | 'menunggu' | 'kedaluwarsa';
     didaftarkan_oleh: string | null;
     berlaku_sampai: string | null;
-}
-
-interface ReferralPortal {
-    kode: string;
-    nama: string;
-    kegunaan: string;
-    url: string;
-    /** Hasil cek terakhir; hanya keterangan, portal tetap dapat dipilih. */
-    tersedia: boolean | null;
 }
 
 interface Props {
@@ -147,44 +119,19 @@ interface Props {
     /** Portal tujuan rujukan yang dilacak sampai warga berhasil. */
     portal_rujukan?: ReferralPortal[];
     ticket_options?: TicketOptions;
-}
-
-interface TicketOptions {
-    kategori: { id: number; name: string }[];
-    dampak: { value: string; label: string; hari: number }[];
-}
-
-interface TicketSuggestion {
-    judul: string;
-    uraian: string;
-    category_id: number | null;
-    impact: string;
-    alasan: string | null;
-    sumber: 'ai' | 'kata_kunci';
-    nama: string;
-    telepon: string;
-    /** Dari kartu Kenalan warga. */
-    provinsi: string | null;
-    lokasi: string | null;
+    unit_options?: UnitOption[];
+    pengingat_teks?: string;
 }
 
 /** `pendek`: label di deretan tab antrean yang sempit; label lengkap tetap untuk pembaca layar dan tooltip. */
 const TABS: { value: Tab; label: string; pendek: string; icon: LucideIcon; hint: string }[] = [
     { value: 'menunggu', label: 'Menunggu dibalas', pendek: 'Menunggu', icon: Clock, hint: 'Pesan terakhir warga belum dibalas petugas.' },
     { value: 'dibalas', label: 'Sedang dibalas', pendek: 'Dibalas', icon: MessagesSquare, hint: 'Sudah dibalas petugas, menunggu jawaban warga.' },
+    { value: 'tiket', label: 'Tiket berjalan', pendek: 'Tiket', icon: Ticket, hint: 'Sudah jadi tiket dan dikawal sampai selesai.' },
     { value: 'ai', label: 'Dijawab AI', pendek: 'AI', icon: Bot, hint: 'Sedang dijawab asisten. Ambil bila perlu campur tangan.' },
     { value: 'selesai', label: 'Selesai', pendek: 'Selesai', icon: CheckCircle2, hint: 'Ditutup dengan hasil: terjawab, tiket, atau dirujuk.' },
     { value: 'semua', label: 'Semua', pendek: 'Semua', icon: Inbox, hint: 'Seluruh percakapan, terbaru di atas.' },
 ];
-
-/** Muat ulang daftar (dan utas aktif) tanpa kehilangan posisi gulir. */
-function refresh(includeActive: boolean) {
-    router.reload({
-        only: includeActive
-            ? ['active', 'conversations', 'chat_unread', 'chat_waiting', 'tab_counts']
-            : ['conversations', 'chat_unread', 'chat_waiting', 'tab_counts'],
-    });
-}
 
 export default function Chat({
     conversations,
@@ -196,16 +143,18 @@ export default function Chat({
     kpi,
     portal_rujukan: referralPortals = [],
     ticket_options: ticketOptions,
+    unit_options: unitOptions = [],
+    pengingat_teks: nudgeText = '',
 }: Props) {
+    // Pesan, daftar, dan jumlah per tab masuk sendiri.
+    useLive({ topics: ['chat', 'tiket', 'rujukan'], only: ['active', 'conversations', 'tab_counts', 'kpi'] });
+
     const [search, setSearch] = useState(cari);
     // Konfirmasi sebelum mengambil alih percakapan yang dipegang petugas lain.
     const [confirmTake, setConfirmTake] = useState(false);
     // Panel aksi yang sedang terbuka di bawah tombol hasil (satu per waktu).
-    const [panel, setPanel] = useState<'tiket' | 'rujuk' | null>(null);
+    const [panelOpen, setPanelOpen] = useState(false);
     const [accountMode, setAccountMode] = useState<AccountMode>(null);
-    const referOpen = panel === 'rujuk';
-    const setReferOpen = (open: boolean | ((v: boolean) => boolean)) =>
-        setPanel((p) => ((typeof open === 'function' ? open(p === 'rujuk') : open) ? 'rujuk' : null));
     // Detail konteks terbuka di layar lebar; di HP ditutup agar pesan langsung terlihat.
     const [detailsOpen, setDetailsOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth >= 1024));
     // Di layar kecil daftar dan percakapan tampil bergantian.
@@ -234,11 +183,6 @@ export default function Chat({
         return () => window.clearTimeout(t);
     }, [search, cari, tab, activeId]);
     const closed = Boolean(active?.ditutup_at);
-    const pending = useRef(false);
-    const refreshWhenVisible = (includeActive: boolean) => {
-        if (document.visibilityState === 'visible') refresh(includeActive);
-        else pending.current = true;
-    };
 
     // Pastikan URL memuat ?conversation=… agar reload berikutnya tetap di utas yang sama.
     // Cukup ganti URL di sisi klien. Saat muat pertama router Inertia belum menulis
@@ -266,41 +210,13 @@ export default function Chat({
     useEffect(() => {
         setAccountMode(null);
         setConfirmTake(false);
+        setPanelOpen(false);
     }, [activeId]);
 
     // Gulir ke pesan terbaru saat utas berganti atau pesan bertambah.
     useEffect(() => {
         bottomRef.current?.scrollIntoView({ block: 'end' });
     }, [activeId, active?.messages.length]);
-
-    // Pesan baru di utas aktif via kanal chat.{id}.
-    useEffect(() => {
-        const instance = echoInstance();
-        if (!instance || !activeId) return;
-        const channel = instance.private(`chat.${activeId}`);
-        channel.listen('.chat.message', () => refreshWhenVisible(true));
-        return () => instance.leave(`chat.${activeId}`);
-    }, [activeId]);
-
-    // Pesan masuk di percakapan mana pun (event dari layout, kanal admin.chat).
-    useEffect(() => {
-        const onUnread = (e: Event) => {
-            const detail = (e as CustomEvent<ChatUnreadPayload>).detail;
-            refreshWhenVisible(detail?.conversation_id === activeId);
-        };
-        const onVisible = () => {
-            if (pending.current && document.visibilityState === 'visible') {
-                pending.current = false;
-                refresh(true);
-            }
-        };
-        window.addEventListener(CHAT_UNREAD_EVENT, onUnread);
-        document.addEventListener('visibilitychange', onVisible);
-        return () => {
-            window.removeEventListener(CHAT_UNREAD_EVENT, onUnread);
-            document.removeEventListener('visibilitychange', onVisible);
-        };
-    }, [activeId]);
 
     const open = (id: number) => {
         setMobileThread(true);
@@ -328,8 +244,8 @@ export default function Chat({
             { preserveScroll: true, onFinish: () => setConfirmTake(false) },
         );
     const close = (hasil: string) => active && router.post(`/admin/chat/${active.id}/tutup`, { hasil }, { preserveScroll: true });
-    const refer = (portal: string) =>
-        active && router.post(`/admin/chat/${active.id}/rujuk`, { portal }, { preserveScroll: true, onSuccess: () => setReferOpen(false) });
+    const running = active?.tiket?.berjalan ? active.tiket : null;
+    const canDispose = can('disposisi', 'kelola');
 
     return (
         <AdminLayout
@@ -364,7 +280,7 @@ export default function Chat({
                         {tabCounts && (
                             <div
                                 data-tour="pesan.tabs"
-                                className="flex gap-1 rounded-lg bg-gray-100 p-1"
+                                className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1"
                                 role="tablist"
                                 aria-label="Status percakapan"
                             >
@@ -444,8 +360,10 @@ export default function Chat({
                                             <span className="mt-0.5 line-clamp-2 text-sm text-gray-600">{c.cuplikan ?? c.subjek ?? '—'}</span>
                                             <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                                                 {c.mode === 'ai' && !c.hasil && <Tag tone="violet">Dijawab AI</Tag>}
-                                                {c.alasan && !c.hasil && <Tag tone="amber">{c.alasan}</Tag>}
+                                                {c.alasan && !c.hasil && !c.tiket && <Tag tone="amber">{c.alasan}</Tag>}
                                                 {c.butuh_dihubungi && <Tag tone="sky">Minta dihubungi</Tag>}
+                                                {c.tiket && <Tag tone="sky">{c.tiket}</Tag>}
+                                                {c.tunggu_warga?.lewat && <WaitingTag waiting={c.tunggu_warga} />}
                                                 {c.hasil && <Tag tone="green">{c.hasil}</Tag>}
                                                 {c.petugas && <span className="text-xs text-gray-500">Ditangani: {c.petugas}</span>}
                                                 {c.unread > 0 && (
@@ -475,8 +393,13 @@ export default function Chat({
                     ) : (
                         <>
                             {/* Kartu konteks: di layar lebar dibatasi setengah tinggi panel dan bisa digulir,
-                                supaya utas pesan dan kolom balasan tetap di dalam panel. */}
-                            <div className="shrink-0 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] lg:max-h-[50%] lg:overflow-y-auto">
+                                supaya utas pesan dan kolom balasan tetap di dalam panel. Lebih tinggi saat isian tiket terbuka. */}
+                            <div
+                                className={cn(
+                                    'shrink-0 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] lg:overflow-y-auto',
+                                    panelOpen ? 'lg:max-h-[72%]' : 'lg:max-h-[50%]',
+                                )}
+                            >
                                 <div data-tour="pesan.kepala" className="flex items-center gap-3 p-4">
                                     <button
                                         type="button"
@@ -567,7 +490,10 @@ export default function Chat({
                                             className="flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
                                         >
                                             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                            Ditutup: <b>{active.hasil}</b>
+                                            <span>
+                                                Ditutup: <b>{active.hasil}</b>
+                                                {active.catatan_tutup && <span className="mt-0.5 block">Catatan: {active.catatan_tutup}</span>}
+                                            </span>
                                             {active.tiket && (
                                                 <Link href={active.tiket.url} className="text-primary ml-auto font-semibold hover:underline">
                                                     Buka {active.tiket.nomor}
@@ -579,92 +505,58 @@ export default function Chat({
                                             Anda hanya dapat membaca percakapan. Membalas dan menindaklanjuti butuh akses Kelola dari Super Admin.
                                         </p>
                                     ) : (
-                                        <div className="grid grid-cols-2 gap-2 2xl:grid-cols-4">
-                                            {canIssue &&
-                                                (ticketOptions ? (
-                                                    <ActionButton
-                                                        data-tour="pesan.aksi-tiket"
-                                                        icon={Ticket}
-                                                        onClick={() => setPanel((p) => (p === 'tiket' ? null : 'tiket'))}
-                                                        primary
-                                                    >
-                                                        Terbitkan tiket
-                                                    </ActionButton>
-                                                ) : (
-                                                    <ActionButton
-                                                        data-tour="pesan.aksi-tiket"
-                                                        icon={Ticket}
-                                                        href={`/admin/input-manual?percakapan=${active.id}`}
-                                                        primary
-                                                    >
-                                                        Terbitkan tiket
-                                                    </ActionButton>
-                                                ))}
-                                            <ActionButton
-                                                data-tour="pesan.aksi-terjawab"
-                                                icon={CheckCircle2}
-                                                onClick={() => close('terjawab_petugas')}
-                                            >
-                                                Sudah terjawab
-                                            </ActionButton>
-                                            {referralPortals.length > 0 ? (
-                                                <ActionButton data-tour="pesan.aksi-rujuk" icon={Waypoints} onClick={() => setReferOpen((v) => !v)}>
-                                                    Rujuk ke portal
-                                                </ActionButton>
+                                        <>
+                                            {running ? (
+                                                <TicketStrip ticket={running} />
                                             ) : (
-                                                <ActionButton icon={SendHorizontal} onClick={() => close('lapor')}>
-                                                    Rujuk ke LAPOR!
-                                                </ActionButton>
-                                            )}
-                                            <ActionButton data-tour="pesan.aksi-inspektorat" icon={ShieldAlert} onClick={() => close('wbs')}>
-                                                Rujuk ke Inspektorat
-                                            </ActionButton>
-                                        </div>
-                                    )}
-                                    {canAct && canIssue && !closed && panel === 'tiket' && ticketOptions && (
-                                        <TicketPanel
-                                            key={active.id}
-                                            conversationId={active.id}
-                                            options={ticketOptions}
-                                            onCancel={() => setPanel(null)}
-                                        />
-                                    )}
-                                    {canAct && !closed && referOpen && (
-                                        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                                            <p className="mb-2 text-xs text-gray-600">
-                                                Warga menerima pengantar berisi langkah dan ringkasan. Anda menjadi penanggung jawab sampai warga
-                                                mengirim bukti dari portal tujuan.
-                                            </p>
-                                            <div className="grid gap-2 sm:grid-cols-2">
-                                                {referralPortals.map((p) => (
-                                                    <button
-                                                        key={p.kode}
-                                                        type="button"
-                                                        onClick={() => refer(p.kode)}
-                                                        className="hover:border-primary rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] p-3 text-left"
+                                                <div className="grid grid-cols-2 gap-2 2xl:grid-cols-3">
+                                                    {canIssue && (
+                                                        <ActionButton
+                                                            data-tour="pesan.aksi-tiket"
+                                                            icon={ClipboardCheck}
+                                                            onClick={() => setPanelOpen((v) => !v)}
+                                                            expanded={panelOpen}
+                                                            primary
+                                                            className="col-span-2 2xl:col-span-1"
+                                                        >
+                                                            Verifikasi & disposisi
+                                                        </ActionButton>
+                                                    )}
+                                                    <ActionButton
+                                                        data-tour="pesan.aksi-terjawab"
+                                                        icon={CheckCircle2}
+                                                        onClick={() => close('terjawab_petugas')}
                                                     >
-                                                        <span className="text-primary block text-sm font-semibold">{p.nama}</span>
-                                                        <span className="line-clamp-2 text-xs text-gray-600">{p.kegunaan}</span>
-                                                        <span className="mt-1 block truncate text-xs text-gray-500">{p.url}</span>
-                                                        {p.tersedia === false && (
-                                                            <span className="mt-0.5 block text-[11px] text-gray-500">
-                                                                Status: tidak terjangkau saat dicek
-                                                            </span>
-                                                        )}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                    {canAct && !closed && (
-                                        <button
-                                            type="button"
-                                            data-tour="pesan.aksi-tidak-selesai"
-                                            onClick={() => close('tidak_selesai')}
-                                            className="text-xs text-gray-500 underline-offset-2 hover:text-gray-800 hover:underline"
-                                        >
-                                            Tandai tidak selesai (warga tidak membalas)
-                                        </button>
+                                                        Sudah terjawab
+                                                    </ActionButton>
+                                                    <ActionButton data-tour="pesan.aksi-inspektorat" icon={ShieldAlert} onClick={() => close('wbs')}>
+                                                        Rujuk ke Inspektorat
+                                                    </ActionButton>
+                                                </div>
+                                            )}
+                                            {canIssue && !running && panelOpen && ticketOptions && (
+                                                <VerificationPanel
+                                                    key={active.id}
+                                                    conversationId={active.id}
+                                                    options={ticketOptions}
+                                                    portals={referralPortals}
+                                                    suggestedPortal={active.portal_saran ?? null}
+                                                    units={unitOptions}
+                                                    canDispose={canDispose}
+                                                    onCancel={() => setPanelOpen(false)}
+                                                />
+                                            )}
+                                            {active.tunggu_warga && (
+                                                <WaitingCitizenBar
+                                                    key={`t-${active.id}`}
+                                                    conversationId={active.id}
+                                                    waiting={active.tunggu_warga}
+                                                    nudgeText={nudgeText}
+                                                    canClose={running === null || running.boleh_tutup}
+                                                    ticket={running?.nomor}
+                                                />
+                                            )}
+                                        </>
                                     )}
                                 </div>
 
@@ -789,7 +681,7 @@ export default function Chat({
                             </div>
 
                             {/* Kolom tulis */}
-                            {closed ? (
+                            {closed && !(running && canAct) ? (
                                 <p className="shrink-0 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] px-4 py-3 text-center text-sm text-gray-600">
                                     Percakapan ditutup. Akan terbuka lagi bila warga menulis pesan baru.
                                 </p>
@@ -828,206 +720,6 @@ export default function Chat({
                 </section>
             </div>
         </AdminLayout>
-    );
-}
-
-/**
- * Terbitkan tiket tanpa meninggalkan Kotak Masuk. Isian disarankan asisten
- * (kategori, dampak, judul, uraian; provinsi & lokasi dari kartu Kenalan warga); petugas memeriksa lalu
- * menerbitkan. Nomor tiket otomatis dikirim ke chat warga.
- */
-function TicketPanel({ conversationId, options, onCancel }: { conversationId: number; options: TicketOptions; onCancel: () => void }) {
-    const [loading, setLoading] = useState(true);
-    const [suggestion, setSuggestion] = useState<TicketSuggestion | null>(null);
-    const [showText, setShowText] = useState(false);
-    const form = useForm({
-        sumber_laporan: 'live_chat',
-        percakapan_id: conversationId,
-        nama: '',
-        telepon: '',
-        judul: '',
-        uraian: '',
-        provinsi: '',
-        lokasi: '',
-        category_id: '',
-        impact: 'sedang',
-    });
-
-    useEffect(() => {
-        let alive = true;
-        fetch(`/admin/chat/${conversationId}/saran-tiket`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-            .then((r) => (r.ok ? (r.json() as Promise<TicketSuggestion>) : null))
-            .then((s) => {
-                if (!alive || !s) return;
-                setSuggestion(s);
-                form.setData((d) => ({
-                    ...d,
-                    nama: s.nama,
-                    telepon: s.telepon,
-                    judul: s.judul,
-                    uraian: s.uraian,
-                    provinsi: s.provinsi ?? '',
-                    lokasi: s.lokasi ?? '',
-                    category_id: s.category_id ? String(s.category_id) : '',
-                    impact: s.impact,
-                }));
-            })
-            .finally(() => alive && setLoading(false));
-        return () => {
-            alive = false;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [conversationId]);
-
-    const submit = (e: FormEvent) => {
-        e.preventDefault();
-        form.post('/admin/input-manual', { preserveScroll: true, onSuccess: onCancel });
-    };
-
-    const suggested = (field: 'category_id', id: string) =>
-        suggestion && id !== '' && String(suggestion[field] ?? '') === id ? (
-            <span className="ml-1.5 rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-800">Saran</span>
-        ) : null;
-    const selectClass = 'focus:border-primary h-10 w-full rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] px-3 text-sm outline-none';
-
-    if (loading) {
-        return <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">Asisten menyiapkan isian tiket…</div>;
-    }
-
-    return (
-        <form onSubmit={submit} className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
-            <p className="text-sm text-gray-700">
-                Periksa isian di bawah, lalu terbitkan. Nomor tiket otomatis dikirim ke chat warga.
-                {suggestion?.alasan && <span className="mt-1 block text-xs text-gray-500">Alasan saran: {suggestion.alasan}</span>}
-            </p>
-
-            <div>
-                <label htmlFor="tiket-judul" className="mb-1 block text-xs font-semibold text-gray-700">
-                    Judul
-                </label>
-                <input id="tiket-judul" value={form.data.judul} onChange={(e) => form.setData('judul', e.target.value)} className={selectClass} />
-                {form.errors.judul && <p className="mt-1 text-xs font-semibold text-rose-600">{form.errors.judul}</p>}
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                    <label htmlFor="tiket-provinsi" className="mb-1 flex items-center text-xs font-semibold text-gray-700">
-                        Provinsi asal
-                        {suggestion?.provinsi && form.data.provinsi === suggestion.provinsi && (
-                            <span className="ml-1.5 rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-800">Dari warga</span>
-                        )}
-                    </label>
-                    <select
-                        id="tiket-provinsi"
-                        value={form.data.provinsi}
-                        onChange={(e) => form.setData('provinsi', e.target.value)}
-                        className={cn(selectClass, form.data.provinsi === '' && 'border-amber-400')}
-                    >
-                        <option value="">Pilih provinsi…</option>
-                        {PROVINCE_OPTIONS.map((p) => (
-                            <option key={p} value={p}>
-                                {p}
-                            </option>
-                        ))}
-                    </select>
-                    {form.errors.provinsi && <p className="mt-1 text-xs font-semibold text-rose-600">{form.errors.provinsi}</p>}
-                    <input
-                        aria-label="Kabupaten / kawasan / desa"
-                        value={form.data.lokasi}
-                        onChange={(e) => form.setData('lokasi', e.target.value)}
-                        maxLength={150}
-                        placeholder="Kabupaten / kawasan / desa (opsional)"
-                        className={cn(selectClass, 'mt-2')}
-                    />
-                </div>
-                <div>
-                    <label htmlFor="tiket-kategori" className="mb-1 flex items-center text-xs font-semibold text-gray-700">
-                        Kategori {suggested('category_id', form.data.category_id)}
-                    </label>
-                    <select
-                        id="tiket-kategori"
-                        value={form.data.category_id}
-                        onChange={(e) => form.setData('category_id', e.target.value)}
-                        className={cn(selectClass, form.data.category_id === '' && 'border-amber-400')}
-                    >
-                        <option value="">Pilih kategori…</option>
-                        {options.kategori.map((k) => (
-                            <option key={k.id} value={k.id}>
-                                {k.name}
-                            </option>
-                        ))}
-                    </select>
-                    {form.errors.category_id && <p className="mt-1 text-xs font-semibold text-rose-600">{form.errors.category_id}</p>}
-                </div>
-            </div>
-
-            <fieldset>
-                <legend className="mb-1 flex items-center text-xs font-semibold text-gray-700">
-                    Dampak{' '}
-                    {suggestion && form.data.impact === suggestion.impact && (
-                        <span className="ml-1.5 rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-800">Saran</span>
-                    )}
-                </legend>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {options.dampak.map((d) => (
-                        <button
-                            key={d.value}
-                            type="button"
-                            aria-pressed={form.data.impact === d.value}
-                            onClick={() => form.setData('impact', d.value)}
-                            className={cn(
-                                'rounded-lg border px-2 py-1.5 text-left text-sm',
-                                form.data.impact === d.value
-                                    ? 'border-primary bg-primary/5 text-primary'
-                                    : 'border-gray-300 bg-[var(--acd-surface,#fff)] text-gray-700 hover:border-gray-400',
-                            )}
-                        >
-                            <span className="block font-medium">{d.label}</span>
-                            <span className="text-xs text-gray-500">selesai {d.hari} hari kerja</span>
-                        </button>
-                    ))}
-                </div>
-            </fieldset>
-
-            <div>
-                <button
-                    type="button"
-                    onClick={() => setShowText((v) => !v)}
-                    aria-expanded={showText}
-                    className="text-primary text-xs font-medium hover:underline"
-                >
-                    {showText ? 'Sembunyikan uraian' : 'Lihat / ubah uraian'}
-                </button>
-                {showText && (
-                    <textarea
-                        aria-label="Uraian"
-                        rows={6}
-                        value={form.data.uraian}
-                        onChange={(e) => form.setData('uraian', e.target.value)}
-                        className="focus:border-primary mt-2 w-full rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] px-3 py-2 text-sm outline-none"
-                    />
-                )}
-                {form.errors.uraian && <p className="mt-1 text-xs font-semibold text-rose-600">{form.errors.uraian}</p>}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link href={`/admin/input-manual?percakapan=${conversationId}`} className="text-xs text-gray-500 hover:text-gray-800 hover:underline">
-                    Perlu lampiran atau NIK? Buka formulir lengkap
-                </Link>
-                <div className="flex gap-2">
-                    <button type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-100">
-                        Batal
-                    </button>
-                    <button
-                        type="submit"
-                        disabled={form.processing || form.data.provinsi === '' || form.data.category_id === '' || form.data.judul.trim() === ''}
-                        className="bg-primary hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-                    >
-                        <Ticket className="h-4 w-4" aria-hidden="true" /> Terbitkan tiket
-                    </button>
-                </div>
-            </div>
-        </form>
     );
 }
 
@@ -1429,162 +1121,6 @@ function DataConfirmStrip({ conversationId, defaultName, verifiedAt }: { convers
     );
 }
 
-function MessageItem({ message: m, participant, initial }: { message: Message; participant: string; initial: string }) {
-    if (m.sender_type === 'system') {
-        return (
-            <li className="flex justify-center">
-                <span className="rounded-lg bg-amber-50 px-3 py-1.5 text-center text-xs text-amber-900">
-                    {m.body}
-                    {m.kepuasan && (
-                        <span className="mt-0.5 block font-semibold">
-                            {m.kepuasan.label ? `Warga menjawab: ${m.kepuasan.label} (${m.kepuasan.nilai}/4)` : 'Belum dijawab warga.'}
-                        </span>
-                    )}
-                </span>
-            </li>
-        );
-    }
-
-    const fromStaff = m.sender_type === 'admin';
-    const fromAi = m.sender_type === 'ai';
-    const name = fromStaff || fromAi ? m.penulis : participant;
-
-    return (
-        <li className="flex gap-3">
-            {fromAi ? (
-                <span className="border-primary/20 text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-[var(--acd-surface,#fff)]">
-                    <Bot className="h-5 w-5" aria-hidden="true" />
-                </span>
-            ) : (
-                <Avatar label={fromStaff ? (m.penulis.charAt(0) || 'P').toUpperCase() : initial} tone={fromStaff ? 'staff' : 'person'} />
-            )}
-            <div className="min-w-0 flex-1">
-                <p className="mb-1.5 flex items-baseline gap-2 text-sm">
-                    <span className="font-semibold text-gray-900">{name}</span>
-                    {fromStaff && <span className="text-xs text-gray-500">Petugas</span>}
-                    <span className="text-xs text-gray-500">{formatTime(m.pada)}</span>
-                </p>
-                <div
-                    className={cn(
-                        'rounded-xl px-4 py-3 text-[15px] leading-relaxed break-words whitespace-pre-wrap',
-                        fromStaff ? 'bg-primary text-white' : 'border border-gray-200 bg-[var(--acd-surface,#fff)] text-gray-800',
-                        fromAi && 'bg-gray-50',
-                    )}
-                >
-                    {m.konfirmasi ? (
-                        <span className="block whitespace-normal">
-                            <span className="block">{m.konfirmasi.pengantar}</span>
-                            <span className="mt-2 grid gap-1 rounded-lg bg-[var(--acd-surface,#fff)]/10 p-2.5 text-sm">
-                                {m.konfirmasi.data.map((d) => {
-                                    const baru = m.konfirmasi?.perbaikan?.find((p) => p.label === d.label)?.baru;
-                                    return (
-                                        <span key={d.label}>
-                                            <span className="opacity-75">{d.label}:</span>{' '}
-                                            {baru ? (
-                                                <>
-                                                    <s className="opacity-60">{d.nilai}</s> → <b>{baru}</b>
-                                                </>
-                                            ) : (
-                                                d.nilai
-                                            )}
-                                        </span>
-                                    );
-                                })}
-                                {m.konfirmasi.perbaikan
-                                    ?.filter((p) => !m.konfirmasi?.data.some((d) => d.label === p.label))
-                                    .map((p) => (
-                                        <span key={p.label}>
-                                            <span className="opacity-75">{p.label}:</span> <b>{p.baru}</b>
-                                        </span>
-                                    ))}
-                            </span>
-                            <span
-                                className={cn(
-                                    'mt-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                                    m.konfirmasi.status === 'benar'
-                                        ? 'bg-emerald-100 text-emerald-800'
-                                        : m.konfirmasi.status === 'ubah'
-                                          ? 'bg-amber-100 text-amber-900'
-                                          : 'bg-[var(--acd-surface,#fff)]/20 text-white',
-                                )}
-                            >
-                                {m.konfirmasi.status === 'benar'
-                                    ? 'Dikonfirmasi warga'
-                                    : m.konfirmasi.status === 'ubah'
-                                      ? 'Warga minta perbaikan'
-                                      : 'Menunggu jawaban warga'}
-                            </span>
-                        </span>
-                    ) : (
-                        !(m.lampiran && m.body.startsWith('📎')) && m.body
-                    )}
-                    {m.lampiran &&
-                        (m.lampiran.gambar ? (
-                            <a href={m.lampiran.url} target="_blank" rel="noopener noreferrer" className="mt-2 block overflow-hidden rounded-lg">
-                                <img
-                                    src={m.lampiran.url}
-                                    alt={`Lampiran: ${m.lampiran.nama}`}
-                                    loading="lazy"
-                                    className="max-h-64 max-w-xs object-cover"
-                                />
-                            </a>
-                        ) : (
-                            <a
-                                href={m.lampiran.url}
-                                className="mt-2 flex w-fit items-center gap-2.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 hover:bg-gray-100"
-                            >
-                                <FileText className="h-5 w-5 text-gray-600" aria-hidden="true" />
-                                <span>
-                                    <span className="block font-medium">{m.lampiran.nama}</span>
-                                    <span className="block text-xs text-gray-500">
-                                        {Math.max(1, Math.round(m.lampiran.ukuran / 1024))} KB · unduh
-                                    </span>
-                                </span>
-                            </a>
-                        ))}
-                    {m.beda_sumber && (
-                        <span className="mt-3 block rounded-md bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-900">
-                            Sumber resmi berbeda: semua versi ditampilkan ke warga. Pastikan ketentuan yang berlaku.
-                        </span>
-                    )}
-                    {m.kebijakan && (
-                        <span className="mt-3 block rounded-md bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-900">
-                            Pertanyaan kebijakan: warga diarahkan ke PPID untuk pernyataan resmi atau data kinerja.
-                        </span>
-                    )}
-                    {(m.sumber?.length ?? 0) > 0 && (
-                        <span className="mt-3 flex flex-col gap-1 border-t border-gray-200 pt-2.5 text-xs text-gray-600">
-                            {m.sumber!.map((s, i) => (
-                                <span key={`${s.jenis ?? 'artikel'}-${s.id ?? s.kutipan_id ?? i}`} className="flex flex-col gap-0.5">
-                                    <span className="flex items-center gap-1.5">
-                                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />[{s.no ?? i + 1}]{' '}
-                                        {s.url ? (
-                                            <a href={s.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                                                {s.jenis === 'kutipan' ? s.judul : (s.label ?? s.judul)}
-                                            </a>
-                                        ) : s.jenis === 'kutipan' ? (
-                                            s.judul
-                                        ) : (
-                                            (s.label ?? s.judul)
-                                        )}
-                                        <span className="rounded bg-gray-100 px-1.5 text-[10px] font-semibold text-gray-600">
-                                            {s.jenis === 'kutipan' ? 'kutipan langsung' : 'artikel'}
-                                        </span>
-                                    </span>
-                                    {s.jenis === 'kutipan' && s.label && <span className="pl-5 text-[11px] text-gray-500">{s.label}</span>}
-                                </span>
-                            ))}
-                        </span>
-                    )}
-                </div>
-                {fromAi && m.nilai ? (
-                    <p className="mt-1.5 text-xs text-gray-500">Warga menilai: {m.nilai > 0 ? 'membantu' : 'tidak membantu'}</p>
-                ) : null}
-            </div>
-        </li>
-    );
-}
-
 function EmptyState({
     counts,
     tabs,
@@ -1630,12 +1166,43 @@ function handlerLabel(active: Active, closed: boolean): string {
     return active.mode === 'ai' ? 'Ditangani: asisten AI' : 'Belum ada petugas yang menangani';
 }
 
+/** Tiket dari percakapan ini yang masih berjalan. */
+function TicketStrip({ ticket: t }: { ticket: NonNullable<Active['tiket']> }) {
+    return (
+        <div
+            data-tour="pesan.tiket-berjalan"
+            className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950"
+        >
+            <Ticket className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <p className="min-w-0 flex-1">
+                <b className="font-mono">{t.nomor}</b> · {t.status_label}
+                <span className="block text-xs text-sky-900">
+                    {t.unit ? `Unit: ${t.unit}` : 'Belum didisposisikan ke unit'} ·{' '}
+                    {t.petugas ? `Petugas: ${t.petugas}` : 'belum diterima petugas unit'}. Percakapan ditutup otomatis saat tiket selesai.
+                </span>
+            </p>
+            {t.boleh_buka && (
+                <Link href={t.url} className="text-primary font-semibold hover:underline">
+                    Buka tiket
+                </Link>
+            )}
+        </div>
+    );
+}
+
+function WaitingTag({ waiting }: { waiting: WaitingCitizen }) {
+    const minutes = Math.max(0, Math.floor((Date.now() - new Date(waiting.sejak).getTime()) / 60000));
+    return <Tag tone="amber">Menunggu warga · {formatMinutes(minutes)}</Tag>;
+}
+
 function ActionButton({
     icon: Icon,
     children,
     onClick,
     href,
     primary = false,
+    expanded,
+    className: extra,
     'data-tour': tur,
 }: {
     icon: LucideIcon;
@@ -1643,6 +1210,8 @@ function ActionButton({
     onClick?: () => void;
     href?: string;
     primary?: boolean;
+    expanded?: boolean;
+    className?: string;
     /** Penanda tur interaktif; diteruskan ke elemen tombol. */
     'data-tour'?: string;
 }) {
@@ -1651,6 +1220,7 @@ function ActionButton({
         primary
             ? 'bg-primary border-primary hover:bg-primary/90 text-white'
             : 'hover:border-primary hover:text-primary border-gray-300 bg-[var(--acd-surface,#fff)] text-gray-800',
+        extra,
     );
     const content = (
         <>
@@ -1663,7 +1233,7 @@ function ActionButton({
             {content}
         </Link>
     ) : (
-        <button type="button" onClick={onClick} className={className} data-tour={tur}>
+        <button type="button" onClick={onClick} aria-expanded={expanded} className={className} data-tour={tur}>
             {content}
         </button>
     );
@@ -1675,22 +1245,6 @@ function Kpi({ label, value }: { label: string; value: string }) {
             <p className="text-xs text-gray-600 sm:text-sm">{label}</p>
             <p className="text-lg font-semibold text-gray-900 tabular-nums sm:text-xl">{value}</p>
         </div>
-    );
-}
-
-function Avatar({ label, tone }: { label: string; tone: 'person' | 'staff' | 'ai' }) {
-    return (
-        <span
-            className={cn(
-                'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
-                tone === 'staff' && 'bg-primary text-white',
-                tone === 'person' && 'bg-brand-soft text-primary',
-                tone === 'ai' && 'bg-violet-100 text-violet-800',
-            )}
-            aria-hidden="true"
-        >
-            {label}
-        </span>
     );
 }
 
@@ -1715,22 +1269,7 @@ function formatRelative(value: string | null | undefined): string {
     return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
 }
 
-function formatTime(value: string | null): string {
-    if (!value) return '';
-    const d = new Date(value);
-    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-}
-
 function formatDateTime(value: string): string {
     const d = new Date(value);
     return Number.isNaN(d.getTime()) ? value : d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-}
-
-/** Ambil instance Echo global bila broadcasting sudah dikonfigurasi. */
-function echoInstance() {
-    try {
-        return echoIsConfigured() ? echo() : null;
-    } catch {
-        return null;
-    }
 }

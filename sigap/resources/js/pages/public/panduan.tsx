@@ -341,11 +341,13 @@ const FITUR_ADMIN: Feature[] = [
         title: 'Pesan Masuk',
         desc: (
             <>
-                Percakapan Chat TARA yang diteruskan ke petugas, dipilah menjadi <strong>Menunggu</strong>, <strong>Dijawab AI</strong>,{' '}
-                <strong>Selesai</strong>, dan <strong>Semua</strong>. Pilih percakapan, klik <strong>Ambil percakapan</strong>, baca ringkasan dari
-                asisten, lalu balas di kolom bawah. Dari sini petugas dapat <strong>Terbitkan tiket</strong>, menandai <strong>Sudah terjawab</strong>
-                , <strong>Rujuk ke portal</strong>, <strong>Rujuk ke Inspektorat</strong>, membantu <strong>daftarkan akun</strong> atau lupa kata
-                sandi warga, dan <strong>minta konfirmasi data</strong> sebelum tiket terbit.
+                Percakapan Chat TARA yang diteruskan ke petugas, dipilah menjadi <strong>Menunggu</strong>, <strong>Dibalas</strong>,{' '}
+                <strong>Tiket</strong>, <strong>AI</strong>, <strong>Selesai</strong>, dan <strong>Semua</strong>. Pilih percakapan, klik{' '}
+                <strong>Ambil percakapan</strong>, baca ringkasan dari asisten, lalu balas di kolom bawah. Lewat{' '}
+                <strong>Verifikasi &amp; disposisi</strong>, petugas menerbitkan tiket, memilih unit kerja, atau merujuk warga ke portal lain;
+                percakapan tetap terbuka sampai tiketnya selesai. Ada juga <strong>Sudah terjawab</strong>, <strong>Rujuk ke Inspektorat</strong>,{' '}
+                <strong>daftarkan akun</strong>, dan <strong>minta konfirmasi data</strong>. Bila warga belum membalas, petugas bisa mengingatkan atau
+                menutup percakapan dengan catatan.
             </>
         ),
         shots: [s('a11-pesan-masuk', 'Pesan masuk', 'Pesan Masuk: daftar percakapan, ringkasan asisten, tindakan, dan balasan.')],

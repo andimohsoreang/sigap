@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\ChatAttachmentService;
+use App\Support\TicketFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
@@ -34,6 +35,7 @@ class ChatConversation extends Model
         'wbs' => 'Diarahkan ke Inspektorat',
         'rujuk_portal' => 'Dirujuk ke portal',
         'tidak_selesai' => 'Tidak selesai',
+        'tidak_dibalas' => 'Ditutup: warga tidak membalas',
         'diakhiri_warga' => 'Diakhiri warga',
     ];
 
@@ -61,6 +63,11 @@ class ChatConversation extends Model
         'closed_at',
         'closed_by',
         'ticket_id',
+        'suggested_portal',
+        'waiting_citizen_since',
+        'citizen_nudged_at',
+        'staff_alerted_at',
+        'close_note',
     ];
 
     protected function casts(): array
@@ -78,6 +85,9 @@ class ChatConversation extends Model
             // Kontak untuk "Lanjutkan chat dari HP lain"; tidak dikosongkan saat dibuka lagi.
             'resume_contact' => 'encrypted',
             'reopened_at' => 'datetime',
+            'waiting_citizen_since' => 'datetime',
+            'citizen_nudged_at' => 'datetime',
+            'staff_alerted_at' => 'datetime',
         ];
     }
 
@@ -89,6 +99,26 @@ class ChatConversation extends Model
     public function isClosed(): bool
     {
         return $this->closed_at !== null;
+    }
+
+    /**
+     * Tiket percakapan ini masih berjalan. Selama itu percakapan tetap terbuka
+     * dan dipegang petugas; baru ditutup saat tiketnya selesai atau ditolak.
+     */
+    public function hasOpenTicket(): bool
+    {
+        return $this->ticket_id !== null && $this->ticket?->status?->isOpen() === true;
+    }
+
+    /** Percakapan yang tiketnya masih berjalan. */
+    public function scopeWithOpenTicket(Builder $query): Builder
+    {
+        return $query->whereHas('ticket', fn ($t) => $t->whereIn('status', TicketFilters::openStatuses()));
+    }
+
+    public function referrals(): HasMany
+    {
+        return $this->hasMany(Referral::class, 'conversation_id');
     }
 
     public function ticket(): BelongsTo
@@ -129,6 +159,10 @@ class ChatConversation extends Model
             ->whereNull('closed_at')
             ->where('handled_by', self::HANDLED_STAFF)
             ->where(fn ($q) => $q->whereNotNull('handoff_at')->orWhere('unread_admin', '>', 0))
+            // Bertiket dan sudah dipegang petugas unit: bukan antrean petugas layanan lagi.
+            ->where(fn ($q) => $q
+                ->whereDoesntHave('ticket', fn ($t) => $t->whereIn('status', TicketFilters::openStatuses()))
+                ->orWhere(fn ($w) => $w->where('unread_admin', '>', 0)->whereHas('ticket', fn ($t) => $t->whereNull('assignee_id'))))
             ->orderByRaw('COALESCE(handoff_at, last_message_at) asc')
             ->limit($limit)
             ->get()

@@ -313,7 +313,7 @@ class HakAksesFiturTest extends TestCase
             // Lonceng notifikasi milik sendiri.
             'NotifikasiController@markRead',
         ];
-        $checks = '/requireFeature\(|authorize\(\'(view|update|reply|viewInternal|create|updateRegion|respondDisposition)\'|authorizeOwner\(/';
+        $checks = '/requireFeature\(|authorize\(\'(view|update|reply|viewInternal|create|updateRegion|respondDisposition)\'|authorizeOwner\(|authorizeHandler\(|TicketConversationService::may(View|Handle)\(/';
 
         $unchecked = collect(Route::getRoutes()->getRoutes())
             ->filter(fn (RouteDefinition $r) => (str_starts_with($r->uri(), 'admin') || str_starts_with($r->uri(), 'api/v1/admin'))

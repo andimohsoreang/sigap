@@ -1,4 +1,5 @@
 import { PlatformIcon } from '@/components/sigap/platform-icon';
+import { useLive } from '@/hooks/use-live';
 import AdminLayout from '@/layouts/admin-layout';
 import { cn } from '@/lib/utils';
 import { Link, router } from '@inertiajs/react';
@@ -45,6 +46,7 @@ function waktu(iso: string): string {
 }
 
 export default function Medsos({ reports, filters, platforms, actions, stats, bisa_kelola }: Props) {
+    useLive({ topics: ['medsos', 'tiket'], only: ['reports', 'stats'] });
     const [q, setQ] = useState(filters.q);
 
     const go = (next: Partial<Props['filters']>) => {

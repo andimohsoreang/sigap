@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Referral;
 use App\Modules\Referral\ReferralService;
+use App\Support\Live;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,6 +62,7 @@ class ReferralPublicController extends Controller
                 'ada_chat' => $referral->conversation_id !== null,
                 'punya_kontak' => filled($referral->contact),
             ],
+            'kanal_live' => Live::channel('rujukan', $referral->id),
         ])->toResponse($request)->withHeaders([
             'X-Robots-Tag' => 'noindex, nofollow',
             // Tidak ada Referer ke situs lain → token tidak bocor ke portal tujuan.

@@ -1,3 +1,4 @@
+import { useLive } from '@/hooks/use-live';
 import { Link, router } from '@inertiajs/react';
 import { ArrowRight, Check, CheckCircle2, MessageCircle, RotateCcw, Search, SearchX, Star, Ticket, X } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
@@ -39,6 +40,8 @@ interface TicketData {
 }
 
 interface Props {
+    /** Kanal tanda perubahan (lihat use-live). */
+    kanal_live?: string | null;
     query: string;
     /** Kode akses yang dikirim (nomor format lama, tiket Rahasia, laporan internal). */
     kode?: string;
@@ -67,8 +70,10 @@ const PILL: Record<string, string> = {
     ditolak: 'bg-[var(--tcd-danger-soft,#fdecea)] text-[var(--tcd-danger,#b42318)]',
 };
 
-export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false, ticket }: Props) {
+export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false, ticket, kanal_live: kanalLive }: Props) {
     const { t } = useLang();
+    // Status dan balasan petugas masuk sendiri selama halaman tiket terbuka.
+    useLive({ channel: kanalLive, only: ['ticket'], enabled: Boolean(kanalLive) });
 
     const [input, setInput] = useState(query);
     const [kodeInput, setKodeInput] = useState(kode);

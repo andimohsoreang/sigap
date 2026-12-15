@@ -11,6 +11,7 @@ use App\Services\AccountService;
 use App\Services\AttachmentService;
 use App\Services\AuditService;
 use App\Services\TicketService;
+use App\Support\Live;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -66,6 +67,7 @@ class WargaPortalController extends Controller
                 'inisial' => $this->initials($user->name),
             ],
             'tickets' => $tickets,
+            'kanal_live' => Live::channel('warga', $user->id),
             'laporan_belum_tersambung' => $this->accounts->unlinkedTicketsByNik($user)->count(),
             'statuses' => collect(TicketStatus::cases())->mapWithKeys(
                 fn (TicketStatus $s) => [$s->value => $s->label()]

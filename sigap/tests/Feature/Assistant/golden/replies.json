@@ -32,16 +32,12 @@
             "ringkasan": "Warga ditolak dinas saat mendaftar."
         }
     },
-    "aduan_dirujuk_portal": {
+    "aduan_kurang_detail": {
         "balasan": [
             {
                 "dari": "ai",
-                "jenis": "rujukan",
-                "teks": "Masalah ini ditangani langsung oleh Trans Tuntas (Kementerian Transmigrasi). Saya sudah menyiapkan pengantar berisi langkah, hal yang perlu disiapkan, dan ringkasan aduan Anda. Rina dari Contact Center mendampingi Anda sampai aduan tercatat.",
-                "portal": "trans-tuntas",
-                "rujukan": {
-                    "pendamping": "Rina"
-                }
+                "jenis": "tanya_detail",
+                "teks": "Baik, saya bantu. Ceritakan masalahnya: apa yang terjadi, di kawasan atau SP mana, dan sejak kapan? Bila ada, sebutkan juga dampaknya."
             }
         ],
         "percakapan": {
@@ -50,7 +46,27 @@
             "ringkasan": null
         }
     },
-    "aduan_dirujuk_portal_bersumber": {
+    "aduan_portal_disarankan": {
+        "balasan": [
+            {
+                "dari": "ai",
+                "jenis": "ringkasan",
+                "teks": "Terima kasih. Laporan Anda saya ringkas untuk petugas agar bisa langsung ditindaklanjuti.\n\nRingkasan: Lahan usaha diserobot perusahaan."
+            },
+            {
+                "dari": "system",
+                "jenis": "diteruskan",
+                "teks": "Pesan Anda kami teruskan ke petugas beserta ringkasannya. Mohon tunggu, petugas akan membalas di percakapan ini.",
+                "referensi": "ada"
+            }
+        ],
+        "percakapan": {
+            "ditangani": "petugas",
+            "alasan": "aduan",
+            "ringkasan": "Lahan usaha diserobot perusahaan."
+        }
+    },
+    "aduan_portal_disarankan_bersumber": {
         "balasan": [
             {
                 "dari": "ai",
@@ -67,65 +83,40 @@
             },
             {
                 "dari": "ai",
-                "jenis": "rujukan",
-                "teks": "Masalah ini ditangani langsung oleh SIBARDUKTRANS (Kementerian Transmigrasi). Saya sudah menyiapkan pengantar berisi langkah, hal yang perlu disiapkan, dan ringkasan aduan Anda. Rina dari Contact Center mendampingi Anda sampai aduan tercatat.",
-                "portal": "sibarduktrans",
-                "rujukan": {
-                    "pendamping": "Rina"
-                }
-            }
-        ],
-        "percakapan": {
-            "ditangani": "ai",
-            "alasan": null,
-            "ringkasan": null
-        }
-    },
-    "aduan_kurang_detail": {
-        "balasan": [
+                "jenis": "ringkasan",
+                "teks": "Terima kasih. Laporan Anda saya ringkas untuk petugas agar bisa langsung ditindaklanjuti.\n\nRingkasan: Warga gagal mendaftar daring."
+            },
             {
-                "dari": "ai",
-                "jenis": "tanya_detail",
-                "teks": "Baik, saya bantu. Ceritakan masalahnya: apa yang terjadi, di kawasan atau SP mana, dan sejak kapan? Bila ada, sebutkan juga dampaknya."
+                "dari": "system",
+                "jenis": "diteruskan",
+                "teks": "Pesan Anda kami teruskan ke petugas beserta ringkasannya. Mohon tunggu, petugas akan membalas di percakapan ini.",
+                "referensi": "ada"
             }
         ],
         "percakapan": {
-            "ditangani": "ai",
-            "alasan": null,
-            "ringkasan": null
+            "ditangani": "petugas",
+            "alasan": "aduan",
+            "ringkasan": "Warga gagal mendaftar daring."
         }
     },
     "aduan_portal_gangguan": {
         "balasan": [
             {
                 "dari": "ai",
-                "jenis": "rujukan",
-                "teks": "Masalah ini ditangani langsung oleh Trans Tuntas (Kementerian Transmigrasi). Saya sudah menyiapkan pengantar berisi langkah, hal yang perlu disiapkan, dan ringkasan aduan Anda. Rina dari Contact Center mendampingi Anda sampai aduan tercatat.",
-                "portal": "trans-tuntas",
-                "rujukan": {
-                    "pendamping": "Rina"
-                }
-            }
-        ],
-        "percakapan": {
-            "ditangani": "ai",
-            "alasan": null,
-            "ringkasan": null
-        }
-    },
-    "aduan_portal_rujukan_kedua": {
-        "balasan": [
+                "jenis": "ringkasan",
+                "teks": "Terima kasih. Laporan Anda saya ringkas untuk petugas agar bisa langsung ditindaklanjuti.\n\nRingkasan: Lahan usaha diserobot perusahaan."
+            },
             {
                 "dari": "system",
                 "jenis": "diteruskan",
-                "teks": "Kendala Anda sudah kami terima. Petugas penanggung jawab akan membantu di percakapan ini.",
+                "teks": "Pesan Anda kami teruskan ke petugas beserta ringkasannya. Mohon tunggu, petugas akan membalas di percakapan ini.",
                 "referensi": "ada"
             }
         ],
         "percakapan": {
             "ditangani": "petugas",
-            "alasan": "rujukan",
-            "ringkasan": "Kendala rujukan RJK-<…> ke Trans Tuntas: Lahan usaha diserobot perusahaan."
+            "alasan": "aduan",
+            "ringkasan": "Lahan usaha diserobot perusahaan."
         }
     },
     "aduan_tanpa_sumber": {

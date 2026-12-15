@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Web;
 
+use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Category;
 use App\Models\ChatConversation;
@@ -143,7 +144,12 @@ class ContactCenterTest extends TestCase
         $conversation->refresh();
         $this->assertSame('live_chat', $ticket->source);
         $this->assertSame($ticket->id, $conversation->ticket_id);
-        $this->assertSame('tiket', $conversation->outcome);
+        // Percakapan tetap terbuka dan dikawal sampai tiketnya selesai.
+        $this->assertNull($conversation->closed_at);
+        $this->assertSame('petugas', $conversation->handled_by);
+        $this->assertSame($this->admin->id, $conversation->assigned_to);
+        $this->assertSame(TicketStatus::Verifikasi, $ticket->status);
+        $this->assertNotNull($ticket->responded_at);
 
         $notice = ChatMessage::query()->where('conversation_id', $conversation->id)->where('sender_type', 'system')->latest('id')->firstOrFail();
         $this->assertSame('tiket_terbit', $notice->kind());

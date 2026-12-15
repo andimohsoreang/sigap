@@ -31,11 +31,6 @@ return [
     'kebijakan_tanpa_sumber' => 'Pertanyaan ini menyangkut kebijakan Kementerian Transmigrasi. Saya belum menemukan sumber resmi yang membahasnya, jadi saya tidak akan berspekulasi. Untuk pernyataan resmi atau data kinerja program, Bapak/Ibu dapat mengajukan permohonan informasi publik ke PPID Kementerian Transmigrasi atau menghubungi Humas Kementerian.',
     'portal_tersedia' => 'Layanan ini tersedia di :portal: :kegunaan.',
 
-    // Rujukan portal
-    'rujukan' => 'Masalah ini ditangani langsung oleh :portal. Saya sudah menyiapkan pengantar berisi langkah, hal yang perlu disiapkan, dan ringkasan aduan Anda.',
-    'rujukan_pendamping' => ':nama dari Contact Center mendampingi Anda sampai aduan tercatat.',
-    'portal_gangguan' => ':portal sedang tidak dapat diakses. Pesan Anda kami teruskan ke petugas agar tetap dapat dibantu.',
-
     // Menunggu petugas
     'menunggu_petugas' => 'Pesan Anda sudah masuk ke petugas dan akan dibalas di percakapan ini. Sambil menunggu, Anda tetap bisa bertanya hal umum seputar transmigrasi kepada saya.',
     'menunggu_petugas_luar_jam' => 'Pesan Anda sudah masuk ke petugas dan akan dibalas pada jam layanan (:jam). Sambil menunggu, Anda tetap bisa bertanya hal umum seputar transmigrasi kepada saya.',

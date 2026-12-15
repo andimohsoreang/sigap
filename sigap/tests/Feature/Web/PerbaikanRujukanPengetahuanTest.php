@@ -66,7 +66,10 @@ class PerbaikanRujukanPengetahuanTest extends TestCase
     private function referral(): Referral
     {
         $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Kalimantan Barat'])->assertCreated();
-        $this->postJson('/chat/pesan', ['body' => 'Lahan saya diserobot orang, sengketa batas lahan di SP2'])->assertCreated();
+        $conversation = ChatConversation::query()->latest('id')->firstOrFail();
+        $referrals = app(ReferralService::class);
+        $referral = $referrals->create(Portal::query()->where('code', 'trans-tuntas')->firstOrFail(), $conversation, 'Sengketa batas lahan di SP2');
+        $referrals->sendCard($referral->load(['portal', 'assignee', 'ticket']), $conversation);
         $this->flushSession();
 
         return Referral::query()->latest('id')->firstOrFail();

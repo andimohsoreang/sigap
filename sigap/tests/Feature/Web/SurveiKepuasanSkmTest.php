@@ -200,9 +200,9 @@ class SurveiKepuasanSkmTest extends TestCase
         $this->assertSame($ticket->id, $conversation->fresh()->ticket_id);
         $this->getJson('/chat/pesan')->assertJsonPath('panel.tiket.nomor', $ticket->ticket_no);
 
-        // Sesi baru tanpa tiket baru tetap ditanya kepuasan singkat saat diakhiri.
-        $this->postJson('/chat/akhiri')->assertOk()->assertJsonPath('balasan.1.jenis', ChatSatisfaction::KIND);
-        $this->assertNotSame('tiket', $conversation->fresh()->outcome);
+        // Tiketnya masih berjalan: kembali ke petugas, dan penilaian menyusul lewat survei tiket.
+        $this->assertSame('petugas', $conversation->fresh()->handled_by);
+        $this->postJson('/chat/akhiri')->assertOk()->assertJsonMissingPath('balasan.1');
 
         app(TicketService::class)->changeStatus($ticket, TicketStatus::Diproses, $admin);
         app(TicketService::class)->changeStatus($ticket->refresh(), TicketStatus::Selesai, $admin);

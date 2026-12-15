@@ -12,6 +12,7 @@ use App\Services\OfficialNews;
 use App\Services\PublicChannels;
 use App\Services\SurveyService;
 use App\Services\TicketService;
+use App\Support\Live;
 use App\Support\Provinces;
 use App\Support\SurveyQuestionnaire;
 use App\Support\TicketFilters;
@@ -117,6 +118,7 @@ class PublicController extends Controller
         $ticketNo = Ticket::normalizeNo($ticket ?? $request->string('ticket')->toString());
         $kode = mb_substr($request->string('kode')->trim()->upper()->toString(), 0, 16);
         $ticket = null;
+        $model = null;
 
         if ($ticketNo !== '' && Ticket::isValidNo($ticketNo)) {
             $model = $this->tickets->findForPublicLookup(
@@ -145,6 +147,8 @@ class PublicController extends Controller
             'kode' => $kode,
             'butuh_kode' => Ticket::isLegacyNo($ticketNo),
             'ticket' => $ticket,
+            // Kanal tanda perubahan tiket ini, agar status dan balasan masuk tanpa muat ulang.
+            'kanal_live' => $ticket ? Live::channel('tiket', $model->id) : null,
             'statuses' => collect(TicketStatus::cases())->mapWithKeys(
                 fn ($s) => [$s->value => $s->label()]
             ),

@@ -8,6 +8,7 @@ use App\Enums\TicketStatus;
 use App\Enums\TicketVisibility;
 use App\Modules\Access\Feature;
 use App\Modules\Access\FeatureAccess;
+use App\Modules\Access\Level;
 use App\Support\Nik;
 use App\Support\Provinces;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -157,6 +158,13 @@ class Ticket extends Model
         }
 
         return $parts === [] ? null : implode(' · ', $parts);
+    }
+
+    /** Identitas pelapor Anonim/Rahasia disamarkan untuk admin tanpa akses Kelola. */
+    public function hidesReporterFrom(?User $user): bool
+    {
+        return (bool) $this->visibility?->hidesIdentity()
+            && ! $user?->canFeature($this->is_internal ? Feature::TiketInternal : Feature::Tiket, Level::Kelola);
     }
 
     /** Normalisasi nomor tiket dari input pengguna (trim + huruf besar). */

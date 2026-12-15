@@ -78,6 +78,9 @@ class DispositionService
 
             return [$disposition, $previous];
         });
+        if ($previous !== null) {
+            $this->handlerChanged($ticket, $actor->id);
+        }
 
         $this->audit->safe(
             $previous ? 'ticket.redirected' : 'ticket.disposed',
@@ -131,6 +134,7 @@ class DispositionService
 
             return $active;
         });
+        $this->handlerChanged($ticket, $actor->id);
 
         $this->audit->safe('ticket.disposition_accepted', $ticket, "Disposisi tiket {$ticket->ticket_no} diterima {$actor->name} ({$accepted->unit?->name}).", [
             'unit' => $accepted->unit?->code,
@@ -183,6 +187,7 @@ class DispositionService
 
             return $active;
         });
+        $this->handlerChanged($ticket, $returned->assigned_by);
 
         $unit = $returned->unit?->displayName() ?? 'unit';
         $this->audit->safe('ticket.disposition_returned', $ticket, "Disposisi tiket {$ticket->ticket_no} dikembalikan oleh {$unit}: {$reason}", [
@@ -196,6 +201,16 @@ class DispositionService
             "Dikembalikan oleh {$unit}: {$reason}. Disposisikan ulang ke unit yang tepat.",
             $this->notifications->intakeRecipientsFor($ticket),
         );
+    }
+
+    /** Chat dan rujukan tiket mengikuti penanggung jawabnya. */
+    private function handlerChanged(Ticket $ticket, ?int $userId): void
+    {
+        try {
+            app(TicketConversationService::class)->handlerChanged($ticket, $userId);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**
@@ -269,6 +284,8 @@ class DispositionService
 
             return $active;
         });
+
+        $this->handlerChanged($ticket, $actor->id);
 
         $this->audit->safe('ticket.withdrawn', $ticket, "Disposisi tiket {$ticket->ticket_no} ke {$withdrawn->unit?->name} ditarik.", [
             'unit' => $withdrawn->unit?->code,

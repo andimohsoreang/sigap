@@ -43,6 +43,8 @@ return new class extends Migration
 
             foreach ($official as $code => $data) {
                 if (! DB::table('portals')->where('code', $code)->exists()) {
+                    // Kolom report_types baru ada di migrasi 2026_12_16_000161.
+                    unset($data['report_types']);
                     Portal::query()->create($data + ['sort' => ++$next]);
                 }
             }

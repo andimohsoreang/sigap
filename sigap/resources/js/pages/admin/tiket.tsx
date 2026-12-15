@@ -1,3 +1,4 @@
+import { useLive } from '@/hooks/use-live';
 import { useFeature } from '@/lib/fitur';
 import { Link } from '@inertiajs/react';
 import { AlertTriangle, ChevronRight, FilePenLine, X } from 'lucide-react';
@@ -62,6 +63,7 @@ const TAB_KEYS = ['status', 'ews', 'petugas', 'unit', 'tinjau', 'disposisi'];
 const ALERT_TABS: TabKey[] = ['ews', 'disposisi_lewat'];
 
 export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_counts: counts, cakupan }: Props) {
+    useLive({ topics: ['tiket'], only: ['tickets', 'tab_counts'] });
     const can = useFeature();
     const bidang = cakupan === 'unit';
     const tabs = TABS.filter(

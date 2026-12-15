@@ -8,11 +8,13 @@ use App\Models\ChatMessage;
 use App\Models\Portal;
 use App\Models\Referral;
 use App\Models\ReferralEvent;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\Level;
 use App\Modules\ContactCenter\ChatService;
 use App\Services\NotificationService;
+use App\Services\TicketService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -34,6 +36,9 @@ class ReferralService
 {
     public const FOLLOW_UP_WORKDAYS = 2;
 
+    /** Ringkasan aduan beserta data isian warga. */
+    private const SUMMARY_LIMIT = 4000;
+
     /**
      * Aturan kode bukti dari portal tujuan, sama untuk formulir warga dan
      * petugas: huruf, angka, dan tanda - / . # serta spasi.
@@ -52,20 +57,22 @@ class ReferralService
     /**
      * @param  User|null  $by  petugas yang merujuk; null = dirujuk asisten AI
      */
-    public function create(Portal $portal, ?ChatConversation $conversation, ?string $summary, ?User $by = null): Referral
+    public function create(Portal $portal, ?ChatConversation $conversation, ?string $summary, ?User $by = null, ?Ticket $ticket = null, ?string $reportType = null): Referral
     {
         $assignee = $by ?? ($conversation?->assigned_to ? User::find($conversation->assigned_to) : null) ?? $this->leastLoadedAdmin();
 
-        $referral = DB::transaction(function () use ($portal, $conversation, $summary, $by, $assignee) {
+        $referral = DB::transaction(function () use ($portal, $conversation, $summary, $by, $assignee, $ticket, $reportType) {
             $referral = Referral::create([
                 'token' => Str::random(48),
                 'code' => $this->newCode(),
                 'portal_id' => $portal->id,
                 'conversation_id' => $conversation?->id,
+                'ticket_id' => $ticket?->id,
+                'report_type' => $reportType,
                 'user_id' => $conversation?->user_id,
                 'citizen_name' => $conversation?->participantName(),
                 'contact' => $conversation?->contact,
-                'summary' => $summary !== null ? Str::limit($summary, 1000) : null,
+                'summary' => $summary !== null ? Str::limit($summary, self::SUMMARY_LIMIT) : null,
                 'status' => Referral::STATUS_REFERRED,
                 'assigned_to' => $assignee?->id,
                 'created_by' => $by?->id,
@@ -121,6 +128,22 @@ class ReferralService
         $this->log($referral, $by ? 'petugas' : 'warga', 'berhasil', "Bukti {$this->proofLabel($referral)}: {$externalRef}", $by);
 
         $reply = $this->tellCitizen($referral, "Terima kasih. {$this->proofLabel($referral)} Anda di {$referral->portal->name} tercatat: {$externalRef}. Simpan kode ini untuk memantau perkembangannya di {$referral->portal->name}.");
+
+        // Rujukan bertiket: kode dicatat di tiket. Tiketnya tetap berjalan sampai
+        // petugas unit menyelesaikannya, dan penilaian layanan menyusul lewat survei tiket.
+        if ($referral->ticket !== null) {
+            app(TicketService::class)->reply(
+                $referral->ticket,
+                "{$this->proofLabel($referral)} dari {$referral->portal->name}: {$externalRef} (rujukan {$referral->code}, ".($by ? "dicatat {$by->name}" : 'dikirim warga').').',
+                $by ?? $referral->assignee,
+                false,
+            );
+            if ($by === null && $referral->assignee) {
+                $this->notify($referral, $referral->assignee, 'Kode dari portal diterima', "{$referral->citizenName()} sudah melapor di {$referral->portal->name} ({$externalRef}). Lanjutkan sampai tiket {$referral->ticket->ticket_no} selesai.");
+            }
+
+            return $reply;
+        }
 
         // Urusan tuntas: baru sekarang warga ditanya kepuasannya atas layanan
         // chat (rujukan yang baru dibuat belum tentu berhasil). Tidak ditanya
@@ -269,6 +292,130 @@ class ReferralService
         }
 
         return $sent;
+    }
+
+    /**
+     * Kirim kartu rujukan ke chat: penjelasan formulir portal, data yang
+     * perlu diisi warga dulu sesuai jenis laporan, lalu tautan portalnya.
+     */
+    public function sendCard(Referral $referral, ChatConversation $conversation, ?string $note = null): ChatMessage
+    {
+        $portal = $referral->portal;
+        $type = $portal->reportType($referral->report_type);
+        $companion = $referral->assignee ? Str::before($referral->assignee->name, ' ') : null;
+        $ticket = $referral->ticket;
+
+        $message = $this->chat->send(
+            $conversation,
+            ($ticket ? "Laporan Anda (tiket {$ticket->ticket_no}) perlu diisi juga" : 'Laporan Anda perlu diisi').' di '.$portal->name
+                .($type ? " sebagai \"{$type['nama']}\"" : '').'. '
+                .($type && $type['kolom'] !== [] ? 'Lengkapi data di bawah dulu, lalu lanjut ke portalnya. ' : 'Ikuti langkah di bawah, lalu lanjut ke portalnya. ')
+                .($companion ? "{$companion} mendampingi Anda sampai selesai." : 'Petugas mendampingi Anda sampai selesai.')
+                .(filled($note) ? "\n\nCatatan petugas: ".trim((string) $note) : ''),
+            'system',
+            null,
+            [
+                'kind' => 'rujukan',
+                'portal' => $portal->card(),
+                'rujukan' => ['kode' => $referral->code, 'url' => $referral->publicUrl(), 'pendamping' => $companion],
+                'isian' => [
+                    'jenis' => $type['nama'] ?? null,
+                    'langkah' => $portal->stepList(),
+                    'siapkan' => $portal->prepareList(),
+                    'kolom' => array_map(fn (array $k) => $k + ['awal' => $this->prefill($k['label'], $ticket)], $type['kolom'] ?? []),
+                    'status' => ($type['kolom'] ?? []) === [] ? 'tanpa_isian' : 'menunggu',
+                    'jawaban' => [],
+                ],
+            ],
+        );
+        $this->chat->awaitCitizen($conversation);
+
+        return $message;
+    }
+
+    /** Data yang sudah kita ketahui tidak perlu diketik ulang warga. */
+    private function prefill(string $label, ?Ticket $ticket): ?string
+    {
+        if ($ticket === null) {
+            return null;
+        }
+        $label = mb_strtolower($label);
+
+        return match (true) {
+            str_contains($label, 'nama') => $ticket->reporter_name,
+            str_contains($label, 'hp') => $ticket->reporter_phone,
+            str_contains($label, 'surel') => $ticket->reporter_email,
+            str_contains($label, 'provinsi') => $ticket->wilayahLabel(),
+            default => null,
+        } ?: null;
+    }
+
+    /**
+     * Warga melengkapi data di kartu rujukan. Jawabannya masuk ke ringkasan
+     * rujukan (untuk disalin ke formulir portal) dan ke chat petugas.
+     *
+     * @param  array<int|string, mixed>  $answers  indeks kolom => isian
+     */
+    public function answerCard(Referral $referral, ChatConversation $conversation, ChatMessage $card, array $answers, string $senderType, ?int $senderId): ChatMessage
+    {
+        $meta = $card->meta ?? [];
+        $rows = [];
+        foreach (array_values($meta['isian']['kolom'] ?? []) as $i => $field) {
+            $value = trim((string) ($answers[$i] ?? ''));
+            if ($value !== '') {
+                // NIK tidak diminta di chat; bila tetap ditulis, simpan tersamar.
+                $rows[] = ['label' => $field['label'], 'nilai' => (string) preg_replace_callback('/(?<!\d)\d{16}(?!\d)/', fn (array $m) => ChatService::maskNik($m[0]), $value)];
+            }
+        }
+        $meta['isian']['jawaban'] = $rows;
+        $meta['isian']['status'] = 'terisi';
+        $card->forceFill(['meta' => $meta])->save();
+
+        $text = implode("\n", array_map(fn (array $r) => "{$r['label']}: {$r['nilai']}", $rows));
+        $base = Str::before((string) $referral->summary, "\n\nData dari warga:");
+        $referral->forceFill(['summary' => Str::limit(trim($base."\n\nData dari warga:\n".$text), self::SUMMARY_LIMIT)])->save();
+        $this->log($referral, 'warga', 'isian', count($rows).' data dilengkapi lewat chat.');
+
+        $reply = $this->chat->send($conversation, "Data untuk {$referral->portal->name}:\n{$text}", $senderType, $senderId, ['kind' => 'jawaban_isian']);
+        // Setelah ini giliran warga lagi: melapor di portal lalu mengirim kodenya.
+        $this->chat->awaitCitizen($conversation);
+
+        return $reply;
+    }
+
+    /** Tiket selesai/ditolak: rujukannya yang masih terbuka ikut ditutup. */
+    public function closeWithTicket(Ticket $ticket, ?User $by): void
+    {
+        Referral::query()->open()->where('ticket_id', $ticket->id)->get()
+            ->each(fn (Referral $r) => $this->closeQuietly($r, $by, "Tiket {$ticket->ticket_no} ditutup: {$ticket->status?->label()}."));
+    }
+
+    /** Tutup semua rujukan terbuka percakapan ini (diganti tiket baru, atau warga tidak membalas). */
+    public function closeForConversation(ChatConversation $conversation, ?User $by, string $reason): void
+    {
+        Referral::query()->open()->where('conversation_id', $conversation->id)->get()
+            ->each(fn (Referral $r) => $this->closeQuietly($r, $by, $reason));
+    }
+
+    private function closeQuietly(Referral $referral, ?User $by, string $reason): void
+    {
+        $referral->forceFill([
+            'status' => Referral::STATUS_CLOSED,
+            'closed_at' => now(),
+            'closed_by' => $by?->id,
+            'close_reason' => Str::limit($reason, 1000),
+        ])->save();
+        $this->log($referral, $by ? 'petugas' : 'sistem', 'ditutup', $reason, $by);
+    }
+
+    /** Penanggung jawab tiket menjadi pendamping rujukannya. */
+    public function followTicket(Ticket $ticket, User $to): void
+    {
+        Referral::query()->open()->where('ticket_id', $ticket->id)->where(fn ($q) => $q->whereNull('assigned_to')->orWhere('assigned_to', '!=', $to->id))->get()
+            ->each(function (Referral $r) use ($to, $ticket): void {
+                $r->forceFill(['assigned_to' => $to->id])->save();
+                $this->log($r, 'sistem', 'ditugaskan', "Penanggung jawab: {$to->name} (penangan tiket {$ticket->ticket_no}).");
+            });
     }
 
     /** Rujukan terbuka untuk percakapan & portal ini (mencegah rujukan ganda). */

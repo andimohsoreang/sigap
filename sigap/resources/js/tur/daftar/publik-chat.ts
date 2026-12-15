@@ -269,7 +269,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'chat.kartu-portal',
                 judul: 'Kartu rujukan portal',
-                teks: 'Kartu ini muncul bila urusan Anda ditangani portal lain. Tekan "Buka pengantar & langkahnya" untuk melihat langkah, ringkasan aduan, dan tempat memasukkan kode bukti.',
+                teks: 'Kartu ini dikirim petugas bila laporan Anda perlu diisi juga di portal lain. Lengkapi data yang diminta, lalu Anda langsung dibawa ke portalnya.',
                 opsional: true,
             },
             {
@@ -636,7 +636,7 @@ export const TUR: Tur[] = [
         langkah: [
             {
                 judul: 'Kasusnya',
-                teks: 'Urusan Anda ditangani portal lain, jadi Anda menerima kartu rujukan di chat. Tombol "Buka pengantar & langkahnya" pada kartu itu membawa Anda ke halaman ini.',
+                teks: 'Urusan Anda ditangani portal lain, jadi Anda menerima kartu rujukan di chat. Tautan "Buka pengantar & langkahnya" pada kartu itu membawa Anda ke halaman ini.',
             },
             {
                 sorot: 'rujukanwarga.keamanan',
@@ -729,7 +729,7 @@ export const TUR: Tur[] = [
         kode: 'T-CHAT-03',
         jenis: 'tips',
         judul: 'Kartu rujukan portal',
-        ringkas: 'Buka halaman pengantar sebelum pindah ke portal lain.',
+        ringkas: 'Lengkapi data di kartu sebelum pindah ke portal lain.',
         versi: 1,
         durasi: 'Sekilas',
         kelompok: KELOMPOK_CHAT,
@@ -739,7 +739,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'chat.kartu-portal',
                 judul: 'Urusan ini di portal lain',
-                teks: 'Tekan "Buka pengantar & langkahnya" untuk melihat langkahnya. Di halaman itu juga ada tempat memasukkan kode bukti setelah aduan terkirim.',
+                teks: 'Isi data yang diminta di kartu, lalu lanjut ke portalnya. Setelah melapor, kirim kode dari portal itu di chat ini.',
                 opsional: true,
             },
         ],

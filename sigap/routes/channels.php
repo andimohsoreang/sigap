@@ -3,6 +3,7 @@
 use App\Models\ChatConversation;
 use App\Models\User;
 use App\Modules\Access\Feature;
+use App\Services\TicketConversationService;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -21,7 +22,10 @@ use Illuminate\Support\Facades\Broadcast;
 // otomatis memakai fallback polling — lihat live-chat-widget.tsx.
 Broadcast::channel('chat.{conversationId}', function (User $user, int $conversationId) {
     if ($user->isAdmin()) {
-        return $user->canFeature(Feature::PesanMasuk);
+        // Pemegang Pesan Masuk, atau petugas unit yang membuka tiket dari chat ini.
+        $conversation = ChatConversation::query()->find($conversationId);
+
+        return $conversation !== null && TicketConversationService::mayView($user, $conversation);
     }
 
     return ChatConversation::query()
@@ -33,6 +37,10 @@ Broadcast::channel('chat.{conversationId}', function (User $user, int $conversat
 // Kotak masuk chat petugas: badge "Pesan Masuk" & daftar percakapan realtime
 // (ChatUnreadChanged `.chat.unread`). Hanya admin.
 Broadcast::channel('admin.chat', fn (User $user) => $user->isAdmin() && $user->canFeature(Feature::PesanMasuk));
+
+// Tanda "data berubah" untuk semua halaman panel (LiveChanged: hanya topik,
+// tanpa isi, jadi cukup berperan admin; datanya dimuat lewat rute biasa).
+Broadcast::channel('admin.panel', fn (User $user) => $user->isAdmin());
 
 // Notifikasi in-app per pengguna (D10): hanya ke diri sendiri. Dipakai oleh
 // TicketChanged (`.ticket.changed`) dan NotificationBroadcast

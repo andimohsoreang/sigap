@@ -15,7 +15,7 @@ describe('reverbClientOptions', () => {
             VITE_REVERB_SCHEME: 'https',
         });
 
-        expect(opts).toMatchObject({ wsHost: 'app1.andimohamad.my.id', wssPort: 443, forceTLS: true, enabledTransports: ['wss'] });
+        expect(opts).toMatchObject({ wsHost: 'app1.andimohamad.my.id', wssPort: 443, forceTLS: true, enabledTransports: ['ws', 'wss'] });
     });
 
     it('lokal http → ws port 8080', () => {

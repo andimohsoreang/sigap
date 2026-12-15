@@ -1,3 +1,4 @@
+import { useLive } from '@/hooks/use-live';
 import { useFeature, type FeatureKey } from '@/lib/fitur';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
@@ -323,6 +324,7 @@ function slaColor(pct: number | null): string {
 /* -------------------------------- Halaman ------------------------------ */
 
 export default function Matriks({ tickets, rekap, periode, filters, chips, options, akses_tiket: aksesTiket }: Props) {
+    useLive({ topics: ['tiket'], only: ['tickets', 'rekap'] });
     const isEmpty = rekap.total === 0;
     const periodeTiket = periode.value === 'semua' ? '' : periode.value;
     const can = useFeature();

@@ -33,6 +33,7 @@ use App\Modules\Assistant\Assistant;
 use App\Modules\Assistant\TicketSuggester;
 use App\Modules\ContactCenter\ChatService;
 use App\Modules\ContactCenter\ContactCenterStats;
+use App\Modules\Referral\ReferralService;
 use App\Services\AccountService;
 use App\Services\AttachmentService;
 use App\Services\AuditService;
@@ -43,6 +44,7 @@ use App\Services\MatrixService;
 use App\Services\PublicChannels;
 use App\Services\StaffRegistrationService;
 use App\Services\StatsService;
+use App\Services\TicketConversationService;
 use App\Services\TicketService;
 use App\Support\ChatSatisfaction;
 use App\Support\Search;
@@ -57,6 +59,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -76,6 +79,8 @@ class AdminController extends Controller
         private readonly AccountService $accounts,
         private readonly ContactCenterStats $contactCenterStats,
         private readonly StaffRegistrationService $registrations,
+        private readonly ReferralService $referrals,
+        private readonly DispositionService $dispositions,
     ) {}
 
     /* --------------------------- Matriks Rekap --------------------------- */
@@ -259,6 +264,8 @@ class AdminController extends Controller
                 ])->values(),
             ],
             'duplikat' => $this->duplicateInfo($ticket, $open),
+            'chat' => $this->ticketChat($ticket),
+            'rujukan' => $this->ticketReferrals($ticket),
             'survei' => $ticket->survey ? SurveyQuestionnaire::describe($ticket->survey) : null,
             'tinjau' => $ticket->review_requested_at === null ? null : [
                 'perlu' => $ticket->needsReview(),
@@ -268,6 +275,62 @@ class AdminController extends Controller
                 'oleh' => $ticket->reviewer?->name,
             ],
         ]);
+    }
+
+    /**
+     * Percakapan asal tiket, agar petugas unit mengawal warga langsung dari
+     * halaman tiket tanpa perlu akses Pesan Masuk.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function ticketChat(Ticket $ticket): ?array
+    {
+        $user = request()->user();
+        $conversation = ChatConversation::query()->with(['user', 'assignee:id,name'])->where('ticket_id', $ticket->id)->latest('id')->first();
+        if ($conversation === null) {
+            return null;
+        }
+        $conversation->setRelation('ticket', $ticket);
+        if (! TicketConversationService::mayView($user, $conversation)) {
+            return null;
+        }
+        // Satu warga satu utas: hanya sesi tempat tiket ini dibuat yang ditampilkan,
+        // bukan obrolan lain sebelum atau sesudahnya.
+        $reopened = $conversation->reopened_at;
+        $movedOn = $reopened !== null && $ticket->created_at?->lessThan($reopened);
+        $session = $reopened === null ? null : fn ($q) => $q->where('created_at', $movedOn ? '<' : '>=', $reopened);
+        if (! $movedOn) {
+            $this->markReadIfHandler($user, $conversation);
+        }
+
+        return [
+            'id' => $conversation->id,
+            'nama' => $conversation->participantName(),
+            'ditutup' => $movedOn || ($conversation->isClosed() && ! $conversation->hasOpenTicket()),
+            'petugas' => $conversation->assignee?->name,
+            'boleh_balas' => ! $movedOn && TicketConversationService::mayHandle($user, $conversation),
+            'boleh_tutup' => ! $movedOn && ! $conversation->isClosed() && $user->can('update', $ticket),
+            'tunggu_warga' => $movedOn ? null : self::waitingInfo($conversation),
+            'pengingat_teks' => ChatService::NUDGE_TEXT,
+            'messages' => $this->threadMessages($conversation, $session),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function ticketReferrals(Ticket $ticket): array
+    {
+        return Referral::query()->with('portal:id,name,proof_label')->where('ticket_id', $ticket->id)->latest('id')->get()
+            ->map(fn (Referral $r) => [
+                'kode' => $r->code,
+                'portal' => $r->portal?->name,
+                'jenis' => $r->report_type,
+                'status' => $r->status,
+                'status_label' => $r->label(),
+                'bukti' => $r->external_ref,
+                'bukti_label' => $r->portal?->proof_label ?: 'Nomor bukti',
+                'ringkasan' => $r->summary,
+                'url' => request()->user()->canFeature(Feature::Rujukan) ? '/admin/rujukan?milik=semua&tab=semua&rujukan='.$r->code : null,
+            ])->all();
     }
 
     /** Tautkan tiket sebagai aduan duplikat dari tiket lain, lalu tutup. */
@@ -528,12 +591,26 @@ class AdminController extends Controller
         // yang menekan "Terbitkan tiket" bersamaan (atau dari halaman lama)
         // tidak menghasilkan tiket ganda untuk satu aduan.
         $conversation = ChatConversation::query()->findOrFail($conversationId);
-        $ticket = $this->chat->locked($conversation, function (ChatConversation $conversation) use ($request): Ticket|string {
+        $user = $request->user();
+        $portal = $request->validated('portal') ? Portal::query()->where('code', $request->validated('portal'))->firstOrFail() : null;
+        $reportType = $request->validated('jenis_rujukan');
+        if ($portal !== null && $portal->reportTypeList() !== [] && $portal->reportType($reportType) === null) {
+            throw ValidationException::withMessages(['jenis_rujukan' => 'Pilih jenis laporan agar warga tahu data yang harus diisi.']);
+        }
+        $unit = $request->validated('unit_id') ? Unit::query()->findOrFail($request->validated('unit_id')) : null;
+        if ($unit !== null) {
+            $this->requireFeature(Feature::Disposisi, Level::Kelola);
+        }
+
+        $ticket = $this->chat->locked($conversation, function (ChatConversation $conversation) use ($request, $user, $portal, $reportType): Ticket|string {
             if ($refusal = $this->conversationTicketRefusal($conversation)) {
                 return $refusal;
             }
 
-            $ticket = $this->tickets->create($request->ticketData($request->user()));
+            // Petugas sudah memeriksa percakapannya, jadi tiket tidak mulai dari "Menunggu".
+            $ticket = $this->tickets->create($request->ticketData($user) + ($portal !== null
+                ? ['status' => TicketStatus::Diproses, 'status_note' => "Diverifikasi {$user->name} dari percakapan, dirujuk ke {$portal->name}."]
+                : ['status' => TicketStatus::Verifikasi, 'status_note' => "Diverifikasi {$user->name} dari percakapan."]));
             $this->audit->safe('ticket.created_manual', $ticket, "Tiket {$ticket->ticket_no} dibuat lewat input manual.");
 
             // Penanya yang sudah punya akun (login, atau didaftarkan petugas
@@ -542,12 +619,25 @@ class AdminController extends Controller
                 $this->registrations->linkTicket($ticket, $account);
             }
 
-            // Nomor tiket dikirim ke percakapan yang sama; percakapan ditutup "jadi tiket".
-            $this->chat->send($conversation, "Tiket {$ticket->ticket_no} telah diterbitkan untuk laporan Anda. Perkembangannya dapat dipantau di halaman Lacak Tiket.", 'system', null, [
+            // Percakapan tetap terbuka dan dikawal sampai tiketnya selesai.
+            $this->referrals->closeForConversation($conversation, $user, "Dilanjutkan dengan tiket {$ticket->ticket_no}.");
+            if ($conversation->isWithAssistant() || $conversation->assigned_to === null) {
+                $this->chat->takeOver($conversation, $user->id);
+            }
+            $conversation->forceFill(['ticket_id' => $ticket->id, 'suggested_portal' => null])->save();
+            $conversation->setRelation('ticket', $ticket);
+
+            $this->chat->send($conversation, "Tiket {$ticket->ticket_no} telah diterbitkan untuk laporan Anda. Petugas mengawal laporan ini sampai selesai; tanyakan perkembangannya di chat ini atau di halaman Lacak Tiket.", 'system', null, [
                 'kind' => 'tiket_terbit',
                 'tiket' => ['nomor' => $ticket->ticket_no, 'url' => '/lacak/'.$ticket->ticket_no],
             ]);
-            $this->chat->close($conversation, 'tiket', $request->user()->id, $ticket);
+
+            if ($portal !== null) {
+                $referral = $this->referrals->create($portal, $conversation, $conversation->ai_summary ?? $ticket->title, $user, $ticket, $reportType);
+                $this->referrals->sendCard($referral->load(['portal', 'assignee', 'ticket']), $conversation, $request->validated('catatan_warga'));
+                $this->audit->safe('chat.referred', $conversation, "Percakapan #{$conversation->id} dirujuk ke {$portal->name} ({$referral->code}).");
+            }
+            $this->chat->markReadByAdmin($conversation);
 
             return $ticket;
         });
@@ -558,18 +648,23 @@ class AdminController extends Controller
                 ->with('error', $ticket);
         }
 
+        if ($unit !== null) {
+            $this->dispositions->dispose($ticket, $unit, $user, $request->validated('catatan_disposisi'));
+        }
+
         return redirect()
             ->route('admin.chat', ['conversation' => $conversation->id])
-            ->with('success', "Tiket {$ticket->ticket_no} diterbitkan dan dikirim ke percakapan.");
+            ->with('success', "Tiket {$ticket->ticket_no} diterbitkan"
+                .($portal !== null ? ", warga dirujuk ke {$portal->name}" : '')
+                .($unit !== null ? ", didisposisikan ke {$unit->displayName()}" : '').'.');
     }
 
     /** Alasan tiket tidak boleh diterbitkan dari percakapan ini, atau null bila boleh. */
     private function conversationTicketRefusal(ChatConversation $conversation): ?string
     {
-        if ($conversation->ticket_id !== null) {
-            $existing = Ticket::query()->whereKey($conversation->ticket_id)->value('ticket_no');
-
-            return "Percakapan ini sudah jadi tiket {$existing}; tiket tidak diterbitkan dua kali.";
+        // Tiket lama yang sudah selesai tidak menghalangi laporan baru di percakapan yang sama.
+        if ($conversation->hasOpenTicket() || ($conversation->isClosed() && $conversation->ticket_id !== null)) {
+            return "Percakapan ini sudah jadi tiket {$conversation->ticket?->ticket_no}; tiket tidak diterbitkan dua kali.";
         }
 
         if ($conversation->isClosed()) {
@@ -622,9 +717,16 @@ class AdminController extends Controller
         // Tab Kotak Masuk. Percakapan petugas yang terbuka dibagi dua: pesan
         // terakhir warga belum dibalas ("menunggu") dan sudah dibalas petugas.
         $staffOpen = fn ($q) => $q->whereNull('closed_at')->where('handled_by', ChatConversation::HANDLED_STAFF);
+        $openTicket = fn ($t) => $t->whereIn('status', TicketFilters::openStatuses());
+        $noTicket = fn ($q) => $q->whereDoesntHave('ticket', $openTicket);
+        // Percakapan bertiket kembali ke "menunggu" hanya bila warga menulis dan belum ada petugas unit yang memegang.
+        $unhandled = fn ($q) => $q->where(fn ($w) => $w->whereDoesntHave('ticket', $openTicket)
+            ->orWhere(fn ($o) => $o->where('unread_admin', '>', 0)->whereHas('ticket', fn ($t) => $t->whereNull('assignee_id'))));
         $tabs = [
-            'menunggu' => fn ($q) => $staffOpen($q)->whereNot(fn ($w) => self::answeredByStaff($w)),
-            'dibalas' => fn ($q) => self::answeredByStaff($staffOpen($q)),
+            'menunggu' => fn ($q) => $unhandled($staffOpen($q))->whereNot(fn ($w) => self::answeredByStaff($w)),
+            'dibalas' => fn ($q) => self::answeredByStaff($noTicket($staffOpen($q))),
+            // Sudah jadi tiket dan masih dikawal sampai selesai.
+            'tiket' => fn ($q) => $q->whereNull('closed_at')->withOpenTicket(),
             'ai' => fn ($q) => $q->whereNull('closed_at')->where('handled_by', ChatConversation::HANDLED_AI),
             'selesai' => fn ($q) => $q->whereNotNull('closed_at'),
             'semua' => fn ($q) => $q,
@@ -651,7 +753,7 @@ class AdminController extends Controller
         }
 
         $conversations = $scoped()
-            ->with(['user', 'assignee:id,name', 'messages' => fn ($q) => $q->latest()->limit(1)])
+            ->with(['user', 'assignee:id,name', 'ticket:id,ticket_no,status,assignee_id', 'messages' => fn ($q) => $q->latest()->limit(1)])
             ->orderByDesc('last_message_at')
             ->limit(100)
             ->get()
@@ -671,6 +773,8 @@ class AdminController extends Controller
                 'referensi' => $c->reference,
                 'butuh_dihubungi' => $c->contact !== null && $c->closed_at === null,
                 'petugas' => $c->assignee?->name,
+                'tiket' => $c->hasOpenTicket() ? $c->ticket->ticket_no : null,
+                'tunggu_warga' => self::waitingInfo($c, withPortal: false),
             ]);
 
         return Inertia::render('admin/chat', [
@@ -682,7 +786,7 @@ class AdminController extends Controller
             'cari' => $search,
             'ai_enabled' => Assistant::enabled(),
             'kpi' => Assistant::enabled() ? $this->contactCenterStats->overview() : null,
-            'outcomes' => collect(ChatConversation::OUTCOMES)->only(['terjawab_petugas', 'lapor', 'wbs', 'tidak_selesai']),
+            'outcomes' => collect(ChatConversation::OUTCOMES)->only(['terjawab_petugas', 'lapor', 'wbs']),
             // Pilihan untuk "Terbitkan tiket" langsung dari Kotak Masuk.
             'ticket_options' => [
                 'kategori' => Category::query()->orderBy('name')->get(['id', 'name']),
@@ -701,8 +805,45 @@ class AdminController extends Controller
                     'kegunaan' => $p->purpose,
                     'url' => $p->destination(),
                     'tersedia' => $p->is_reachable,
+                    // Jenis laporan dan data yang nanti diisi warga di chat.
+                    'jenis' => $p->reportTypeList(),
                 ]),
+            // Tujuan disposisi; kosong bila petugas tidak punya akses Disposisi.
+            'unit_options' => $request->user()->canFeature(Feature::Disposisi, Level::Kelola) ? Unit::activeTree() : [],
+            'pengingat_teks' => ChatService::NUDGE_TEXT,
         ]);
+    }
+
+    /**
+     * Status "warga belum membalas"; null bila tidak sedang menunggu warga.
+     *
+     * @return array{sejak: string, lewat: bool, diingatkan: string|null, batas_menit: int, portal: string|null}|null
+     */
+    private static function waitingInfo(ChatConversation $c, bool $withPortal = true): ?array
+    {
+        if ($c->isClosed() || $c->waiting_citizen_since === null) {
+            return null;
+        }
+        $limit = ChatService::citizenReminderMinutes();
+
+        return [
+            'sejak' => $c->waiting_citizen_since->toIso8601String(),
+            'lewat' => $c->waiting_citizen_since->lessThanOrEqualTo(now()->subMinutes($limit)),
+            'diingatkan' => $c->citizen_nudged_at?->toIso8601String(),
+            'batas_menit' => $limit,
+            // Datanya sudah diisi: yang ditunggu tinggal laporannya di portal.
+            'portal' => $withPortal ? self::awaitedPortal($c) : null,
+        ];
+    }
+
+    /** Portal tempat warga sedang ditunggu melapor; null bila yang ditunggu balasan chat. */
+    private static function awaitedPortal(ChatConversation $c): ?string
+    {
+        if (! in_array($c->messages()->reorder('id', 'desc')->value('sender_type'), ['user', 'guest'], true)) {
+            return null;
+        }
+
+        return $c->referrals()->open()->latest('id')->first()?->portal?->name;
     }
 
     /**
@@ -773,7 +914,7 @@ class AdminController extends Controller
     /** POST /admin/chat/{id}/baca — dipanggil saat pesan baru masuk ke utas yang sedang dibuka. */
     public function readChat(ChatConversation $conversation): JsonResponse
     {
-        $this->requireFeature(Feature::PesanMasuk, Level::Lihat);
+        abort_unless(TicketConversationService::mayView(request()->user(), $conversation), 403);
 
         $this->markReadIfHandler(request()->user(), $conversation);
 
@@ -787,7 +928,7 @@ class AdminController extends Controller
      */
     private function markReadIfHandler(User $user, ChatConversation $conversation): void
     {
-        if ($user->canFeature(Feature::PesanMasuk, Level::Kelola)) {
+        if (TicketConversationService::mayHandle($user, $conversation)) {
             $this->chat->markReadByAdmin($conversation);
         }
     }
@@ -802,7 +943,7 @@ class AdminController extends Controller
 
     public function sendChat(Request $request, ChatConversation $conversation): RedirectResponse
     {
-        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        abort_unless(TicketConversationService::mayHandle($request->user(), $conversation), 403, 'Anda tidak menangani percakapan ini.');
 
         $request->merge(['body' => trim((string) $request->input('body'))]);
         $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
@@ -815,6 +956,10 @@ class AdminController extends Controller
         // Bila petugas lain baru saja mengambilnya, balasan tetap terkirim
         // tetapi penanggung jawab tidak direbut.
         $tookOver = $this->chat->locked($conversation, function (ChatConversation $c) use ($data, $user): ?bool {
+            // Warga mengakhiri chat padahal tiketnya masih berjalan: petugas tetap bisa menghubungi.
+            if ($c->isClosed() && $c->hasOpenTicket()) {
+                $this->chat->resume($c);
+            }
             if ($c->isClosed()) {
                 return null;
             }
@@ -1510,6 +1655,7 @@ class AdminController extends Controller
         return Inertia::render('admin/pengaturan', [
             'settings' => [
                 'ews_enabled' => (bool) Setting::get('ews_enabled', true),
+                'citizen_reminder_minutes' => ChatService::citizenReminderMinutes(),
             ],
             // Tenggat SLA berasal dari tingkat dampak tiket (hanya dibaca).
             'sla_dampak' => collect(TicketImpact::cases())->reverse()->values()->map(fn (TicketImpact $i) => [
@@ -1539,6 +1685,7 @@ class AdminController extends Controller
         $data = $request->validate([
             'sla_response_minutes' => ['nullable', 'integer', 'min:1'],
             'ews_enabled' => ['nullable', 'boolean'],
+            'citizen_reminder_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
             'auto_disposition' => ['nullable', 'boolean'],
             'notification' => ['nullable', 'array'],
             'notification.pic_email' => ['nullable', 'email'],
@@ -1552,7 +1699,7 @@ class AdminController extends Controller
             unset($data['notification']);
         }
 
-        foreach ($data as $key => $value) {
+        foreach (array_filter($data, fn ($v) => $v !== null) as $key => $value) {
             Setting::put($key, $value);
         }
 
@@ -1768,8 +1915,7 @@ class AdminController extends Controller
      */
     private function hidesReporter(Ticket $t): bool
     {
-        return (bool) $t->visibility?->hidesIdentity()
-            && ! request()->user()?->canFeature($t->is_internal ? Feature::TiketInternal : Feature::Tiket, Level::Kelola);
+        return $t->hidesReporterFrom(request()->user());
     }
 
     private static function maskPhone(?string $phone): ?string
@@ -1903,7 +2049,7 @@ class AdminController extends Controller
     /** @return array<string, mixed> */
     private function conversationThread(int $id): array
     {
-        $conversation = ChatConversation::query()->with(['user', 'assignee:id,name', 'ticket:id,ticket_no'])->findOrFail($id);
+        $conversation = ChatConversation::query()->with(['user', 'assignee:id,name', 'ticket.unit', 'ticket.assignee:id,name'])->findOrFail($id);
         $nama = $conversation->participantName();
         $user = $conversation->user;
 
@@ -1936,31 +2082,58 @@ class AdminController extends Controller
             'milik_saya' => $conversation->assigned_to === request()->user()->id,
             'hasil' => $conversation->outcome ? ChatConversation::OUTCOMES[$conversation->outcome] ?? $conversation->outcome : null,
             'ditutup_at' => $conversation->closed_at?->toIso8601String(),
-            'tiket' => $conversation->ticket ? ['nomor' => $conversation->ticket->ticket_no, 'url' => '/admin/tiket/'.$conversation->ticket->ticket_no] : null,
+            'catatan_tutup' => $conversation->close_note,
+            'tiket' => ($ticket = $conversation->ticket) ? [
+                'nomor' => $ticket->ticket_no,
+                'url' => '/admin/tiket/'.$ticket->ticket_no,
+                'status' => $ticket->status?->value,
+                'status_label' => $ticket->status?->label(),
+                'berjalan' => $conversation->hasOpenTicket(),
+                'unit' => $ticket->unit?->displayName(),
+                'petugas' => $ticket->assignee?->name,
+                'boleh_tutup' => request()->user()->can('update', $ticket),
+                'boleh_buka' => request()->user()->can('view', $ticket),
+            ] : null,
+            'portal_saran' => $conversation->suggested_portal,
+            'tunggu_warga' => self::waitingInfo($conversation),
             'akun' => $this->accountSummary($conversation),
-            'messages' => $conversation->messages()->with('sender')->get()->map(fn (ChatMessage $m) => [
-                'id' => $m->id,
-                'body' => $m->body,
-                'sender_type' => $m->sender_type,
-                'penulis' => match ($m->sender_type) {
-                    'admin' => $m->sender?->name ?? 'Petugas',
-                    'ai' => 'Asisten AI',
-                    'system' => 'Sistem',
-                    default => $nama,
-                },
-                'pada' => $m->created_at?->toIso8601String(),
-                'dibaca' => $m->read_at !== null,
-                'jenis' => $m->kind(),
-                'lampiran' => ChatService::attachment($m, '/admin/chat/lampiran/'),
-                'konfirmasi' => ChatService::confirmation($m),
-                // Kartu kepuasan chat: jawaban warga (null = belum dijawab).
-                'kepuasan' => $m->kind() === ChatSatisfaction::KIND ? ['nilai' => $m->meta['nilai'] ?? null, 'label' => ChatSatisfaction::label($m->meta['nilai'] ?? null)] : null,
-                'sumber' => $m->meta['sumber'] ?? [],
-                'beda_sumber' => (bool) ($m->meta['beda_sumber'] ?? false),
-                'kebijakan' => (bool) ($m->meta['kebijakan'] ?? false),
-                'nilai' => $m->feedback,
-            ]),
+            'messages' => $this->threadMessages($conversation),
         ];
+    }
+
+    /**
+     * Isi utas untuk petugas (Pesan Masuk dan panel chat di detail tiket).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function threadMessages(ChatConversation $conversation, ?\Closure $only = null): array
+    {
+        $nama = $conversation->participantName();
+
+        return $conversation->messages()->when($only, $only)->with('sender')->get()->map(fn (ChatMessage $m) => [
+            'id' => $m->id,
+            'body' => $m->body,
+            'sender_type' => $m->sender_type,
+            'penulis' => match ($m->sender_type) {
+                'admin' => $m->sender?->name ?? 'Petugas',
+                'ai' => 'Asisten AI',
+                'system' => 'Sistem',
+                default => $nama,
+            },
+            'pada' => $m->created_at?->toIso8601String(),
+            'dibaca' => $m->read_at !== null,
+            'jenis' => $m->kind(),
+            'lampiran' => ChatService::attachment($m, '/admin/chat/lampiran/'),
+            'konfirmasi' => ChatService::confirmation($m),
+            'isian' => ChatService::referralForm($m),
+            'portal' => $m->meta['portal']['nama'] ?? null,
+            // Kartu kepuasan chat: jawaban warga (null = belum dijawab).
+            'kepuasan' => $m->kind() === ChatSatisfaction::KIND ? ['nilai' => $m->meta['nilai'] ?? null, 'label' => ChatSatisfaction::label($m->meta['nilai'] ?? null)] : null,
+            'sumber' => $m->meta['sumber'] ?? [],
+            'beda_sumber' => (bool) ($m->meta['beda_sumber'] ?? false),
+            'kebijakan' => (bool) ($m->meta['kebijakan'] ?? false),
+            'nilai' => $m->feedback,
+        ])->all();
     }
 
     /**

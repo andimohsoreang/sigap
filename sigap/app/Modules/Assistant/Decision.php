@@ -5,7 +5,7 @@ namespace App\Modules\Assistant;
 /**
  * Keputusan {@see ResponsePolicy} untuk satu pesan warga; diubah menjadi pesan
  * oleh {@see ReplyComposer}. `answerFirst`: jawaban bersumber ditampilkan lebih
- * dulu sebelum langkah berikutnya (rujukan, ringkasan aduan, serah ke petugas).
+ * dulu sebelum langkah berikutnya (ringkasan aduan, serah ke petugas).
  */
 final readonly class Decision
 {
@@ -20,9 +20,6 @@ final readonly class Decision
 
     /** Aduan tanpa detail: tanya masalahnya dulu. */
     public const ASK_DETAILS = 'tanya_detail';
-
-    /** Rujuk ke portal yang menangani aduan itu. */
-    public const REFER = 'rujuk';
 
     /** Pertanyaan informasi yang perlu ditelaah petugas. */
     public const COMPLEX = 'kompleks';

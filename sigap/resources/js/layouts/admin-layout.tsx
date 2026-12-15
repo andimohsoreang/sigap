@@ -9,6 +9,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useChatUnread } from '@/hooks/use-chat-unread';
+import { useLive } from '@/hooks/use-live';
 import { useFeature, type FeatureKey } from '@/lib/fitur';
 import { cn } from '@/lib/utils';
 import { TombolPanduanAdmin } from '@/tur/tombol-panduan';
@@ -263,6 +264,8 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
     const { auth, flash, chat_waiting: waiting, rujukan_perlu: rujukanPerlu, wbs_baru: wbsBaru } = usePage<SharedData>().props;
     const url = usePage().url;
     const chatUnread = useChatUnread();
+    // Angka di menu dan lonceng ikut data terbaru di semua halaman panel.
+    useLive({ only: ['chat_unread', 'chat_waiting', 'rujukan_perlu', 'wbs_baru', 'notifikasi'] });
     const [mobileOpen, setMobileOpen] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
 

@@ -35,6 +35,7 @@ class Portal extends Model
         'keywords',
         'steps',
         'prepare',
+        'report_types',
         'proof_label',
         'track_completion',
         'managed_by',
@@ -97,6 +98,42 @@ class Portal extends Model
     public function prepareList(): array
     {
         return self::lines($this->prepare);
+    }
+
+    /**
+     * Data yang diisi warga di chat sebelum membuka portal, per jenis laporan.
+     * Format isian admin: baris biasa = nama jenis laporan, baris berawalan
+     * "-" = satu data yang diminta; "(opsional)" di ujungnya = boleh kosong.
+     *
+     * @return list<array{nama: string, kolom: list<array{label: string, wajib: bool}>}>
+     */
+    public function reportTypeList(): array
+    {
+        $types = [];
+        foreach (self::lines($this->report_types) as $line) {
+            if (! str_starts_with($line, '-')) {
+                $types[] = ['nama' => $line, 'kolom' => []];
+
+                continue;
+            }
+            $label = trim(ltrim($line, '- '));
+            if ($label === '' || $types === []) {
+                continue;
+            }
+            $optional = (bool) preg_match('/\(opsional\)$/iu', $label);
+            $types[array_key_last($types)]['kolom'][] = [
+                'label' => trim((string) preg_replace('/\(opsional\)$/iu', '', $label)),
+                'wajib' => ! $optional,
+            ];
+        }
+
+        return $types;
+    }
+
+    /** @return array{nama: string, kolom: list<array{label: string, wajib: bool}>}|null */
+    public function reportType(?string $name): ?array
+    {
+        return collect($this->reportTypeList())->firstWhere('nama', $name);
     }
 
     /** Kartu portal untuk chat (aman untuk publik). */

@@ -6,20 +6,17 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
-use App\Models\Portal;
-use App\Models\Referral;
 use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\Level;
 use App\Modules\ContactCenter\ChatService;
-use App\Modules\Referral\ReferralService;
 use App\Services\AuditService;
 use App\Services\ChatAttachmentService;
 use App\Services\StaffRegistrationService;
+use App\Services\TicketConversationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -43,7 +40,7 @@ class ContactCenterController extends Controller
     public function __construct(
         private readonly ChatService $chat,
         private readonly AuditService $audit,
-        private readonly ReferralService $referrals,
+        private readonly TicketConversationService $link,
         private readonly StaffRegistrationService $registrations,
     ) {}
 
@@ -79,7 +76,8 @@ class ContactCenterController extends Controller
         // Dikunci: bila dua petugas menutup bersamaan, hanya yang pertama yang
         // mengirim pemberitahuan ke warga dan mencatat hasilnya.
         $closed = $this->chat->locked($conversation, function (ChatConversation $c) use ($notice, $data, $request): bool {
-            if ($c->isClosed()) {
+            // Bertiket: percakapan ditutup lewat tiketnya, bukan dengan hasil lain.
+            if ($c->isClosed() || $c->hasOpenTicket()) {
                 return false;
             }
             if ($notice !== null) {
@@ -98,52 +96,54 @@ class ContactCenterController extends Controller
     }
 
     /**
-     * POST /admin/chat/{conversation}/rujuk — rujuk warga ke portal lain
-     * (mis. aduan lahan → Trans Tuntas). Petugas yang merujuk menjadi
-     * penanggung jawab sampai warga berhasil.
+     * POST /admin/chat/{conversation}/tutup-tanpa-balasan — warga tidak
+     * membalas: percakapan (dan tiketnya bila ada) selesai dengan catatan.
      */
-    public function refer(Request $request, ChatConversation $conversation): RedirectResponse
+    public function closeUnanswered(Request $request, ChatConversation $conversation): RedirectResponse
     {
-        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        $this->authorizeHandler($request->user(), $conversation);
 
-        $data = $request->validate([
-            'portal' => ['required', Rule::exists('portals', 'code')->where('is_active', true)->where('audience', Portal::AUDIENCE_PUBLIC)],
-            'ringkasan' => ['nullable', 'string', 'max:1000'],
+        $request->merge(['catatan' => trim((string) $request->input('catatan'))]);
+        $data = $request->validate(['catatan' => ['required', 'string', 'min:5', 'max:1000']], [
+            'catatan.required' => 'Catatan wajib diisi, mis. sudah berapa kali warga diingatkan.',
+            'catatan.min' => 'Catatan terlalu singkat.',
         ]);
 
-        $portal = Portal::query()->where('code', $data['portal'])->firstOrFail();
-        $user = $request->user();
-
-        // Dikunci: dua petugas yang merujuk bersamaan tidak membuat dua rujukan.
-        $referral = $this->chat->locked($conversation, function (ChatConversation $conversation) use ($portal, $user, $data): ?Referral {
-            if ($conversation->isClosed()) {
-                return null;
-            }
-            $summary = $data['ringkasan'] ?? $conversation->ai_summary;
-            $referral = $this->referrals->create($portal, $conversation, $summary, $user);
-
-            $this->chat->send(
-                $conversation,
-                "Petugas merujuk Anda ke {$portal->name}. Buka pengantar di bawah untuk langkah, hal yang perlu disiapkan, dan ringkasan aduan Anda. "
-                    .Str::before($user->name, ' ').' mendampingi Anda sampai berhasil.',
-                'system',
-                null,
-                [
-                    'kind' => 'rujukan',
-                    'portal' => $portal->card(),
-                    'rujukan' => ['kode' => $referral->code, 'url' => $referral->publicUrl(), 'pendamping' => Str::before($user->name, ' ')],
-                ],
-            );
-            $this->chat->close($conversation, 'rujuk_portal', $user->id);
-
-            return $referral;
-        });
-        if ($referral === null) {
+        if (! $this->link->closeUnanswered($conversation, $request->user(), $data['catatan'])) {
             return back()->with('error', self::alreadyClosed($conversation));
         }
-        $this->audit->safe('chat.referred', $conversation, "Percakapan #{$conversation->id} dirujuk ke {$portal->name} ({$referral->code}).");
+        $this->audit->safe('chat.closed', $conversation, "Percakapan #{$conversation->id} ditutup: warga tidak membalas. Catatan: {$data['catatan']}");
 
-        return back()->with('success', "Warga dirujuk ke {$portal->name}. Pantau di menu Rujukan sampai berhasil.");
+        return back()->with('success', 'Percakapan ditutup karena warga tidak membalas. Catatan tersimpan.');
+    }
+
+    /** POST /admin/chat/{conversation}/ingatkan — ingatkan warga yang belum membalas. */
+    public function nudge(Request $request, ChatConversation $conversation): RedirectResponse
+    {
+        $user = $request->user();
+        $this->authorizeHandler($user, $conversation);
+        $data = $request->validate(['pesan' => ['nullable', 'string', 'max:500']]);
+
+        $sent = $this->chat->locked($conversation, function (ChatConversation $c) use ($user, $data): bool {
+            if ($c->isClosed()) {
+                return false;
+            }
+            if ($c->isWithAssistant() || $c->assigned_to === null) {
+                $this->chat->takeOver($c, $user->id);
+            }
+            $this->chat->nudgeCitizen($c, $user->id, $data['pesan'] ?? null);
+
+            return true;
+        });
+
+        return $sent
+            ? back()->with('success', 'Pengingat terkirim ke chat warga.')
+            : back()->with('error', self::alreadyClosed($conversation));
+    }
+
+    private function authorizeHandler(User $user, ChatConversation $conversation): void
+    {
+        abort_unless(TicketConversationService::mayHandle($user, $conversation), 403, 'Anda tidak menangani percakapan ini.');
     }
 
     /**
@@ -355,15 +355,18 @@ class ContactCenterController extends Controller
     /** GET /admin/chat/lampiran/{message} — petugas melihat lampiran chat. */
     public function attachment(ChatMessage $message, ChatAttachmentService $files): BinaryFileResponse
     {
-        $this->requireFeature(Feature::PesanMasuk, Level::Lihat);
+        $conversation = ChatConversation::query()->findOrFail($message->conversation_id);
+        abort_unless(TicketConversationService::mayView(request()->user(), $conversation), 403);
 
         return ChatController::serveAttachment($message, $files);
     }
 
-    /** "7324 •••• •••• 0012". */
     /** Pesan untuk petugas yang kalah cepat menutup/merujuk percakapan. */
     private static function alreadyClosed(ChatConversation $conversation): string
     {
+        if (! $conversation->isClosed() && $conversation->hasOpenTicket()) {
+            return "Percakapan ini terhubung ke tiket {$conversation->ticket->ticket_no} yang masih berjalan. Selesaikan tiketnya, percakapan ikut ditutup.";
+        }
         $by = $conversation->closed_by ? User::query()->whereKey($conversation->closed_by)->value('name') : null;
 
         return 'Percakapan sudah ditutup'.($by ? " oleh {$by}" : '').'.';

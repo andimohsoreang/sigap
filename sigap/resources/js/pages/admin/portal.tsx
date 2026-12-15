@@ -29,6 +29,7 @@ interface Portal {
     keywords: string | null;
     steps: string | null;
     prepare: string | null;
+    report_types: string | null;
     proof_label: string | null;
     track_completion: boolean;
     managed_by: string | null;
@@ -64,6 +65,7 @@ const toForm = (p: Portal) => ({
     keywords: p.keywords ?? '',
     steps: p.steps ?? '',
     prepare: p.prepare ?? '',
+    report_types: p.report_types ?? '',
     proof_label: p.proof_label ?? '',
     track_completion: p.track_completion,
     managed_by: p.managed_by ?? '',
@@ -84,6 +86,7 @@ const EMPTY = {
     keywords: '',
     steps: '',
     prepare: '',
+    report_types: '',
     proof_label: '',
     track_completion: false,
     managed_by: '',
@@ -475,6 +478,23 @@ export default function PortalPage({ portals, can_edit: canEdit }: Props) {
                                         rows={5}
                                         value={form.data.prepare}
                                         onChange={(e) => form.setData('prepare', e.target.value)}
+                                    />
+                                </Field>
+                                <Field
+                                    id="portal-report-types"
+                                    label="Data yang diisi warga di chat, per jenis laporan"
+                                    error={form.errors.report_types}
+                                    help={
+                                        'Baris biasa = jenis laporan. Baris berawalan "-" = data yang diisi; tambahkan (opsional) bila boleh kosong. Jangan minta NIK.'
+                                    }
+                                    className="md:col-span-2"
+                                >
+                                    <Textarea
+                                        id="portal-report-types"
+                                        rows={8}
+                                        value={form.data.report_types}
+                                        onChange={(e) => form.setData('report_types', e.target.value)}
+                                        placeholder={'Sengketa lahan\n- Nama lengkap sesuai KTP\n- Lokasi lahan\n- Bukti yang dimiliki (opsional)'}
                                     />
                                 </Field>
                                 <Field id="portal-managed-by" label="Pengelola" error={form.errors.managed_by} className="md:col-span-2">

@@ -38,6 +38,7 @@ export function reverbClientOptions(env: ReverbEnv, fallbackHost?: string): Reve
         wsPort: port,
         wssPort: port,
         forceTLS: tls,
-        enabledTransports: tls ? ['wss'] : ['ws'],
+        // pusher-js menamai transport TLS-nya tetap `ws`; hanya `wss` = tidak pernah tersambung.
+        enabledTransports: tls ? ['ws', 'wss'] : ['ws'],
     };
 }

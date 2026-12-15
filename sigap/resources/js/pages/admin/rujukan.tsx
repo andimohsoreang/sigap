@@ -1,4 +1,5 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useLive } from '@/hooks/use-live';
 import AdminLayout from '@/layouts/admin-layout';
 import { useFeature } from '@/lib/fitur';
 import { cn } from '@/lib/utils';
@@ -18,7 +19,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 type Tab = 'perlu_tindakan' | 'menunggu' | 'selesai';
-type Status = 'dirujuk' | 'dibuka' | 'butuh_bantuan' | 'berhasil' | 'gagal';
+type Status = 'dirujuk' | 'dibuka' | 'butuh_bantuan' | 'berhasil' | 'gagal' | 'ditutup';
 
 interface Row {
     kode: string;
@@ -50,6 +51,8 @@ interface Detail extends Row {
     tautan_warga: string;
     portal_url: string | null;
     percakapan_id: number | null;
+    jenis_laporan: string | null;
+    tiket: { nomor: string; status_label: string | null; boleh_buka: boolean } | null;
     assigned_to: number | null;
     bisa_kelola: boolean;
     terbuka: boolean;
@@ -84,6 +87,7 @@ const TABS: { value: Tab; label: string }[] = [
  */
 export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, active, kpi, board, admins }: Props) {
     const can = useFeature();
+    useLive({ topics: ['rujukan', 'tiket'], only: ['tab_counts', 'referrals', 'active', 'kpi', 'board'] });
     // Kelola Rujukan: lihat & tangani rujukan semua petugas.
     const isSuper = can('rujukan', 'kelola');
     const [search, setSearch] = useState(q);
@@ -306,7 +310,7 @@ export default function Rujukan({ tab, milik, q, tab_counts: counts, referrals, 
 function RowState({ row: r }: { row: Row }) {
     if (r.status === 'butuh_bantuan') return <State tone="amber" icon={LifeBuoy} text="Warga minta bantuan" />;
     if (r.status === 'berhasil') return <State tone="green" icon={CheckCircle2} text="Berhasil" />;
-    if (r.status === 'gagal') return <State tone="gray" icon={CheckCircle2} text="Ditutup" />;
+    if (r.status === 'gagal' || r.status === 'ditutup') return <State tone="gray" icon={CheckCircle2} text="Ditutup" />;
     if (r.perlu_tindakan) return <State tone="red" icon={TriangleAlert} text="Belum ada kabar, hubungi warga" />;
     return <State tone="gray" icon={Hourglass} text={`Menunggu warga sampai ${formatDate(r.batas)}`} />;
 }
@@ -409,10 +413,30 @@ function DetailPanel({ detail: d, admins, onBack }: { detail: Detail; admins: { 
                     {extra && <ExtraForm kind={extra} detail={d} admins={admins} onDone={() => setExtra(null)} />}
                 </div>
 
+                {(d.tiket || d.jenis_laporan) && (
+                    <p data-tour="rujukan.tiket" className="border-t border-gray-100 px-4 py-3 text-sm text-gray-700">
+                        {d.tiket && (
+                            <>
+                                Tiket{' '}
+                                {d.tiket.boleh_buka ? (
+                                    <Link href={`/admin/tiket/${d.tiket.nomor}`} className="text-primary font-mono font-semibold hover:underline">
+                                        {d.tiket.nomor}
+                                    </Link>
+                                ) : (
+                                    <b className="font-mono">{d.tiket.nomor}</b>
+                                )}{' '}
+                                · {d.tiket.status_label}
+                            </>
+                        )}
+                        {d.tiket && d.jenis_laporan ? ' · ' : ''}
+                        {d.jenis_laporan && `Jenis laporan: ${d.jenis_laporan}`}
+                    </p>
+                )}
+
                 <dl className="grid gap-x-6 gap-y-3 border-t border-gray-100 p-4 text-sm sm:grid-cols-[2fr_1fr]">
                     <div>
                         <dt className="text-xs text-gray-500">Ringkasan aduan</dt>
-                        <dd className="mt-0.5 text-gray-800">{d.ringkasan ?? '—'}</dd>
+                        <dd className="mt-0.5 whitespace-pre-line text-gray-800">{d.ringkasan ?? '—'}</dd>
                     </div>
                     <div>
                         <dt className="text-xs text-gray-500">Kontak warga</dt>
@@ -487,9 +511,9 @@ function NextStep({ detail: d, onEnterCode }: { detail: Detail; onEnterCode: () 
             </Box>
         );
     }
-    if (d.status === 'gagal') {
+    if (d.status === 'gagal' || d.status === 'ditutup') {
         return (
-            <Box tone="gray" icon={CheckCircle2} title="Ditutup tidak berhasil">
+            <Box tone="gray" icon={CheckCircle2} title={d.status === 'gagal' ? 'Ditutup tidak berhasil' : d.status_label}>
                 {d.alasan_tutup}
             </Box>
         );

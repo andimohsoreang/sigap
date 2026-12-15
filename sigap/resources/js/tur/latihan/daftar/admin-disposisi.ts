@@ -464,7 +464,7 @@ export const USE_CASE: UseCase[] = [
                     'Tombol "Alihkan" dan "Tarik" tidak tampil, begitu juga formulir disposisi.',
                     'Panel hanya berisi satu kalimat keterangan. Unit yang pernah menangani tercatat di "Riwayat disposisi" dengan status "Selesai".',
                 ],
-                pesan: ['Tiket tidak didisposisikan ke unit kerja.'],
+                pesan: ['Tiket sudah ditutup, disposisinya berakhir.'],
                 pemulihan: [
                     'Buka kembali tiket lewat "Tindak lanjut" (Selesai ke Diproses). Disposisi terakhir aktif lagi di unit yang sama, lalu bisa dialihkan atau ditarik.',
                 ],

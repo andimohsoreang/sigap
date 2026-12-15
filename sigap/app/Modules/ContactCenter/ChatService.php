@@ -7,7 +7,11 @@ use App\Events\ChatUnreadChanged;
 use App\Models\AccountActivation;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
+use App\Models\Referral;
+use App\Models\Setting;
 use App\Models\Ticket;
+use App\Modules\Access\Feature;
+use App\Services\NotificationService;
 use App\Support\ChatSatisfaction;
 use App\Support\Provinces;
 use Closure;
@@ -22,6 +26,8 @@ use Illuminate\Support\Facades\Log;
  */
 class ChatService
 {
+    public const NUDGE_TEXT = 'Apakah Anda masih membutuhkan bantuan? Kami menunggu balasan Anda di percakapan ini. Bila mengalami kendala, tulis kendalanya agar kami bantu.';
+
     private const REFERENCE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
     /**
@@ -64,6 +70,7 @@ class ChatService
             : $query->update(['last_message_at' => now()]);
 
         $conversation->refresh();
+        $this->trackAnswer($conversation, $senderType);
 
         // Best-effort: pesan sudah tersimpan meski Reverb sedang mati (PRD D5).
         $this->broadcast(new ChatMessageSent($message));
@@ -72,6 +79,114 @@ class ChatService
         }
 
         return $message;
+    }
+
+    /**
+     * Siapa menunggu siapa: pesan petugas memulai hitungan "warga belum
+     * membalas", pesan warga menghapusnya. Petugas unit yang memegang tiket
+     * tidak selalu membuka Pesan Masuk, jadi ia diberi tahu lewat lonceng.
+     */
+    private function trackAnswer(ChatConversation $conversation, string $senderType): void
+    {
+        if ($senderType === 'admin') {
+            $this->awaitCitizen($conversation);
+
+            return;
+        }
+        if (! in_array($senderType, ['user', 'guest'], true)) {
+            return;
+        }
+
+        $answered = $conversation->waiting_citizen_since !== null;
+        if ($answered || $conversation->citizen_nudged_at !== null) {
+            $conversation->forceFill(['waiting_citizen_since' => null, 'citizen_nudged_at' => null, 'staff_alerted_at' => null])->save();
+        }
+        if ($answered && $conversation->assigned_to !== null && $conversation->hasOpenTicket() && ($handler = $conversation->assignee()->first())) {
+            $ticket = $conversation->ticket;
+            app(NotificationService::class)->notify(
+                app(NotificationService::class)->ticketPayload($ticket, 'warga_membalas', "{$conversation->participantName()} membalas di chat."),
+                $handler,
+            );
+        }
+    }
+
+    /** Menit menunggu balasan warga sebelum petugas diingatkan (Pengaturan). */
+    public static function citizenReminderMinutes(): int
+    {
+        return max(1, (int) Setting::get('citizen_reminder_minutes', 15));
+    }
+
+    /**
+     * Ingatkan petugas bahwa warganya belum membalas melewati batas waktu.
+     * Sekali per pesan. Tiket tanpa rujukan tidak diingatkan: kabar
+     * perkembangan ke warga tidak selalu perlu dibalas.
+     *
+     * @return int jumlah percakapan yang diingatkan
+     */
+    public function alertUnanswered(): int
+    {
+        $minutes = self::citizenReminderMinutes();
+        $due = ChatConversation::query()
+            ->with(['assignee.workUnit', 'user:id,name', 'ticket'])
+            ->whereNull('closed_at')
+            ->where('handled_by', ChatConversation::HANDLED_STAFF)
+            ->whereNotNull('assigned_to')
+            ->whereNull('staff_alerted_at')
+            ->where('waiting_citizen_since', '<=', now()->subMinutes($minutes))
+            ->limit(200)
+            ->get();
+
+        foreach ($due as $conversation) {
+            $conversation->forceFill(['staff_alerted_at' => now()])->save();
+            $handler = $conversation->assignee;
+            if ($handler === null) {
+                continue;
+            }
+            $name = $conversation->participantName();
+            $inbox = $handler->canFeature(Feature::PesanMasuk) || $conversation->ticket === null;
+            $body = "{$name} belum membalas {$minutes} menit. Ingatkan lewat chat, atau tutup dengan catatan bila tetap tidak ada jawaban.";
+            app(NotificationService::class)->notify([
+                'event' => 'warga_belum_membalas',
+                'nomor' => $conversation->ticket?->ticket_no ?? $conversation->reference ?? "#{$conversation->id}",
+                'subject' => "[Contact Center] {$name} belum membalas",
+                'title' => 'Warga belum membalas',
+                'body' => $body,
+                'message' => $body,
+                'cta_url' => $inbox ? "/admin/chat?tab=semua&conversation={$conversation->id}" : "/admin/tiket/{$conversation->ticket->ticket_no}",
+                'cta_label' => 'Buka percakapan',
+                'meta' => [],
+            ], $handler);
+        }
+
+        return $due->count();
+    }
+
+    /** Mulai hitungan menunggu warga (pesan petugas, kartu rujukan). */
+    public function awaitCitizen(ChatConversation $conversation): void
+    {
+        $conversation->forceFill(['waiting_citizen_since' => now(), 'staff_alerted_at' => null])->save();
+    }
+
+    /** Ingatkan warga yang belum membalas; hitungan waktu tunggunya mulai lagi. */
+    public function nudgeCitizen(ChatConversation $conversation, int $staffId, ?string $text = null): ChatMessage
+    {
+        $message = $this->send($conversation, filled($text) ? trim((string) $text) : self::NUDGE_TEXT, 'admin', $staffId, ['kind' => 'pengingat']);
+        $conversation->forceFill(['citizen_nudged_at' => now()])->save();
+
+        return $message;
+    }
+
+    /** Buka lagi percakapan yang tiketnya masih berjalan; tetap di tangan petugas. */
+    public function resume(ChatConversation $conversation, ?int $assigneeId = null): void
+    {
+        $conversation->forceFill([
+            'handled_by' => ChatConversation::HANDLED_STAFF,
+            'outcome' => null,
+            'closed_at' => null,
+            'closed_by' => null,
+            'close_note' => null,
+            'assigned_to' => $assigneeId ?? $conversation->assigned_to,
+        ])->save();
     }
 
     /** Beri tahu petugas (badge + siaran) bahwa percakapan menunggu ditangani. */
@@ -155,13 +270,17 @@ class ChatService
             'closed_by' => $userId,
             'ticket_id' => $ticket?->id ?? $conversation->ticket_id,
             'assigned_to' => $conversation->assigned_to ?? $userId,
+            'waiting_citizen_since' => null,
+            'citizen_nudged_at' => null,
+            'staff_alerted_at' => null,
+            'suggested_portal' => null,
         ])->save();
 
         // Sesi tanpa tiket: tanya kepuasan singkat. Sesi bertiket mendapat
         // survei 9 unsur SKM saat tiketnya selesai (inviteSurvey). Rujukan ke
         // portal belum tentu berhasil, jadi kartu kepuasan baru dikirim saat
         // rujukan dinyatakan berhasil (askSatisfaction dari modul Rujukan).
-        if (! in_array($outcome, ['tiket', 'rujuk_portal'], true) && ! $this->hasSessionTicket($conversation)) {
+        if (! in_array($outcome, ['tiket', 'rujuk_portal', 'tidak_dibalas'], true) && ! $this->hasSessionTicket($conversation)) {
             $this->askSatisfaction($conversation);
         }
     }
@@ -224,7 +343,8 @@ class ChatService
             return;
         }
 
-        ChatConversation::query()->where('ticket_id', $ticket->id)->get()->each(fn (ChatConversation $c) => $this->send(
+        // Ditutup karena warga tidak membalas: "sudah selesai ditangani" tidak tepat di sini.
+        ChatConversation::query()->where('ticket_id', $ticket->id)->get()->reject(fn (ChatConversation $c) => $c->outcome === 'tidak_dibalas')->each(fn (ChatConversation $c) => $this->send(
             $c,
             "Pengaduan {$ticket->ticket_no} sudah selesai ditangani. Mohon isi survei kepuasan singkat (kurang dari 3 menit) agar layanan kami makin baik.",
             'system',
@@ -262,6 +382,9 @@ class ChatService
             'closed_at' => now(),
             'closed_by' => $userId,
             'unread_user' => 0,
+            'waiting_citizen_since' => null,
+            'citizen_nudged_at' => null,
+            'staff_alerted_at' => null,
         ])->save();
 
         return $message;
@@ -310,7 +433,16 @@ class ChatService
                 'target_at' => $ticket->sla_due_at?->toIso8601String(),
                 'url' => '/lacak/'.$ticket->ticket_no,
             ] : null,
+            'rujukan' => $this->openReferral($conversation),
         ];
+    }
+
+    /** Rujukan yang masih berjalan, untuk panel warga. */
+    private function openReferral(ChatConversation $conversation): ?array
+    {
+        $referral = Referral::query()->open()->with('portal:id,name')->where('conversation_id', $conversation->id)->latest('id')->first();
+
+        return $referral ? ['kode' => $referral->code, 'portal' => $referral->portal?->name, 'url' => $referral->publicUrl()] : null;
     }
 
     /** "0812 •••• 4471" atau "si***@gmail.com". */
@@ -463,6 +595,16 @@ class ChatService
                 'unread_user' => DB::raw('unread_user + '.(int) $guest->unread_user),
                 'last_message_at' => max($own->last_message_at, $guest->last_message_at) ?? now(),
             ]);
+            Referral::query()->where('conversation_id', $guest->id)->update(['conversation_id' => $own->id, 'user_id' => $userId]);
+            // Tiket tamu yang masih berjalan dan petugas yang memegangnya ikut pindah.
+            // Begitu juga percakapan tamu yang sedang menunggu petugas.
+            $withStaff = ! $guest->isClosed() && ! $guest->isWithAssistant();
+            if (! $own->hasOpenTicket() && ($guest->hasOpenTicket() || ($withStaff && ($own->isClosed() || $own->isWithAssistant())))) {
+                $own->refresh()->forceFill($guest->only([
+                    'handled_by', 'handoff_at', 'handoff_reason', 'ai_summary', 'assigned_to', 'suggested_portal', 'contact',
+                    'waiting_citizen_since', 'citizen_nudged_at', 'staff_alerted_at',
+                ]) + ['ticket_id' => $guest->ticket_id ?? $own->ticket_id, 'closed_at' => null, 'closed_by' => null, 'outcome' => null])->save();
+            }
             $guest->delete();
         });
     }
@@ -516,6 +658,7 @@ class ChatService
             'aktivasi' => self::activationLink($meta['aktivasi'] ?? null),
             'lampiran' => self::attachment($m, '/chat/lampiran/'),
             'konfirmasi' => self::confirmation($m),
+            'isian' => self::referralForm($m),
             'kepuasan' => ChatSatisfaction::card($m),
             'nilai' => $m->feedback,
         ];
@@ -560,6 +703,29 @@ class ChatService
             'status' => (string) ($m->meta['status'] ?? 'menunggu'),
             'koreksi' => $m->meta['koreksi'] ?? null,
             'perbaikan' => array_values($m->meta['perbaikan'] ?? []),
+        ];
+    }
+
+    /**
+     * Kartu rujukan: penjelasan formulir portal dan data yang diisi warga dulu.
+     *
+     * @return array{id: int, jenis: string|null, langkah: list<string>, siapkan: list<string>, kolom: list<array{label: string, wajib: bool, awal: string|null}>, status: string, jawaban: list<array{label: string, nilai: string}>}|null
+     */
+    public static function referralForm(ChatMessage $m): ?array
+    {
+        $form = $m->meta['isian'] ?? null;
+        if ($m->kind() !== 'rujukan' || ! is_array($form)) {
+            return null;
+        }
+
+        return [
+            'id' => $m->id,
+            'jenis' => $form['jenis'] ?? null,
+            'langkah' => array_values($form['langkah'] ?? []),
+            'siapkan' => array_values($form['siapkan'] ?? []),
+            'kolom' => array_values($form['kolom'] ?? []),
+            'status' => (string) ($form['status'] ?? 'menunggu'),
+            'jawaban' => array_values($form['jawaban'] ?? []),
         ];
     }
 

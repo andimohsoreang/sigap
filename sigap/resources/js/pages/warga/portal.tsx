@@ -1,3 +1,4 @@
+import { useLive } from '@/hooks/use-live';
 import { Link, router, useForm } from '@inertiajs/react';
 import { Clock, Download, FilePlus2, FileText, Link2, LogOut, MailCheck, MessageCircle, Phone, Save, Search, Trash2, UserRound } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
@@ -35,6 +36,8 @@ interface TicketRow {
 }
 
 interface Props {
+    /** Kanal tanda perubahan (lihat use-live). */
+    kanal_live?: string | null;
     profile: Profile;
     tickets: TicketRow[];
     /** Laporan publik tanpa akun dengan NIK yang sama, siap disambungkan. */
@@ -53,7 +56,8 @@ const STATUS_STYLE: Record<string, string> = {
 const iconButton =
     'flex h-10 w-10 items-center justify-center rounded-xl text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f1f4f7)]';
 
-export default function WargaPortal({ profile, tickets, laporan_belum_tersambung }: Props) {
+export default function WargaPortal({ profile, tickets, laporan_belum_tersambung, kanal_live: kanalLive }: Props) {
+    useLive({ channel: kanalLive, only: ['tickets'], enabled: Boolean(kanalLive) });
     const [filter, setFilter] = useState('');
     const filteredTickets = useMemo(() => {
         const q = filter.trim().toLowerCase();

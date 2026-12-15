@@ -6,8 +6,6 @@ use App\Enums\UserRole;
 use App\Models\Category;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
-use App\Models\Portal;
-use App\Models\Referral;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Modules\ContactCenter\ChatService;
@@ -124,17 +122,5 @@ class ChatDuaPetugasTest extends TestCase
         $system = ChatMessage::query()->where('conversation_id', $conversation->id)->where('sender_type', 'system')->get();
         // Satu pemberitahuan penutupan + satu kartu kepuasan, bukan dua-duanya ganda.
         $this->assertSame(['ditutup', 'nilai_layanan'], $system->map->kind()->all());
-    }
-
-    public function test_referring_a_closed_chat_creates_no_referral(): void
-    {
-        $conversation = $this->waiting();
-        $portal = Portal::query()->publicActive()->firstOrFail();
-
-        $this->actingAs($this->andi)->post("/admin/chat/{$conversation->id}/rujuk", ['portal' => $portal->code])->assertSessionHas('success');
-        $this->actingAs($this->budi)->post("/admin/chat/{$conversation->id}/rujuk", ['portal' => $portal->code])
-            ->assertSessionHas('error', 'Percakapan sudah ditutup oleh Andi Petugas.');
-
-        $this->assertSame(1, Referral::query()->count());
     }
 }

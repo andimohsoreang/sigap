@@ -58,10 +58,9 @@ final class ResponsePolicy
             return Decision::of(Decision::ASK_DETAILS);
         }
 
-        // Aduan/urusan pribadi yang dilayani portal lain: dirujuk dengan pengantar.
-        if ($portal?->track_completion && $complaint) {
-            return Decision::of(Decision::REFER, $sourced);
-        }
+        // Aduan/urusan pribadi selalu ke petugas, juga bila ada portal yang
+        // melayaninya: petugas yang memverifikasi, menerbitkan tiket, dan
+        // merujuk. Portalnya hanya dititipkan sebagai saran (ReplyComposer).
 
         // Informasi yang tidak tuntas dengan ketentuan umum: ditelaah petugas.
         if ($result['kompleks'] && $result['jenis'] === 'informasi') {

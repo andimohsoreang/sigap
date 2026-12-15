@@ -1,8 +1,10 @@
+import { TicketChatPanel, type TicketChat } from '@/components/sigap/chat-tiket-panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useLive } from '@/hooks/use-live';
 import AdminLayout, { ImpactBadge, StatusBadge } from '@/layouts/admin-layout';
 import { formatDateTime, OPEN_STATUSES, slaDeadline, SOURCE_LABEL } from '@/lib/admin-format';
 import { cn } from '@/lib/utils';
@@ -23,7 +25,7 @@ import {
     RotateCcw,
     Undo2,
 } from 'lucide-react';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 
 interface Detail {
     nomor: string;
@@ -171,6 +173,21 @@ interface Props {
     survei: Survei | null;
     tinjau: Tinjau | null;
     duplikat?: Duplikat;
+    /** Percakapan asal tiket; null bila bukan dari chat atau tidak boleh dilihat. */
+    chat?: TicketChat | null;
+    rujukan?: Rujukan[];
+}
+
+interface Rujukan {
+    kode: string;
+    portal: string | null;
+    jenis: string | null;
+    status: string;
+    status_label: string;
+    bukti: string | null;
+    bukti_label: string;
+    ringkasan: string | null;
+    url: string | null;
 }
 
 const VISIBILITY_LABEL: Record<string, string> = {
@@ -199,7 +216,13 @@ export default function TiketDetail({
     survei,
     tinjau,
     duplikat,
+    chat = null,
+    rujukan = [],
 }: Props) {
+    useLive({
+        topics: ['tiket', 'chat', 'rujukan'],
+        only: ['ticket', 'boleh_kelola', 'boleh_catat', 'boleh_tinjau', 'disposisi', 'duplikat', 'survei', 'tinjau', 'chat', 'rujukan'],
+    });
     const transisi = ticket.transisi ?? [];
     // Petugas unit pada tiket tertutup: hanya buka kembali untuk tinjau ulang.
     const bolehStatus = bolehKelola || bolehTinjau;
@@ -318,6 +341,41 @@ export default function TiketDetail({
                             )}
                         </dl>
                     </Panel>
+
+                    {chat && (
+                        <Panel title="Chat dengan warga" count={chat.messages.length} data-tour="tiketdetail.chat">
+                            <TicketChatPanel key={chat.id} chat={chat} ticketNo={ticket.nomor} ticketOpen={OPEN_STATUSES.includes(ticket.status)} />
+                        </Panel>
+                    )}
+
+                    {rujukan.length > 0 && (
+                        <Panel title="Rujukan ke portal" data-tour="tiketdetail.rujukan">
+                            <ul className="space-y-4">
+                                {rujukan.map((r) => (
+                                    <li key={r.kode} className="text-sm text-[var(--adm-text)]">
+                                        <p className="font-semibold">
+                                            {r.portal} <span className="font-normal text-[var(--adm-text-2)]">· {r.status_label}</span>
+                                        </p>
+                                        {r.jenis && <p className="text-[13px] text-[var(--adm-text-2)]">Jenis laporan: {r.jenis}</p>}
+                                        {r.bukti && (
+                                            <p className="mt-1">
+                                                {r.bukti_label}: <b className="font-mono">{r.bukti}</b>
+                                            </p>
+                                        )}
+                                        {r.ringkasan && <p className="mt-1 whitespace-pre-line">{r.ringkasan}</p>}
+                                        {r.url && (
+                                            <Link
+                                                href={r.url}
+                                                className="mt-1 inline-block font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline"
+                                            >
+                                                Buka rujukan {r.kode}
+                                            </Link>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </Panel>
+                    )}
 
                     {duplikat && !duplikat.induk && (duplikat.kandidat.length > 0 || duplikat.turunan.length > 0 || duplikat.boleh_tautkan) && (
                         <DuplikatPanel nomor={ticket.nomor} duplikat={duplikat} />
@@ -734,7 +792,11 @@ function DisposisiPanel({
                     )}
                     {!showForm && (
                         <p className="text-sm text-[var(--adm-text-2)]">
-                            {terbuka ? 'Belum didisposisikan ke unit kerja.' : 'Tiket tidak didisposisikan ke unit kerja.'}
+                            {terbuka
+                                ? 'Belum didisposisikan ke unit kerja.'
+                                : lampau.length > 0
+                                  ? 'Tiket sudah ditutup, disposisinya berakhir.'
+                                  : 'Tiket tidak didisposisikan ke unit kerja.'}
                         </p>
                     )}
                 </>

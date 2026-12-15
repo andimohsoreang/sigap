@@ -193,6 +193,16 @@ class TicketService
                     Log::warning('Ajakan survei di chat gagal: '.$e->getMessage());
                 }
             }
+
+            // Percakapan dan rujukan mengikuti tiketnya: ditutup atau dibuka lagi bersama.
+            try {
+                $link = app(TicketConversationService::class);
+                $ticket->status->isOpen()
+                    ? $link->ticketReopened($ticket)
+                    : $link->ticketClosed($ticket, $actor, $status === TicketStatus::Ditolak ? $note : null);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return $ticket;
@@ -431,13 +441,16 @@ class TicketService
         $province = $isInternal ? null : (Provinces::normalize($data['province'] ?? null)
             ?? ($regionId !== null ? Provinces::normalize(Region::query()->whereKey($regionId)->value('province')) : null));
 
+        // Tiket dari Pesan Masuk sudah diperiksa petugas, jadi langsung Diverifikasi/Diproses.
+        $status = $data['status'] ?? TicketStatus::Baru;
+
         $ticket = new Ticket;
 
         $ticket->fill([
             'ticket_no' => $number,
             'title' => $data['title'],
             'description' => $data['description'],
-            'status' => TicketStatus::Baru,
+            'status' => $status,
             'priority' => $this->sla->priorityFor($impact),
             'impact' => $impact,
             'visibility' => $data['visibility'] ?? 'publik',
@@ -468,6 +481,9 @@ class TicketService
             'sla_due_at' => $this->sla->dueAt($impact, $now, $categoryDays !== null ? (int) $categoryDays : null),
         ]);
 
+        if ($status !== TicketStatus::Baru) {
+            $ticket->responded_at = $now;
+        }
         $ticket->created_at = $now;
         $ticket->updated_at = $now;
         $ticket->save();
@@ -480,6 +496,15 @@ class TicketService
             // Input Manual mengirim catatannya sendiri ("Dicatat oleh ... dari ...").
             'note' => $data['history_note'] ?? ($isInternal ? 'Laporan internal dibuat.' : 'Tiket dibuat oleh pelapor.'),
         ]);
+        if ($status !== TicketStatus::Baru) {
+            TicketHistory::create([
+                'ticket_id' => $ticket->id,
+                'from_status' => TicketStatus::Baru->value,
+                'to_status' => $status->value,
+                'actor_id' => $data['actor_id'] ?? null,
+                'note' => $data['status_note'] ?? null,
+            ]);
+        }
 
         return $ticket;
     }

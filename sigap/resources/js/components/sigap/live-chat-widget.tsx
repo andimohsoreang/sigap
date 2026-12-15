@@ -110,6 +110,18 @@ export interface ReferralInfo {
     pendamping: string | null;
 }
 
+/** Kartu rujukan: penjelasan formulir portal dan data yang diisi warga dulu. */
+export interface ReferralForm {
+    id: number;
+    jenis: string | null;
+    langkah: string[];
+    siapkan: string[];
+    kolom: { label: string; wajib: boolean; awal: string | null }[];
+    /** tanpa_isian = portal tidak meminta data di chat. */
+    status: 'menunggu' | 'terisi' | 'tanpa_isian';
+    jawaban: { label: string; nilai: string }[];
+}
+
 export interface ChatMessage {
     id: number;
     body: string;
@@ -127,6 +139,7 @@ export interface ChatMessage {
     tiket?: TicketInfo | null;
     portal?: PortalCardInfo | null;
     rujukan?: ReferralInfo | null;
+    isian?: ReferralForm | null;
     referensi?: string | null;
     /** Foto/dokumen yang dikirim di chat. */
     lampiran?: ChatAttachment | null;
@@ -196,6 +209,8 @@ export interface ChatState {
     belum_dibaca: number;
     messages: ChatMessage[];
     asisten?: Assistant;
+    /** Kanal publik tanda perubahan percakapan ini (lihat use-live). */
+    kanal_live?: string | null;
 }
 
 export function csrfToken(): string {

@@ -54,36 +54,38 @@ class ReferralTest extends TestCase
         return ChatConversation::query()->latest('id')->firstOrFail();
     }
 
+    /** Rujukan tanpa tiket (data lama, sebelum petugas memverifikasi dulu). */
     private function referLandComplaint(): Referral
     {
         $this->startGuest();
-        $this->postJson('/chat/pesan', ['body' => 'Lahan saya diserobot orang, sengketa batas lahan di SP2'])->assertCreated();
+        $conversation = ChatConversation::query()->latest('id')->firstOrFail();
+        $referrals = app(ReferralService::class);
+        $referral = $referrals->create(Portal::query()->where('code', 'trans-tuntas')->firstOrFail(), $conversation, 'Sengketa batas lahan di SP2');
+        $referrals->sendCard($referral->load(['portal', 'assignee', 'ticket']), $conversation);
 
         return Referral::query()->latest('id')->firstOrFail();
     }
 
-    public function test_land_complaint_is_referred_to_trans_tuntas_with_introduction_and_owner(): void
+    public function test_land_complaint_goes_to_the_inbox_and_the_portal_is_only_a_suggestion(): void
     {
         $conversation = $this->startGuest();
 
         $this->postJson('/chat/pesan', ['body' => 'Lahan saya diserobot orang, sengketa batas lahan di SP2'])
             ->assertCreated()
-            ->assertJsonPath('balasan.0.sender_type', 'ai')
-            ->assertJsonPath('balasan.0.jenis', 'rujukan')
-            ->assertJsonPath('balasan.0.portal.kode', 'trans-tuntas')
-            ->assertJsonPath('balasan.0.portal.domain', 'tuntas-trans.transmigrasi.go.id')
-            ->assertJsonPath('balasan.0.rujukan.pendamping', 'Budi');
+            ->assertJsonPath('balasan.0.jenis', 'ringkasan')
+            ->assertJsonPath('balasan.1.jenis', 'diteruskan');
 
-        $referral = Referral::query()->firstOrFail();
-        $this->assertSame('trans-tuntas', $referral->portal->code);
-        $this->assertSame($this->admin->id, $referral->assigned_to);
-        $this->assertSame(Referral::STATUS_REFERRED, $referral->status);
-        $this->assertSame('Siti Aminah', $referral->citizen_name);
-        $this->assertTrue($referral->follow_up_due_at->equalTo(now()->addWeekdays(2)));
-        $this->assertSame(['dibuat', 'ditugaskan'], $referral->events->pluck('type')->all());
+        // Petugas yang memverifikasi dan memutuskan merujuk atau tidak.
+        $this->assertSame(0, Referral::query()->count());
+        $conversation->refresh();
+        $this->assertSame('petugas', $conversation->handled_by);
+        $this->assertSame('trans-tuntas', $conversation->suggested_portal);
 
-        // Tidak masuk antrean petugas: warga didampingi lewat rujukan.
-        $this->assertSame('ai', $conversation->fresh()->handled_by);
+        $this->actingAs($this->admin)->get("/admin/chat?conversation={$conversation->id}")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('tab', 'menunggu')
+                ->where('active.portal_saran', 'trans-tuntas')
+                ->where('portal_rujukan', fn ($rows) => collect($rows)->firstWhere('kode', 'trans-tuntas')['jenis'][0]['nama'] === 'Sengketa, penyerobotan, atau batas lahan'));
     }
 
     public function test_internal_portals_are_never_offered_and_invented_codes_are_ignored(): void
@@ -95,22 +97,6 @@ class ReferralTest extends TestCase
         $this->assertNotContains('transcloud', $codes);
         $this->assertNull(app(PortalDirectory::class)->find('tc-more'));
         $this->assertNull(app(PortalDirectory::class)->find('portal-karangan'));
-    }
-
-    public function test_unreachable_portal_is_still_referred_with_its_link(): void
-    {
-        // Keputusan pemilik produk: tautan portal selalu ditawarkan; status cek hanya catatan.
-        Portal::query()->where('code', 'trans-tuntas')->update(['is_reachable' => false]);
-        $conversation = $this->startGuest();
-
-        $this->postJson('/chat/pesan', ['body' => 'Lahan saya diserobot orang, sengketa batas lahan'])
-            ->assertCreated()
-            ->assertJsonPath('balasan.0.jenis', 'rujukan')
-            ->assertJsonPath('balasan.0.portal.url', 'https://tuntas-trans.transmigrasi.go.id/dashboard/public/lapor/')
-            ->assertJsonPath('balasan.0.portal.tersedia', false);
-
-        $this->assertSame(1, Referral::query()->count());
-        $this->assertNotSame('portal_gangguan', $conversation->fresh()->handoff_reason);
     }
 
     public function test_introduction_page_is_private_and_not_indexed(): void
@@ -242,26 +228,6 @@ class ReferralTest extends TestCase
         $this->actingAs(User::factory()->warga()->create())->get('/admin/rujukan')->assertRedirect('/portal-warga');
     }
 
-    public function test_staff_refers_from_inbox_and_becomes_owner(): void
-    {
-        $conversation = $this->startGuest();
-        $petugas = User::factory()->admin(UserRole::AdminKawasan)->create(['region_id' => Region::query()->value('id'), 'name' => 'Rina Wulandari']);
-
-        $this->actingAs($petugas)->post("/admin/chat/{$conversation->id}/rujuk", ['portal' => 'tc-more'])->assertSessionHasErrors('portal');
-        $this->actingAs($petugas)->post("/admin/chat/{$conversation->id}/rujuk", ['portal' => 'trans-tuntas'])->assertSessionHas('success');
-
-        $referral = Referral::query()->firstOrFail();
-        $this->assertSame($petugas->id, $referral->assigned_to);
-        $this->assertSame($petugas->id, $referral->created_by);
-
-        $conversation->refresh();
-        $this->assertSame('rujuk_portal', $conversation->outcome);
-        $notice = ChatMessage::query()->where('conversation_id', $conversation->id)->where('meta->kind', 'rujukan')->latest('id')->firstOrFail();
-        $this->assertSame('rujukan', $notice->kind());
-        $this->assertSame('trans-tuntas', $notice->meta['portal']['kode']);
-        $this->assertSame('Rina', $notice->meta['rujukan']['pendamping']);
-    }
-
     public function test_ai_assigns_service_officers_first_and_super_admin_last(): void
     {
         $layanan = ['pesan_masuk' => 'kelola', 'rujukan' => 'kelola'];
@@ -364,14 +330,14 @@ class ReferralTest extends TestCase
         $this->assertNull($service->extractCode('terima kasih'));
     }
 
-    public function test_follow_up_message_about_same_problem_goes_to_owner_not_new_referral(): void
+    public function test_follow_up_message_about_same_problem_goes_to_staff_not_new_referral(): void
     {
         $referral = $this->referLandComplaint();
 
         $this->postJson('/chat/pesan', ['body' => 'Formulir lahan Trans Tuntas error terus, sengketa lahan saya belum bisa dilaporkan'])->assertCreated();
 
         $this->assertSame(1, Referral::query()->count());
-        $this->assertSame(Referral::STATUS_HELP, $referral->fresh()->status);
+        $this->assertSame('petugas', $referral->conversation()->value('handled_by'));
     }
 
     public function test_citizen_is_reminded_in_chat_once_after_a_day(): void

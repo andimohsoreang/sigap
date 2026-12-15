@@ -6,6 +6,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Policies\TicketPolicy;
 use App\Policies\UserPolicy;
+use App\Support\Live;
 use App\Support\Nik;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -28,6 +29,8 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Ticket::class, TicketPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
+
+        Live::watch();
 
         // Rate limiter (PRD SEC-05). Semua kunci memakai $request->ip(), yang
         // berisi IP klien asli karena nginx menulis ulang REMOTE_ADDR dari
@@ -58,8 +61,8 @@ class AppServiceProvider extends ServiceProvider
         ]);
         RateLimiter::for('chat-mulai', fn (Request $request) => Limit::perMinutes(10, 5)->by('chat-mulai:'.$request->ip()));
         RateLimiter::for('chat-baca', fn (Request $request) => [
-            Limit::perMinute(30)->by('chat-baca:s:'.$chatKey($request)),
-            Limit::perMinute(240)->by('chat-baca:ip:'.$request->ip()),
+            Limit::perMinute(60)->by('chat-baca:s:'.$chatKey($request)),
+            Limit::perMinute(480)->by('chat-baca:ip:'.$request->ip()),
         ]);
 
         // 'pengaduan' membatasi spam tiket publik & survei (per IP asli).

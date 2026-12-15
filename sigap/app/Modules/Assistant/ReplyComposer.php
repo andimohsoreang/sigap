@@ -10,7 +10,6 @@ use App\Models\KnowledgeSource;
 use App\Models\Portal;
 use App\Modules\Ai\PiiMasker;
 use App\Modules\ContactCenter\ChatService;
-use App\Modules\Referral\ReferralService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -25,7 +24,6 @@ final class ReplyComposer
     public function __construct(
         private readonly ChatService $chat,
         private readonly PiiMasker $masker,
-        private readonly ReferralService $referrals,
         private readonly Handoff $handoff,
     ) {}
 
@@ -37,6 +35,9 @@ final class ReplyComposer
     public function compose(Decision $decision, ChatConversation $conversation, string $question, array $result, Collection $sources, ?Portal $portal): array
     {
         $summary = $result['ringkasan'] !== '' ? $result['ringkasan'] : null;
+        if ($portal?->track_completion && in_array($decision->type, [Decision::COMPLAINT, Decision::PERSONAL], true)) {
+            $conversation->forceFill(['suggested_portal' => $portal->code])->save();
+        }
         $first = $decision->answerFirst ? [$this->answer($conversation, $question, $result, $sources)] : [];
 
         return match ($decision->type) {
@@ -47,7 +48,6 @@ final class ReplyComposer
                 ...$this->handoff->to($conversation, 'sumber_berbeda', $summary),
             ],
             Decision::ASK_DETAILS => [$this->say($conversation, AssistantText::get('tanya_detail'), ['kind' => 'tanya_detail'])],
-            Decision::REFER => [...$first, ...$this->refer($conversation, $portal, $summary ?? $this->masker->mask(Str::limit($question, 300)))],
             Decision::COMPLEX => [
                 ...$first,
                 $this->say($conversation, AssistantText::get('kompleks'), ['kind' => 'kompleks']),
@@ -189,40 +189,6 @@ final class ReplyComposer
                 ])->values()->all(),
             'portal' => $portal?->card(),
         ]);
-    }
-
-    /**
-     * Rujuk ke portal dengan pengantar. Tautan portal selalu ditawarkan,
-     * walau cek ketersediaan terakhir gagal: kartunya membawa status itu
-     * sebagai catatan, dan pendamping membantu bila warga menemui kendala.
-     *
-     * @return list<ChatMessage>
-     */
-    private function refer(ChatConversation $conversation, Portal $portal, string $summary): array
-    {
-        // Sudah dirujuk ke portal yang sama: pesan baru dianggap kendala dan
-        // diteruskan ke pendamping, bukan rujukan kedua.
-        if ($existing = $this->referrals->openFor($conversation, $portal)) {
-            return $this->referrals->requestHelp($existing, $summary);
-        }
-
-        $referral = $this->referrals->create($portal, $conversation, $summary);
-        $pendamping = $referral->assignee ? Str::before($referral->assignee->name, ' ') : null;
-
-        return [$this->say(
-            $conversation,
-            AssistantText::get('rujukan', ['portal' => $portal->name.($portal->managed_by ? " ({$portal->managed_by})" : '')])
-                .($pendamping ? ' '.AssistantText::get('rujukan_pendamping', ['nama' => $pendamping]) : ''),
-            [
-                'kind' => 'rujukan',
-                'portal' => $portal->card(),
-                'rujukan' => [
-                    'kode' => $referral->code,
-                    'url' => $referral->publicUrl(),
-                    'pendamping' => $pendamping,
-                ],
-            ],
-        )];
     }
 
     /** @param  array<string, mixed>  $meta */

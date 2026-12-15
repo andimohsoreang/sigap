@@ -90,12 +90,12 @@ class ResponsePolicyTest extends TestCase
         $this->assertDecision(Decision::ASK_DETAILS, false, $this->decide(['jenis' => 'aduan'], terms: ResponsePolicy::MIN_COMPLAINT_TERMS - 1));
     }
 
-    public function test_aduan_dengan_portal_berpelacak_dirujuk(): void
+    public function test_aduan_dengan_portal_berpelacak_tetap_ke_petugas(): void
     {
         $portal = new Portal(['code' => 'trans-tuntas', 'track_completion' => true]);
 
-        $this->assertDecision(Decision::REFER, true, $this->decide(['jenis' => 'aduan', 'portal' => 'trans-tuntas'], portal: $portal));
-        $this->assertDecision(Decision::REFER, false, $this->decide(['jenis' => 'pribadi', 'jawaban' => ''], portal: $portal));
+        $this->assertDecision(Decision::COMPLAINT, true, $this->decide(['jenis' => 'aduan', 'portal' => 'trans-tuntas'], portal: $portal));
+        $this->assertDecision(Decision::PERSONAL, false, $this->decide(['jenis' => 'pribadi', 'jawaban' => ''], portal: $portal));
     }
 
     public function test_portal_tanpa_pelacak_tidak_merujuk_aduan(): void

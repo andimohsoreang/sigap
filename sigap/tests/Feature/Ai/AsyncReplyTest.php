@@ -8,12 +8,13 @@ use App\Models\AiCall;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\KnowledgeArticle;
-use App\Models\Referral;
+use App\Models\Portal;
 use App\Models\User;
 use App\Modules\Ai\LlmClient;
 use App\Modules\Assistant\Assistant;
 use App\Modules\Assistant\Jobs\RespondToMessage;
 use App\Modules\ContactCenter\ChatService;
+use App\Modules\Referral\ReferralService;
 use Database\Seeders\MasterSeeder;
 use Database\Seeders\PortalSeeder;
 use Illuminate\Console\Scheduling\Schedule;
@@ -314,8 +315,10 @@ class AsyncReplyTest extends TestCase
     {
         config(['services.ai.async' => false]);
         $this->startGuest();
-        $this->postJson('/chat/pesan', ['body' => 'Lahan saya diserobot orang, sengketa batas lahan di SP2'])->assertCreated();
-        $referral = Referral::query()->latest('id')->firstOrFail();
+        $conversation = ChatConversation::query()->latest('id')->firstOrFail();
+        $referrals = app(ReferralService::class);
+        $referral = $referrals->create(Portal::query()->where('code', 'trans-tuntas')->firstOrFail(), $conversation, 'Sengketa batas lahan di SP2');
+        $referrals->sendCard($referral->load(['portal', 'assignee', 'ticket']), $conversation);
 
         config(['services.ai.async' => true]);
         Queue::fake();

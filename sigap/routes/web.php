@@ -137,6 +137,8 @@ Route::post('/chat/kontak', [ChatController::class, 'contact'])->middleware('thr
 Route::post('/chat/lampiran', [ChatController::class, 'uploadAttachment'])->middleware('throttle:chat-lampiran')->name('chat.attachment');
 Route::get('/chat/lampiran/{message}', [ChatController::class, 'showAttachment'])->whereNumber('message')->middleware('throttle:chat-baca')->name('chat.attachment.show');
 Route::post('/chat/konfirmasi/{message}', [ChatController::class, 'answerConfirmation'])->whereNumber('message')->middleware('throttle:chat')->name('chat.confirmation');
+// Data yang diminta portal rujukan, diisi warga di kartu chat.
+Route::post('/chat/rujukan/{message}/isian', [ChatController::class, 'referralForm'])->whereNumber('message')->middleware('throttle:chat')->name('chat.referral-form');
 Route::post('/chat/akhiri', [ChatController::class, 'end'])->middleware('throttle:chat')->name('chat.end');
 Route::get('/chat/transkrip', [ChatController::class, 'transcript'])->middleware('throttle:chat-baca')->name('chat.transcript');
 Route::post('/chat/lanjutkan', [ChatController::class, 'resume'])->middleware('throttle:akun')->name('chat.resume');
@@ -187,7 +189,8 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::get('/chat/belum-dibaca', [AdminController::class, 'chatUnread'])->name('admin.chat.unread');
     Route::post('/chat/{conversation}/ambil', [ContactCenterController::class, 'take'])->name('admin.chat.take');
     Route::post('/chat/{conversation}/tutup', [ContactCenterController::class, 'close'])->name('admin.chat.close');
-    Route::post('/chat/{conversation}/rujuk', [ContactCenterController::class, 'refer'])->name('admin.chat.refer');
+    Route::post('/chat/{conversation}/ingatkan', [ContactCenterController::class, 'nudge'])->name('admin.chat.ingatkan');
+    Route::post('/chat/{conversation}/tutup-tanpa-balasan', [ContactCenterController::class, 'closeUnanswered'])->name('admin.chat.tutup-tanpa-balasan');
     Route::get('/chat/{conversation}/saran-tiket', [AdminController::class, 'ticketSuggestion'])->name('admin.chat.saran-tiket');
     // Daftarkan akun warga dari percakapan (tautan buat kata sandi dikirim ke chat).
     Route::post('/chat/{conversation}/akun', [ContactCenterController::class, 'register'])->name('admin.chat.akun');
