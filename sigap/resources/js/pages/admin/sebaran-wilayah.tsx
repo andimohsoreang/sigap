@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { AlertTriangle, CalendarDays, ChevronRight, Info, MapPin } from 'lucide-react';
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useLive } from '@/hooks/use-live';
 import AdminLayout from '@/layouts/admin-layout';
 import { useFeature } from '@/lib/fitur';
 
@@ -35,6 +36,8 @@ const tanggal = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(
  * provinsi untuk melihat tiketnya di Manajemen Tiket (periode ikut dibawa).
  */
 export default function SebaranWilayah({ rows, tanpa_provinsi: tanpaProvinsi, total, periode, months }: Props) {
+    // Tiket baru atau perubahan status langsung mengubah angka di periode yang sedang dibuka.
+    useLive({ topics: ['tiket'], only: ['rows', 'tanpa_provinsi', 'total', 'months'] });
     const max = Math.max(1, ...rows.map((r) => r.total));
     const can = useFeature();
     const canTiket = can('tiket');
