@@ -117,6 +117,7 @@ class Ticket extends Model
             'review_requested_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'survey_reminded_at' => 'datetime',
+            'duplicate_linked_at' => 'datetime',
             // D-01: NIK pelapor dienkripsi; pencarian memakai reporter_nik_hash.
             'reporter_nik' => 'encrypted',
         ];
@@ -293,6 +294,18 @@ class Ticket extends Model
     public function reporterWorkUnit(): BelongsTo
     {
         return $this->belongsTo(Unit::class, 'reporter_unit_id');
+    }
+
+    /** Tiket induk bila tiket ini ditautkan sebagai aduan duplikat. */
+    public function duplicateOf(): BelongsTo
+    {
+        return $this->belongsTo(Ticket::class, 'duplicate_of_id');
+    }
+
+    /** Aduan duplikat yang ditautkan ke tiket ini. */
+    public function duplicates(): HasMany
+    {
+        return $this->hasMany(Ticket::class, 'duplicate_of_id');
     }
 
     public function histories(): HasMany

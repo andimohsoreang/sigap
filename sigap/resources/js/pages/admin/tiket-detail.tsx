@@ -12,8 +12,10 @@ import {
     ArrowLeft,
     Check,
     Copy,
+    CopyCheck,
     Download,
     ExternalLink,
+    Link2,
     Lock,
     MailWarning,
     MessageSquareText,
@@ -133,6 +135,29 @@ interface Tinjau {
     oleh: string | null;
 }
 
+interface TiketRingkas {
+    nomor: string;
+    judul: string;
+    status: string;
+    status_label: string;
+    pelapor: string | null;
+    kawasan: string | null;
+    kategori: string | null;
+    created_at: string | null;
+}
+
+interface Duplikat {
+    /** Tiket induk bila tiket ini sudah ditautkan sebagai aduan duplikat. */
+    induk: TiketRingkas | null;
+    ditautkan_pada: string | null;
+    /** Aduan duplikat yang ditautkan ke tiket ini. */
+    turunan: TiketRingkas[];
+    boleh_tautkan: boolean;
+    boleh_lepas: boolean;
+    /** Saran aduan serupa dari sistem (pelapor, kawasan, kategori, kemiripan isi). */
+    kandidat: (TiketRingkas & { alasan: string[]; kemiripan: number })[];
+}
+
 interface Props {
     ticket: Detail;
     statuses: Record<string, string>;
@@ -145,6 +170,7 @@ interface Props {
     disposisi: Disposisi;
     survei: Survei | null;
     tinjau: Tinjau | null;
+    duplikat?: Duplikat;
 }
 
 const VISIBILITY_LABEL: Record<string, string> = {
@@ -172,6 +198,7 @@ export default function TiketDetail({
     disposisi,
     survei,
     tinjau,
+    duplikat,
 }: Props) {
     const transisi = ticket.transisi ?? [];
     // Petugas unit pada tiket tertutup: hanya buka kembali untuk tinjau ulang.
@@ -245,6 +272,7 @@ export default function TiketDetail({
             </dl>
 
             {tinjau?.perlu && <TinjauBanner nomor={ticket.nomor} tinjau={tinjau} canEdit={bolehTinjau} />}
+            {duplikat?.induk && <DuplikatBanner nomor={ticket.nomor} duplikat={duplikat} />}
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
                 {/* Kiri: isi laporan + tanggapan */}
@@ -290,6 +318,10 @@ export default function TiketDetail({
                             )}
                         </dl>
                     </Panel>
+
+                    {duplikat && !duplikat.induk && (duplikat.kandidat.length > 0 || duplikat.turunan.length > 0 || duplikat.boleh_tautkan) && (
+                        <DuplikatPanel nomor={ticket.nomor} duplikat={duplikat} />
+                    )}
 
                     <Panel title="Tanggapan" count={ticket.tanggapan.length} data-tour="tiketdetail.tanggapan">
                         {ticket.tanggapan.length === 0 ? (
@@ -863,6 +895,187 @@ function DisposisiPanel({
 }
 
 /** Permintaan tinjau ulang dari survei: buka kembali lewat Tindak lanjut, atau tutup tanpa membuka. */
+/** Tiket ini sudah ditautkan sebagai aduan duplikat dari tiket lain. */
+function DuplikatBanner({ nomor, duplikat }: { nomor: string; duplikat: Duplikat }) {
+    const form = useForm({});
+    const induk = duplikat.induk!;
+
+    const lepas = () => {
+        if (!window.confirm('Lepas tautan duplikat? Tiket ini akan dibuka kembali dengan status Verifikasi.')) return;
+        form.delete(`/admin/tiket/${nomor}/duplikat`, { preserveScroll: true });
+    };
+
+    return (
+        <section
+            role="status"
+            data-tour="tiketdetail.duplikat-induk"
+            className="mb-6 rounded-xl border border-[var(--adm-border-strong)] bg-[var(--adm-surface-2)] p-4 text-[var(--adm-text)] sm:p-5"
+        >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex gap-3">
+                    <CopyCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--adm-primary)]" aria-hidden="true" />
+                    <div className="min-w-0">
+                        <p className="font-semibold">
+                            Aduan duplikat dari{' '}
+                            <Link href={`/admin/tiket/${induk.nomor}`} className="font-mono text-[var(--adm-primary)] hover:underline">
+                                #{induk.nomor}
+                            </Link>
+                        </p>
+                        <p className="mt-0.5 text-sm text-[var(--adm-text-2)]">
+                            {induk.judul} · {induk.status_label}. Tiket ini ditutup
+                            {duplikat.ditautkan_pada ? ` pada ${formatDateTime(duplikat.ditautkan_pada)}` : ''} dan tindak lanjutnya mengikuti tiket
+                            induk.
+                        </p>
+                    </div>
+                </div>
+                {duplikat.boleh_lepas && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="h-9 shrink-0 bg-[var(--acd-surface,#fff)]"
+                        disabled={form.processing}
+                        onClick={lepas}
+                        data-tour="tiketdetail.duplikat-lepas"
+                    >
+                        Lepas tautan
+                    </Button>
+                )}
+            </div>
+        </section>
+    );
+}
+
+/**
+ * Aduan serupa: saran sistem untuk pemilah, tautan manual lewat nomor tiket,
+ * dan daftar aduan duplikat yang sudah ditautkan ke tiket ini.
+ */
+function DuplikatPanel({ nomor, duplikat }: { nomor: string; duplikat: Duplikat }) {
+    const form = useForm({ induk: '', note: '' });
+    const [manual, setManual] = useState(false);
+
+    const tautkan = (induk: string) => {
+        if (!window.confirm(`Tautkan tiket ini sebagai duplikat dari #${induk}? Tiket ini akan ditutup dan pelapor diberi tahu.`)) return;
+        form.transform(() => ({ induk, note: form.data.note }));
+        form.post(`/admin/tiket/${nomor}/duplikat`, { preserveScroll: true });
+    };
+
+    const submitManual = (e: FormEvent) => {
+        e.preventDefault();
+        if (form.data.induk.trim()) tautkan(form.data.induk.trim());
+    };
+
+    return (
+        <Panel title="Aduan serupa" count={duplikat.kandidat.length + duplikat.turunan.length} data-tour="tiketdetail.duplikat">
+            {duplikat.turunan.length > 0 && (
+                <div className="mb-5">
+                    <p className="mb-2 text-[13px] font-semibold text-[var(--adm-text)]">Ditautkan ke tiket ini</p>
+                    <ul className="space-y-2">
+                        {duplikat.turunan.map((t) => (
+                            <li key={t.nomor}>
+                                <TiketMini tiket={t} />
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
+            {duplikat.boleh_tautkan && (
+                <>
+                    {duplikat.kandidat.length > 0 ? (
+                        <>
+                            <p className="mb-2 text-[13px] text-[var(--adm-text-2)]">
+                                Sistem menemukan aduan yang mungkin sama. Periksa isinya. Bila memang sama, tautkan tiket ini ke aduan tersebut supaya
+                                tidak diproses dua kali.
+                            </p>
+                            <ul className="space-y-2" data-tour="tiketdetail.duplikat-saran">
+                                {duplikat.kandidat.map((k) => (
+                                    <li key={k.nomor} className="rounded-lg border border-[var(--adm-border)] p-3">
+                                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                            <TiketMini tiket={k} bare />
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="shrink-0"
+                                                disabled={form.processing}
+                                                onClick={() => tautkan(k.nomor)}
+                                            >
+                                                <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Tautkan ke tiket ini
+                                            </Button>
+                                        </div>
+                                        <div className="mt-2 flex flex-wrap gap-1.5">
+                                            {k.alasan.map((a) => (
+                                                <span
+                                                    key={a}
+                                                    className="rounded-full bg-[var(--adm-surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--adm-text-2)]"
+                                                >
+                                                    {a}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    ) : (
+                        <p className="text-[13px] text-[var(--adm-text-2)]">Sistem tidak menemukan aduan serupa dalam 90 hari terakhir.</p>
+                    )}
+
+                    {form.errors.induk && <p className="mt-2 text-xs font-semibold text-[var(--adm-danger)]">{form.errors.induk}</p>}
+
+                    {manual ? (
+                        <form
+                            onSubmit={submitManual}
+                            className="mt-4 flex flex-col gap-2 border-t border-[var(--adm-border)] pt-4 sm:flex-row sm:items-end"
+                        >
+                            <div className="flex-1">
+                                <Label htmlFor="induk-duplikat" className="text-[13px] font-semibold">
+                                    Nomor tiket induk
+                                </Label>
+                                <Input
+                                    id="induk-duplikat"
+                                    value={form.data.induk}
+                                    onChange={(e) => form.setData('induk', e.target.value)}
+                                    placeholder="Contoh: TKT-261215-ABC234"
+                                    className="mt-1 font-mono"
+                                />
+                            </div>
+                            <Button type="submit" disabled={form.processing || !form.data.induk.trim()}>
+                                Tautkan
+                            </Button>
+                        </form>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => setManual(true)}
+                            className="mt-3 text-[13px] font-medium text-[var(--adm-primary)] hover:underline"
+                        >
+                            Tautkan ke tiket lain lewat nomor tiket
+                        </button>
+                    )}
+                </>
+            )}
+        </Panel>
+    );
+}
+
+function TiketMini({ tiket, bare = false }: { tiket: TiketRingkas; bare?: boolean }) {
+    return (
+        <div className={cn('min-w-0 text-sm', !bare && 'rounded-lg border border-[var(--adm-border)] p-3')}>
+            <div className="flex flex-wrap items-center gap-2">
+                <Link href={`/admin/tiket/${tiket.nomor}`} className="font-mono text-[13px] font-semibold text-[var(--adm-primary)] hover:underline">
+                    #{tiket.nomor}
+                </Link>
+                <StatusBadge value={tiket.status} label={tiket.status_label} />
+            </div>
+            <p className="mt-1 font-medium text-[var(--adm-text)]">{tiket.judul}</p>
+            <p className="mt-0.5 text-xs text-[var(--adm-text-3)]">
+                {[tiket.pelapor, tiket.kawasan, tiket.kategori, formatDateTime(tiket.created_at)].filter(Boolean).join(' · ')}
+            </p>
+        </div>
+    );
+}
+
 function TinjauBanner({ nomor, tinjau, canEdit }: { nomor: string; tinjau: Tinjau; canEdit: boolean }) {
     const [closing, setClosing] = useState(false);
     const form = useForm({ note: '' });

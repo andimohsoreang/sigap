@@ -162,6 +162,9 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::post('/tiket/{ticket:ticket_no}/status', [AdminController::class, 'updateStatus'])->name('admin.tiket.status');
     Route::post('/tiket/{ticket:ticket_no}/tanggapan', [AdminController::class, 'reply'])->name('admin.tiket.reply');
     Route::post('/tiket/{ticket:ticket_no}/tinjau-ulang', [AdminController::class, 'markReviewed'])->name('admin.tiket.tinjau');
+    // Aduan duplikat: tautkan ke tiket induk, atau lepas tautannya.
+    Route::post('/tiket/{ticket:ticket_no}/duplikat', [AdminController::class, 'linkDuplicate'])->name('admin.tiket.duplikat');
+    Route::delete('/tiket/{ticket:ticket_no}/duplikat', [AdminController::class, 'unlinkDuplicate'])->name('admin.tiket.duplikat.lepas');
 
     // TECH-SPEC §5: rute kanonik `/admin/tiket-internal`; `/admin/internal` = alias lama.
     Route::get('/tiket-internal', [AdminController::class, 'internal'])->name('admin.tiket-internal');

@@ -38,6 +38,7 @@ use App\Services\AttachmentService;
 use App\Services\AuditService;
 use App\Services\Channels\ChannelAdapterManager;
 use App\Services\DispositionService;
+use App\Services\DuplicateTicketFinder;
 use App\Services\MatrixService;
 use App\Services\PublicChannels;
 use App\Services\StaffRegistrationService;
@@ -257,6 +258,7 @@ class AdminController extends Controller
                     'alasan' => $d->return_reason,
                 ])->values(),
             ],
+            'duplikat' => $this->duplicateInfo($ticket, $open),
             'survei' => $ticket->survey ? SurveyQuestionnaire::describe($ticket->survey) : null,
             'tinjau' => $ticket->review_requested_at === null ? null : [
                 'perlu' => $ticket->needsReview(),
@@ -266,6 +268,45 @@ class AdminController extends Controller
                 'oleh' => $ticket->reviewer?->name,
             ],
         ]);
+    }
+
+    /** Tautkan tiket sebagai aduan duplikat dari tiket lain, lalu tutup. */
+    public function linkDuplicate(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $this->authorize('update', $ticket);
+
+        $data = $request->validate([
+            'induk' => ['required', 'string', 'max:40'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'induk.required' => 'Pilih atau tulis nomor tiket induk.',
+        ]);
+
+        $parent = $this->scopedTickets(Ticket::query())
+            ->where('ticket_no', mb_strtoupper(trim($data['induk'])))
+            ->first();
+        if ($parent === null) {
+            return back()->withErrors(['induk' => 'Tiket induk tidak ditemukan atau tidak bisa Anda buka.']);
+        }
+
+        $this->tickets->linkDuplicate($ticket, $parent, $request->user(), $data['note'] ?? null);
+
+        $this->audit->safe('ticket.duplicate_linked', $ticket, "Tiket {$ticket->ticket_no} ditautkan sebagai duplikat.", [
+            'induk' => $ticket->duplicateOf()->value('ticket_no'),
+        ]);
+
+        return back()->with('success', 'Tiket ditautkan sebagai aduan duplikat dan ditutup.');
+    }
+
+    /** Lepas tautan duplikat; tiket dibuka kembali untuk diverifikasi. */
+    public function unlinkDuplicate(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $this->authorize('update', $ticket);
+
+        $this->tickets->unlinkDuplicate($ticket, $request->user());
+        $this->audit->safe('ticket.duplicate_unlinked', $ticket, "Tautan duplikat tiket {$ticket->ticket_no} dilepas.");
+
+        return back()->with('success', 'Tautan duplikat dilepas. Tiket dibuka kembali untuk diverifikasi.');
     }
 
     /** Tutup permintaan tinjau ulang dari survei tanpa membuka kembali tiket. */
@@ -1771,6 +1812,46 @@ class AdminController extends Controller
             'created_at' => $t->created_at?->toIso8601String(),
             'tenggat_sla' => $t->sla_due_at?->toIso8601String(),
             'overdue' => $t->isOverdue(),
+        ];
+    }
+
+    /**
+     * Tautan duplikat dan saran aduan serupa untuk halaman detail tiket.
+     *
+     * @return array<string, mixed>
+     */
+    private function duplicateInfo(Ticket $ticket, bool $open): array
+    {
+        $user = request()->user();
+        $ringkas = fn (Ticket $t) => [
+            'nomor' => $t->ticket_no,
+            'judul' => $t->title,
+            'status' => $t->status?->value,
+            'status_label' => $t->status?->label(),
+            'pelapor' => $this->hidesReporter($t) ? Ticket::maskName($t->reporter_name) : $t->reporter_name,
+            'kawasan' => $t->wilayahLabel(),
+            'kategori' => $t->category?->name,
+            'created_at' => $t->created_at?->toIso8601String(),
+        ];
+
+        $induk = $ticket->duplicate_of_id
+            ? $this->scopedTickets(Ticket::query())->with(['category', 'region'])->find($ticket->duplicate_of_id)
+            : null;
+        $bolehTautkan = $open && $ticket->duplicate_of_id === null && $user->can('update', $ticket);
+
+        return [
+            'induk' => $induk ? $ringkas($induk) : null,
+            'ditautkan_pada' => $ticket->duplicate_linked_at?->toIso8601String(),
+            'turunan' => $this->scopedTickets(Ticket::query())->with(['category', 'region'])
+                ->where('duplicate_of_id', $ticket->id)->latest('id')->limit(20)->get()
+                ->map($ringkas)->values(),
+            'boleh_tautkan' => $bolehTautkan,
+            'boleh_lepas' => $ticket->duplicate_of_id !== null && $user->can('update', $ticket),
+            'kandidat' => $bolehTautkan
+                ? app(DuplicateTicketFinder::class)->candidates($ticket, $user)
+                    ->map(fn (array $c) => $ringkas($c['ticket']) + ['alasan' => $c['alasan'], 'kemiripan' => (int) round($c['kemiripan'] * 100)])
+                    ->values()
+                : [],
         ];
     }
 

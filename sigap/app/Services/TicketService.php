@@ -130,6 +130,13 @@ class TicketService
             // Tiket dibuka kembali: pelanggaran SLA berikutnya diberi EWS lagi.
             if ($reopened) {
                 $locked->ews_notified_at = null;
+
+                // Tiket duplikat yang dibuka kembali diproses sendiri lagi.
+                if ($locked->duplicate_of_id !== null) {
+                    $locked->duplicate_of_id = null;
+                    $locked->duplicate_linked_at = null;
+                    $locked->duplicate_linked_by = null;
+                }
             }
 
             // Tiket publik: penanggung jawab hanya dari petugas unit yang menerima
@@ -242,6 +249,75 @@ class TicketService
     }
 
     /** Tambah tanggapan admin/petugas. Tanggapan publik dikirim ke surel pelapor. */
+    /**
+     * Tautkan tiket sebagai aduan duplikat dari tiket induk, lalu tutup.
+     *
+     * Duplikat dari duplikat diarahkan ke induk paling atas, dan duplikat milik
+     * tiket ini ikut pindah ke induk yang sama. Pelapor diberi tahu lewat
+     * alasan penutupan; nomor tiket induk hanya disebut bila pelapornya sama,
+     * supaya aduan orang lain tidak terbuka.
+     */
+    public function linkDuplicate(Ticket $ticket, Ticket $parent, User $actor, ?string $note = null): Ticket
+    {
+        $root = $parent;
+        for ($i = 0; $i < 5 && $root->duplicate_of_id !== null; $i++) {
+            $root = Ticket::query()->findOrFail($root->duplicate_of_id);
+        }
+
+        if ($root->is($ticket)) {
+            throw ValidationException::withMessages(['induk' => 'Tiket tidak bisa ditautkan ke dirinya sendiri.']);
+        }
+        if ($ticket->duplicate_of_id !== null) {
+            throw ValidationException::withMessages(['induk' => 'Tiket ini sudah ditautkan sebagai aduan duplikat.']);
+        }
+        if (! ($ticket->status instanceof TicketStatus && $ticket->status->isOpen())) {
+            throw ValidationException::withMessages(['induk' => 'Hanya tiket yang masih berjalan yang bisa ditautkan.']);
+        }
+        if ((bool) $ticket->is_internal !== (bool) $root->is_internal) {
+            throw ValidationException::withMessages(['induk' => 'Tiket internal dan tiket publik tidak bisa saling ditautkan.']);
+        }
+
+        $sameReporter = DuplicateTicketFinder::sameReporter($ticket, $root);
+        $public = $sameReporter
+            ? "Aduan ini sama dengan aduan Anda sebelumnya, nomor tiket {$root->ticket_no}. Tindak lanjutnya digabung ke tiket tersebut, jadi silakan pantau perkembangannya di nomor itu."
+            : 'Aduan ini sama dengan aduan lain yang sudah kami terima dan sedang ditindaklanjuti. Penanganannya digabung agar tidak diproses dua kali. Terima kasih atas laporan Anda.';
+
+        DB::transaction(function () use ($ticket, $root, $actor) {
+            $ticket->forceFill([
+                'duplicate_of_id' => $root->id,
+                'duplicate_linked_at' => now(),
+                'duplicate_linked_by' => $actor->id,
+            ])->save();
+
+            Ticket::query()->where('duplicate_of_id', $ticket->id)->update(['duplicate_of_id' => $root->id]);
+        });
+
+        $this->changeStatus($ticket, TicketStatus::Ditolak, $actor, $public);
+        $this->reply($root, "Tiket {$ticket->ticket_no} ditautkan ke tiket ini sebagai aduan duplikat.".(filled($note) ? ' Catatan: '.trim((string) $note) : ''), $actor, false);
+
+        return $ticket;
+    }
+
+    /** Lepas tautan duplikat dan buka kembali tiket untuk diverifikasi ulang. */
+    public function unlinkDuplicate(Ticket $ticket, User $actor): Ticket
+    {
+        if ($ticket->duplicate_of_id === null) {
+            throw ValidationException::withMessages(['induk' => 'Tiket ini tidak ditautkan sebagai aduan duplikat.']);
+        }
+
+        $parent = $ticket->duplicateOf;
+        $ticket->forceFill(['duplicate_of_id' => null, 'duplicate_linked_at' => null, 'duplicate_linked_by' => null])->save();
+
+        if ($ticket->status === TicketStatus::Ditolak) {
+            $this->changeStatus($ticket, TicketStatus::Verifikasi, $actor, 'Tautan aduan duplikat dilepas.');
+        }
+        if ($parent) {
+            $this->reply($parent, "Tautan duplikat tiket {$ticket->ticket_no} dilepas.", $actor, false);
+        }
+
+        return $ticket;
+    }
+
     public function reply(Ticket $ticket, string $body, ?User $author = null, bool $isPublic = true): TicketReply
     {
         $reply = DB::transaction(function () use ($ticket, $body, $author, $isPublic) {
