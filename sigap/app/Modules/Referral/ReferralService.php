@@ -10,6 +10,7 @@ use App\Models\Referral;
 use App\Models\ReferralEvent;
 use App\Models\User;
 use App\Modules\Access\Feature;
+use App\Modules\Access\Level;
 use App\Modules\ContactCenter\ChatService;
 use App\Services\NotificationService;
 use Illuminate\Support\Carbon;
@@ -21,8 +22,8 @@ use Illuminate\Support\Str;
  *
  * Aturan akuntabilitas:
  * - setiap rujukan langsung punya penanggung jawab: petugas yang menangani
- *   percakapan, atau (bila dirujuk AI) admin aktif dengan rujukan terbuka
- *   paling sedikit;
+ *   percakapan, atau (bila dirujuk AI) petugas layanan dengan rujukan terbuka
+ *   paling sedikit; Super Admin hanya cadangan terakhir;
  * - batas tindak lanjut = 2 hari kerja; lewat dari itu tanpa bukti, rujukan
  *   masuk "Perlu tindakan" dan penanggung jawab diingatkan setiap hari kerja;
  * - rujukan hanya selesai dengan bukti dari portal tujuan, atau ditutup
@@ -368,8 +369,9 @@ class ReferralService
     }
 
     /**
-     * Admin aktif dengan rujukan terbuka paling sedikit (pemerataan beban),
-     * hanya di antara admin yang punya fitur Rujukan.
+     * Pendamping untuk rujukan dari asisten: petugas layanan dulu, lalu admin
+     * lain yang punya fitur Rujukan, dan Super Admin hanya bila tidak ada yang
+     * lain. Di tiap kelompok dipilih yang rujukan terbukanya paling sedikit.
      */
     public function leastLoadedAdmin(): ?User
     {
@@ -381,7 +383,19 @@ class ReferralService
             ->orderBy('open_count')
             ->orderBy('id')
             ->get()
-            ->first(fn (User $u) => $u->canFeature(Feature::Rujukan));
+            ->filter(fn (User $u) => $u->canFeature(Feature::Rujukan))
+            ->sortBy(fn (User $u) => $this->companionRank($u)) // stabil: urutan beban tetap terjaga
+            ->first();
+    }
+
+    /** 0 = petugas layanan (Pesan Masuk + Rujukan: Kelola), 1 = admin lain, 2 = Super Admin. */
+    private function companionRank(User $user): int
+    {
+        return match (true) {
+            $user->isSuperAdmin() => 2,
+            $user->canFeature(Feature::PesanMasuk, Level::Kelola) && $user->canFeature(Feature::Rujukan, Level::Kelola) => 0,
+            default => 1,
+        };
     }
 
     public function proofLabel(Referral $referral): string

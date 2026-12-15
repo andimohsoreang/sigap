@@ -262,16 +262,25 @@ class ReferralTest extends TestCase
         $this->assertSame('Rina', $notice->meta['rujukan']['pendamping']);
     }
 
-    public function test_ai_assigns_least_loaded_admin(): void
+    public function test_ai_assigns_service_officers_first_and_super_admin_last(): void
     {
-        $second = User::factory()->admin(UserRole::AdminKawasan)->create(['region_id' => Region::query()->value('id')]);
+        $layanan = ['pesan_masuk' => 'kelola', 'rujukan' => 'kelola'];
+        $lain = User::factory()->admin(UserRole::AdminKawasan)->create(['fitur' => ['rujukan' => 'lihat']]);
+        $satu = User::factory()->admin(UserRole::AdminKawasan)->create(['fitur' => $layanan]);
+        $dua = User::factory()->admin(UserRole::AdminKawasan)->create(['fitur' => $layanan]);
 
-        $first = $this->referLandComplaint();
+        // Petugas layanan bergantian, walau admin lain dan Super Admin masih kosong.
+        foreach ([$satu, $dua, $satu] as $petugas) {
+            $this->assertSame($petugas->id, $this->referLandComplaint()->assigned_to);
+            $this->flushSession();
+        }
+
+        // Tidak ada petugas layanan aktif: admin lain, lalu Super Admin.
+        User::query()->whereKey([$satu->id, $dua->id])->update(['is_active' => false]);
+        $this->assertSame($lain->id, $this->referLandComplaint()->assigned_to);
         $this->flushSession();
-        $next = $this->referLandComplaint();
-
-        $this->assertSame($this->admin->id, $first->assigned_to);
-        $this->assertSame($second->id, $next->assigned_to);
+        $lain->update(['is_active' => false]);
+        $this->assertSame($this->admin->id, $this->referLandComplaint()->assigned_to);
     }
 
     public function test_portal_catalog_is_managed_by_super_admin_and_checked(): void
