@@ -373,7 +373,10 @@ class TicketService
     private function broadcastTicket(Ticket $ticket, string $event, ?string $message = null): void
     {
         try {
-            $recipients = $this->notifications->recipientsFor($ticket);
+            // Tiket baru masuk ke petugas layanan dulu; merekalah yang mendisposisikan.
+            $recipients = $event === 'created'
+                ? $this->notifications->intakeRecipientsFor($ticket)
+                : $this->notifications->recipientsFor($ticket);
         } catch (\Throwable $e) {
             Log::warning('Penerima notifikasi tiket gagal ditentukan: '.$e->getMessage());
 

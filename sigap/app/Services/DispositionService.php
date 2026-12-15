@@ -12,6 +12,7 @@ use App\Modules\Access\FeatureAccess;
 use App\Modules\Access\Level;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -193,6 +194,7 @@ class DispositionService
             fn (User $u) => $u->canFeature(Feature::Disposisi, Level::Kelola),
             'disposisi_dikembalikan',
             "Dikembalikan oleh {$unit}: {$reason}. Disposisikan ulang ke unit yang tepat.",
+            $this->notifications->intakeRecipientsFor($ticket),
         );
     }
 
@@ -226,13 +228,17 @@ class DispositionService
         return $disposition->unit?->displayName() ?? 'unit';
     }
 
-    /** Kirim notifikasi tiket hanya ke penerima berwenang yang memenuhi $filter. */
-    private function notifyWhere(Ticket $ticket, \Closure $filter, string $event, string $message): void
+    /**
+     * Kirim notifikasi tiket hanya ke penerima berwenang yang memenuhi $filter.
+     *
+     * @param  Collection<int, User>|null  $from  bawaan: semua penerima tiket
+     */
+    private function notifyWhere(Ticket $ticket, \Closure $filter, string $event, string $message, ?Collection $from = null): void
     {
         try {
             $this->notifications->notify(
                 $this->notifications->ticketPayload($ticket, $event, $message),
-                $this->notifications->recipientsFor($ticket)->filter($filter)->values(),
+                ($from ?? $this->notifications->recipientsFor($ticket))->filter($filter)->values(),
             );
         } catch (\Throwable $e) {
             report($e);

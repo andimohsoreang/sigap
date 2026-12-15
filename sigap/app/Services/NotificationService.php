@@ -10,6 +10,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\FeatureAccess;
+use App\Modules\Access\Level;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -88,6 +89,24 @@ class NotificationService
                 // Petugas bercakupan unit hanya diberi tahu tiket unitnya.
                 && FeatureAccess::coversTicket($u, $ticket))
             ->values();
+    }
+
+    /**
+     * Penerima tiket yang belum ada unitnya (baru masuk atau dikembalikan):
+     * petugas layanan, yaitu pemegang Disposisi: Kelola yang bukan Super Admin.
+     * Merekalah yang memeriksa lalu mendisposisikan. Bila tidak ada yang aktif,
+     * semua penerima tiket diberi tahu agar tidak ada tiket yang terlewat.
+     *
+     * @return Collection<int, User>
+     */
+    public function intakeRecipientsFor(Ticket $ticket): Collection
+    {
+        $recipients = $this->recipientsFor($ticket);
+        $officers = $recipients
+            ->filter(fn (User $u) => ! $u->isSuperAdmin() && $u->canFeature(Feature::Disposisi, Level::Kelola))
+            ->values();
+
+        return $officers->isNotEmpty() ? $officers : $recipients;
     }
 
     /** Payload untuk tiket baru / status berubah / EWS. */

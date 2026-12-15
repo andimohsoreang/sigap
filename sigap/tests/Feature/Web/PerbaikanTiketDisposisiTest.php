@@ -162,6 +162,30 @@ class PerbaikanTiketDisposisiTest extends TestCase
     }
 
     /* 11 */
+    /** Tiket baru dan tiket yang dikembalikan unit masuk ke petugas layanan dulu, bukan ke Super Admin. */
+    public function test_undisposed_tickets_reach_service_officers_first(): void
+    {
+        $akses = ['tiket' => 'kelola', 'tiket_internal' => 'kelola', 'disposisi' => 'kelola'];
+        $layanan = User::factory()->admin(UserRole::AdminKawasan)->create(['fitur' => $akses]);
+        User::factory()->admin(UserRole::AdminKawasan)->create(['fitur' => ['tiket' => 'lihat']]);
+        $unit = User::factory()->admin(UserRole::AdminKawasan)->create(['unit_id' => $this->direktorat->id]);
+
+        $ticket = $this->ticket();
+        $this->ticket(['is_internal' => true]);
+        $baru = array_values(array_filter((array) $this->sent, fn ($n) => $n['event'] === 'created'));
+        $this->assertSame([[$layanan->id], [$layanan->id]], array_column($baru, 'to'));
+
+        $this->actingAs($layanan)->post("/admin/tiket/{$ticket->ticket_no}/disposisi", ['unit_id' => $this->direktorat->id])->assertSessionHasNoErrors();
+        $this->actingAs($unit)->post("/admin/tiket/{$ticket->ticket_no}/disposisi/kembalikan", ['alasan' => 'Bukan kewenangan kami.'])->assertSessionHasNoErrors();
+        $kembali = collect((array) $this->sent)->firstWhere('event', 'disposisi_dikembalikan');
+        $this->assertSame([$layanan->id], $kembali['to']);
+
+        // Tanpa petugas layanan aktif, tiket tidak boleh terlewat: penerima lain diberi tahu.
+        $layanan->update(['is_active' => false]);
+        $this->ticket();
+        $this->assertContains($this->super->id, $this->sent[count($this->sent) - 1]['to']);
+    }
+
     public function test_status_note_stays_out_of_admin_notifications(): void
     {
         $ticket = $this->ticket();
