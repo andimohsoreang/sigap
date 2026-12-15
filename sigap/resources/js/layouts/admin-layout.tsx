@@ -16,6 +16,7 @@ import { type FeatureLevel, type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
+    AtSign,
     BookOpen,
     Building2,
     ChevronDown,
@@ -117,6 +118,15 @@ const NAV: NavEntry[] = [
         match: '/admin/input-manual',
         fitur: 'input_manual',
         tour: 'menu.input_manual',
+    },
+    {
+        group: 'kerja',
+        label: 'Pengaduan Medsos',
+        href: '/admin/medsos',
+        icon: AtSign,
+        match: '/admin/medsos',
+        fitur: 'medsos',
+        tour: 'menu.medsos',
     },
     {
         group: 'kerja',

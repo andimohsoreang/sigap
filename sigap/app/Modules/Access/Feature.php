@@ -18,6 +18,7 @@ enum Feature: string
     case PesanMasuk = 'pesan_masuk';
     case Rujukan = 'rujukan';
     case InputManual = 'input_manual';
+    case Medsos = 'medsos';
     case Wbs = 'wbs';
     case Pengetahuan = 'pengetahuan';
     case TerbitkanPengetahuan = 'terbitkan_pengetahuan';
@@ -38,6 +39,7 @@ enum Feature: string
             self::PesanMasuk => 'Pesan Masuk',
             self::Rujukan => 'Rujukan',
             self::InputManual => 'Input Manual',
+            self::Medsos => 'Pengaduan Media Sosial',
             self::Wbs => 'Laporan WBS',
             self::Pengetahuan => 'Basis Pengetahuan',
             self::TerbitkanPengetahuan => 'Terbitkan Pengetahuan',
@@ -54,7 +56,7 @@ enum Feature: string
     public function group(): string
     {
         return match ($this) {
-            self::Matriks, self::Tiket, self::Disposisi, self::TiketInternal, self::PesanMasuk, self::Rujukan, self::InputManual, self::Wbs => 'kerja',
+            self::Matriks, self::Tiket, self::Disposisi, self::TiketInternal, self::PesanMasuk, self::Rujukan, self::InputManual, self::Medsos, self::Wbs => 'kerja',
             self::Pengetahuan, self::TerbitkanPengetahuan, self::Wilayah => 'pengetahuan',
             self::Kanal, self::Portal, self::Pengaturan => 'konfigurasi',
             self::KesehatanAi, self::LogAktivitas => 'admin',
@@ -72,6 +74,7 @@ enum Feature: string
             self::PesanMasuk => $level === Level::Lihat ? 'Baca percakapan chat' : 'Balas, ambil alih, tutup, rujuk, daftarkan akun warga',
             self::Rujukan => $level === Level::Lihat ? 'Daftar rujukan, catatan dan pesan; tandai berhasil, alihkan, atau tutup rujukan milik sendiri' : 'Tandai berhasil, alihkan, atau tutup semua rujukan; papan beban petugas',
             self::InputManual => $level === Level::Kelola ? 'Catat tiket dari kanal lain' : null,
+            self::Medsos => $level === Level::Lihat ? 'Rekap aduan media sosial dan unduh rekapnya' : 'Catat aduan media sosial lalu jadikan tiket, rujuk, atau tandai sudah dijawab',
             self::Wbs => $level === Level::Lihat ? 'Daftar dan detail laporan WBS, identitas pelapor disamarkan' : 'Telaah, ubah status, balas pelapor, catat laporan, lihat identitas pelapor',
             self::Pengetahuan => $level === Level::Lihat ? 'Daftar artikel, dokumen, dan sumber resmi' : 'Tulis draf artikel, unggah dokumen, tambah dan sinkron sumber',
             self::TerbitkanPengetahuan => $level === Level::Kelola ? 'Tinjau, terbitkan, kembalikan, dan hapus artikel, dokumen, sumber' : null,
@@ -117,6 +120,7 @@ enum Feature: string
             self::PesanMasuk => '/admin/chat',
             self::Rujukan => '/admin/rujukan',
             self::InputManual => '/admin/input-manual',
+            self::Medsos => '/admin/medsos',
             self::Wbs => '/admin/wbs',
             self::Pengetahuan => '/admin/pengetahuan',
             self::TerbitkanPengetahuan => '/admin/pengetahuan/tinjau',

@@ -11,6 +11,7 @@ export type FeatureKey =
     | 'pesan_masuk'
     | 'rujukan'
     | 'input_manual'
+    | 'medsos'
     | 'wbs'
     | 'pengetahuan'
     | 'terbitkan_pengetahuan'

@@ -20,6 +20,7 @@ use App\Http\Controllers\Web\PortalController;
 use App\Http\Controllers\Web\PublicController;
 use App\Http\Controllers\Web\ReferralController;
 use App\Http\Controllers\Web\ReferralPublicController;
+use App\Http\Controllers\Web\SocialReportController;
 use App\Http\Controllers\Web\TurController;
 use App\Http\Controllers\Web\UnitController;
 use App\Http\Controllers\Web\VerifikasiEmailController;
@@ -172,6 +173,13 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
 
     Route::get('/input-manual', [AdminController::class, 'inputManualForm'])->name('admin.input-manual');
     Route::post('/input-manual', [AdminController::class, 'storeManual'])->name('admin.input-manual.store');
+
+    // Pengaduan Media Sosial (Humas): rekap, catat, tangkapan layar, unduh CSV.
+    Route::get('/medsos', [SocialReportController::class, 'index'])->name('admin.medsos');
+    Route::get('/medsos/baru', [SocialReportController::class, 'create'])->name('admin.medsos.baru');
+    Route::post('/medsos', [SocialReportController::class, 'store'])->name('admin.medsos.store');
+    Route::get('/medsos/unduh', [SocialReportController::class, 'export'])->name('admin.medsos.unduh');
+    Route::get('/medsos/{report}/tangkapan', [SocialReportController::class, 'screenshot'])->name('admin.medsos.tangkapan');
 
     Route::get('/chat', [AdminController::class, 'chat'])->name('admin.chat');
     Route::post('/chat/{conversation}/balas', [AdminController::class, 'sendChat'])->name('admin.chat.reply');
