@@ -60,6 +60,7 @@ import {
     type ChatMessage,
     type ChatState,
     type ChatTourMark,
+    type ConfirmationFix,
     type Identity,
 } from '@/components/sigap/live-chat-widget';
 import { RecaptchaNotice } from '@/components/sigap/recaptcha-notice';
@@ -433,16 +434,21 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
         }
     };
 
-    const answerCard = async (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string): Promise<boolean> => {
+    const answerCard = async (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string, perbaikan?: ConfirmationFix): Promise<boolean> => {
         try {
-            const res = await postJson(`/chat/konfirmasi/${card.id}`, { jawaban, koreksi: koreksi ?? null });
-            const data = (await res.json().catch(() => ({}))) as { kartu?: ChatMessage; message?: ChatMessage; panel?: Panel; message_text?: string };
+            const res = await postJson(`/chat/konfirmasi/${card.id}`, { jawaban, koreksi: koreksi ?? null, perbaikan: perbaikan ?? null });
+            const data = (await res.json().catch(() => ({}))) as {
+                kartu?: ChatMessage;
+                message?: ChatMessage;
+                panel?: Panel;
+                errors?: Record<string, string[]>;
+            };
             if (res.ok && data.kartu && data.message) {
                 setMessages((prev) => merge(prev, [data.kartu!, data.message!]));
                 if (data.panel) setPanel(data.panel);
                 return true;
             }
-            setError('Jawaban belum tersimpan. Coba lagi.');
+            setError(Object.values(data.errors ?? {})[0]?.[0] ?? 'Jawaban belum tersimpan. Coba lagi.');
         } catch {
             setError('Tidak ada koneksi. Coba lagi.');
         }
@@ -1560,7 +1566,7 @@ function MessageList({
     onRate: (m: ChatMessage, helpful: boolean) => void;
     onSatisfy: (m: ChatMessage, nilai: number) => void;
     onStaff: () => void;
-    onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string) => Promise<boolean>;
+    onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string, perbaikan?: ConfirmationFix) => Promise<boolean>;
 }) {
     // "Tanyakan ke petugas" hanya di jawaban "belum tahu/kurang jelas" yang terakhir.
     const lastUnknownId = useMemo(
@@ -1626,7 +1632,7 @@ function MessageRow({
     onRate: (m: ChatMessage, helpful: boolean) => void;
     onSatisfy: (m: ChatMessage, nilai: number) => void;
     onStaff: () => void;
-    onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string) => Promise<boolean>;
+    onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string, perbaikan?: ConfirmationFix) => Promise<boolean>;
 }) {
     if (m.sender_type === 'system') {
         return (
@@ -1732,71 +1738,167 @@ function AttachmentView({ a, mine = false }: { a: ChatAttachment; mine?: boolean
     );
 }
 
+const FIX_FIELDS: { key: keyof ConfirmationFix; label: string; placeholder: string }[] = [
+    { key: 'nama', label: 'Nama', placeholder: 'Nama lengkap' },
+    { key: 'nik', label: 'NIK', placeholder: '16 digit' },
+    { key: 'lokasi', label: 'Lokasi', placeholder: 'Mis. UPT Mahalona SP2, Luwu Timur' },
+    { key: 'kategori', label: 'Kategori', placeholder: 'Mis. Pertanahan · Sertifikat' },
+];
+
 function ConfirmationCard({
     card,
     onAnswer,
     mark = false,
 }: {
     card: ChatConfirmation;
-    onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string) => Promise<boolean>;
+    onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string, perbaikan?: ConfirmationFix) => Promise<boolean>;
     mark?: boolean;
 }) {
+    const nilai = (label: string) => card.data.find((d) => d.label === label)?.nilai ?? '';
+    // NIK di kartu tersamar, jadi kolomnya kosong: diisi hanya bila NIK-nya salah.
+    const awal: ConfirmationFix = { nama: nilai('Nama'), nik: '', lokasi: nilai('Lokasi'), kategori: nilai('Kategori') };
     const [editing, setEditing] = useState(false);
+    const [fix, setFix] = useState<ConfirmationFix>(awal);
     const [koreksi, setKoreksi] = useState('');
     const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState<string | null>(null);
+
+    const nikDigits = fix.nik.replace(/\D/g, '');
+    const changed = FIX_FIELDS.some(({ key }) => fix[key].trim() !== awal[key].trim()) || koreksi.trim() !== '';
+
     const answer = async (j: 'benar' | 'ubah') => {
+        if (j === 'ubah') {
+            if (nikDigits !== '' && nikDigits.length !== 16) {
+                setProblem('NIK harus 16 digit angka.');
+                return;
+            }
+            if (!changed) {
+                setProblem('Ubah data yang salah atau tulis catatan dulu.');
+                return;
+            }
+        }
+        setProblem(null);
         setBusy(true);
-        const ok = await onAnswer(card, j, j === 'ubah' ? koreksi : undefined);
+        const ok = await onAnswer(card, j, j === 'ubah' ? koreksi : undefined, j === 'ubah' ? { ...fix, nik: nikDigits } : undefined);
         setBusy(false);
         if (ok) setEditing(false);
     };
 
+    const inputCls =
+        'w-full rounded-xl border border-[var(--tcd-border-strong,#d5dee6)] bg-[var(--tcd-surface,#fff)] px-3 py-2 text-sm text-[var(--tcd-text,#1f2d3a)] outline-none focus:border-[var(--tcd-link,var(--t-navy))]';
+
     return (
         <span data-tour={mark ? 'chat.konfirmasi' : undefined} className="block whitespace-normal">
             <span className="block">{card.pengantar}</span>
-            <dl className="mt-2.5 grid gap-2 rounded-xl border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-muted,#f6f8fa)] p-3">
-                {card.data.map((d) => (
-                    <div key={d.label}>
-                        <dt className="text-[11px] text-[var(--tcd-text-2,#5b6b7a)]">{d.label}</dt>
-                        <dd className="text-[13px] font-medium text-[var(--tcd-text,#1f2d3a)]">{d.nilai}</dd>
-                    </div>
-                ))}
-            </dl>
-            {card.status === 'menunggu' ? (
-                editing ? (
-                    <span className="mt-2.5 flex flex-col gap-2">
+            {editing ? (
+                <span className="mt-2.5 block rounded-xl border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-muted,#f6f8fa)] p-3">
+                    <span className="block text-xs text-[var(--tcd-text-2,#5b6b7a)]">
+                        Perbaiki data yang salah, lalu kirim. Kolom yang sudah benar biarkan saja.
+                    </span>
+                    <span className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                        {FIX_FIELDS.map(({ key, label, placeholder }) => (
+                            <span key={key} className="flex flex-col gap-1">
+                                <label htmlFor={`fix-${key}-${card.id}`} className="text-xs font-semibold text-[var(--tcd-text-2,#3d4b59)]">
+                                    {label}
+                                    {key === 'nik' && <span className="font-normal text-[var(--tcd-text-3,#6d7681)]"> (isi bila salah)</span>}
+                                </label>
+                                <input
+                                    id={`fix-${key}-${card.id}`}
+                                    value={fix[key]}
+                                    onChange={(e) => {
+                                        setProblem(null);
+                                        setFix((f) => ({ ...f, [key]: key === 'nik' ? e.target.value.replace(/[^\d ]/g, '') : e.target.value }));
+                                    }}
+                                    inputMode={key === 'nik' ? 'numeric' : undefined}
+                                    maxLength={key === 'nik' ? 19 : key === 'nama' ? 150 : key === 'lokasi' ? 200 : 100}
+                                    placeholder={placeholder}
+                                    autoComplete={key === 'nama' ? 'name' : 'off'}
+                                    className={cn(inputCls, key === 'nik' && 'font-mono tracking-wide')}
+                                />
+                                {key === 'nik' && (
+                                    <span className="text-[11px] text-[var(--tcd-text-3,#6d7681)]">
+                                        {nilai('NIK') ? `Tercatat ${nilai('NIK')}. ` : ''}Petugas hanya melihat NIK tersamar.
+                                    </span>
+                                )}
+                            </span>
+                        ))}
+                    </span>
+                    <span className="mt-2.5 flex flex-col gap-1">
                         <label htmlFor={`koreksi-${card.id}`} className="text-xs font-semibold text-[var(--tcd-text-2,#3d4b59)]">
-                            Apa yang perlu diubah?{' '}
-                            <span className="font-normal text-[var(--tcd-text-3,#6d7681)]">(boleh dijelaskan di pesan berikutnya)</span>
+                            Catatan lain <span className="font-normal text-[var(--tcd-text-3,#6d7681)]">(opsional)</span>
                         </label>
                         <textarea
                             id={`koreksi-${card.id}`}
                             rows={2}
                             value={koreksi}
-                            onChange={(e) => setKoreksi(e.target.value)}
+                            onChange={(e) => {
+                                setProblem(null);
+                                setKoreksi(e.target.value);
+                            }}
                             maxLength={500}
-                            placeholder="Mis. lokasi yang benar UPT Mahalona SP3"
-                            className="w-full rounded-xl border border-[var(--tcd-border-strong,#d5dee6)] px-3 py-2 text-sm outline-none focus:border-[var(--tcd-link,var(--t-navy))]"
+                            placeholder="Mis. lokasi yang benar di SP3, bukan SP2"
+                            className={inputCls}
                         />
-                        <span className="flex justify-end gap-2">
-                            <button
-                                type="button"
-                                onClick={() => setEditing(false)}
-                                className="rounded-full px-3 py-1.5 text-xs text-[var(--tcd-text-2,#5b6b7a)] hover:bg-[var(--tcd-muted,#f2f5f8)]"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => void answer('ubah')}
-                                className="rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-                            >
-                                Kirim perbaikan
-                            </button>
-                        </span>
                     </span>
-                ) : (
+                    {problem && (
+                        <span role="alert" className="mt-2 block text-xs font-medium text-[var(--tcd-danger,#b42318)]">
+                            {problem}
+                        </span>
+                    )}
+                    <span className="mt-2.5 flex justify-end gap-2">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setEditing(false);
+                                setFix(awal);
+                                setKoreksi('');
+                                setProblem(null);
+                            }}
+                            className="rounded-full px-3 py-1.5 text-xs text-[var(--tcd-text-2,#5b6b7a)] hover:bg-[var(--tcd-surface,#fff)]"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void answer('ubah')}
+                            className="rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                        >
+                            Kirim perbaikan
+                        </button>
+                    </span>
+                </span>
+            ) : (
+                <dl className="mt-2.5 grid gap-2 rounded-xl border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-muted,#f6f8fa)] p-3">
+                    {card.data.map((d) => {
+                        const baru = card.perbaikan?.find((p) => p.label === d.label)?.baru;
+                        return (
+                            <div key={d.label}>
+                                <dt className="text-[11px] text-[var(--tcd-text-2,#5b6b7a)]">{d.label}</dt>
+                                <dd className="text-[13px] font-medium text-[var(--tcd-text,#1f2d3a)]">
+                                    {baru ? (
+                                        <>
+                                            <s className="text-[var(--tcd-text-3,#6d7681)]">{d.nilai}</s> → {baru}
+                                        </>
+                                    ) : (
+                                        d.nilai
+                                    )}
+                                </dd>
+                            </div>
+                        );
+                    })}
+                    {card.perbaikan
+                        ?.filter((p) => !card.data.some((d) => d.label === p.label))
+                        .map((p) => (
+                            <div key={p.label}>
+                                <dt className="text-[11px] text-[var(--tcd-text-2,#5b6b7a)]">{p.label}</dt>
+                                <dd className="text-[13px] font-medium text-[var(--tcd-text,#1f2d3a)]">{p.baru}</dd>
+                            </div>
+                        ))}
+                </dl>
+            )}
+            {card.status === 'menunggu' ? (
+                !editing && (
                     <span className="mt-2.5 flex flex-wrap gap-2">
                         <button
                             type="button"

@@ -319,7 +319,7 @@ class ContactCenterController extends Controller
 
         $rows = array_values(array_filter([
             ['label' => 'Nama', 'nilai' => trim($data['nama'])],
-            ! empty($data['nik']) ? ['label' => 'NIK', 'nilai' => self::maskNik($data['nik'])] : null,
+            ! empty($data['nik']) ? ['label' => 'NIK', 'nilai' => ChatService::maskNik($data['nik'])] : null,
             ! empty($data['lokasi']) ? ['label' => 'Lokasi', 'nilai' => trim($data['lokasi'])] : null,
             ! empty($data['kategori']) ? ['label' => 'Kategori', 'nilai' => trim($data['kategori'])] : null,
         ]));
@@ -361,11 +361,6 @@ class ContactCenterController extends Controller
     }
 
     /** "7324 •••• •••• 0012". */
-    private static function maskNik(string $nik): string
-    {
-        return substr($nik, 0, 4).' •••• •••• '.substr($nik, -4);
-    }
-
     /** Pesan untuk petugas yang kalah cepat menutup/merujuk percakapan. */
     private static function alreadyClosed(ChatConversation $conversation): string
     {

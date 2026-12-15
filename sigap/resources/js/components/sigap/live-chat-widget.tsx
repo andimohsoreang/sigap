@@ -159,6 +159,16 @@ export interface ChatConfirmation {
     data: { label: string; nilai: string }[];
     status: 'menunggu' | 'benar' | 'ubah';
     koreksi: string | null;
+    /** Perbaikan per kolom dari warga (NIK tersamar). */
+    perbaikan?: { label: string; lama: string | null; baru: string }[];
+}
+
+/** Isian "Ubah data": kolomnya sama dengan formulir konfirmasi petugas. */
+export interface ConfirmationFix {
+    nama: string;
+    nik: string;
+    lokasi: string;
+    kategori: string;
 }
 
 export interface Identity {

@@ -80,6 +80,7 @@ interface Message {
         data: { label: string; nilai: string }[];
         status: 'menunggu' | 'benar' | 'ubah';
         koreksi: string | null;
+        perbaikan?: { label: string; lama: string | null; baru: string }[];
     } | null;
     /** Kartu kepuasan chat: jawaban warga, null = belum dijawab. */
     kepuasan?: { nilai: number | null; label: string | null } | null;
@@ -1474,11 +1475,28 @@ function MessageItem({ message: m, participant, initial }: { message: Message; p
                         <span className="block whitespace-normal">
                             <span className="block">{m.konfirmasi.pengantar}</span>
                             <span className="mt-2 grid gap-1 rounded-lg bg-[var(--acd-surface,#fff)]/10 p-2.5 text-sm">
-                                {m.konfirmasi.data.map((d) => (
-                                    <span key={d.label}>
-                                        <span className="opacity-75">{d.label}:</span> {d.nilai}
-                                    </span>
-                                ))}
+                                {m.konfirmasi.data.map((d) => {
+                                    const baru = m.konfirmasi?.perbaikan?.find((p) => p.label === d.label)?.baru;
+                                    return (
+                                        <span key={d.label}>
+                                            <span className="opacity-75">{d.label}:</span>{' '}
+                                            {baru ? (
+                                                <>
+                                                    <s className="opacity-60">{d.nilai}</s> → <b>{baru}</b>
+                                                </>
+                                            ) : (
+                                                d.nilai
+                                            )}
+                                        </span>
+                                    );
+                                })}
+                                {m.konfirmasi.perbaikan
+                                    ?.filter((p) => !m.konfirmasi?.data.some((d) => d.label === p.label))
+                                    .map((p) => (
+                                        <span key={p.label}>
+                                            <span className="opacity-75">{p.label}:</span> <b>{p.baru}</b>
+                                        </span>
+                                    ))}
                             </span>
                             <span
                                 className={cn(

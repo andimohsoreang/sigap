@@ -164,6 +164,43 @@ class ChatAttachmentConfirmationTest extends TestCase
         $this->assertNull($conversation->fresh()->data_verified_at);
     }
 
+    public function test_guest_can_correct_card_per_field_like_staff_form(): void
+    {
+        $conversation = $this->startGuest();
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->post("/admin/chat/{$conversation->id}/konfirmasi-data", ['nama' => 'Ahmad', 'lokasi' => 'SP2', 'nik' => '7324010101900012']);
+        auth()->logout();
+        $card = ChatMessage::query()->where('meta->kind', 'konfirmasi_data')->firstOrFail();
+
+        $res = $this->postJson("/chat/konfirmasi/{$card->id}", [
+            'jawaban' => 'ubah',
+            'koreksi' => 'Rumah di blok C',
+            'perbaikan' => ['nama' => 'Ahmad', 'nik' => '7324 0101 0190 0099', 'lokasi' => 'SP3', 'kategori' => 'Pertanahan'],
+        ])->assertOk()->assertJsonPath('kartu.konfirmasi.status', 'ubah');
+
+        $this->assertSame([
+            ['label' => 'NIK', 'lama' => '7324 •••• •••• 0012', 'baru' => '7324 •••• •••• 0099'],
+            ['label' => 'Lokasi', 'lama' => 'SP2', 'baru' => 'SP3'],
+            ['label' => 'Kategori', 'lama' => null, 'baru' => 'Pertanahan'],
+        ], $res->json('kartu.konfirmasi.perbaikan'));
+        $this->assertSame("Data perlu diubah:\nNIK: 7324 •••• •••• 0099\nLokasi: SP3\nKategori: Pertanahan\nCatatan: Rumah di blok C", $res->json('message.body'));
+        $card->refresh();
+        $this->assertStringNotContainsString('7324010101900099', json_encode($card->meta).ChatMessage::query()->latest('id')->value('body'));
+    }
+
+    public function test_correction_rejects_invalid_nik(): void
+    {
+        $conversation = $this->startGuest();
+        $this->actingAs(User::factory()->admin()->create())->post("/admin/chat/{$conversation->id}/konfirmasi-data", ['nama' => 'Ahmad']);
+        auth()->logout();
+        $card = ChatMessage::query()->where('meta->kind', 'konfirmasi_data')->firstOrFail();
+
+        $this->postJson("/chat/konfirmasi/{$card->id}", ['jawaban' => 'ubah', 'perbaikan' => ['nik' => '1234']])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['perbaikan.nik' => 'NIK harus 16 digit angka.']);
+        $this->assertSame('menunggu', $card->fresh()->meta['status']);
+    }
+
     public function test_other_guest_cannot_answer_card(): void
     {
         $conversation = $this->startGuest();

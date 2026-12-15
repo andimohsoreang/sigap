@@ -310,9 +310,19 @@ class ChatController extends Controller
     /** POST /chat/konfirmasi/{message} — jawab kartu konfirmasi data dari petugas. */
     public function answerConfirmation(Request $request, ChatMessage $message): JsonResponse
     {
+        $request->merge(['perbaikan' => array_merge((array) $request->input('perbaikan', []), [
+            'nik' => preg_replace('/\D/', '', (string) data_get($request->input('perbaikan'), 'nik')) ?: null,
+        ])]);
         $data = $request->validate([
             'jawaban' => ['required', 'in:benar,ubah'],
             'koreksi' => ['nullable', 'string', 'max:500'],
+            'perbaikan' => ['nullable', 'array'],
+            'perbaikan.nama' => ['nullable', 'string', 'max:150'],
+            'perbaikan.nik' => ['nullable', 'digits:16'],
+            'perbaikan.lokasi' => ['nullable', 'string', 'max:200'],
+            'perbaikan.kategori' => ['nullable', 'string', 'max:100'],
+        ], [
+            'perbaikan.nik.digits' => 'NIK harus 16 digit angka.',
         ]);
 
         $conversation = $this->current($request, createForUser: false);
@@ -323,7 +333,7 @@ class ChatController extends Controller
         }
 
         $this->assistant->reopenIfClosed($conversation);
-        $reply = $this->chat->answerConfirmation($conversation, $message, $data['jawaban'], $data['koreksi'] ?? null, $request->user() ? 'user' : 'guest', $request->user()?->id);
+        $reply = $this->chat->answerConfirmation($conversation, $message, $data['jawaban'], $data['koreksi'] ?? null, $request->user() ? 'user' : 'guest', $request->user()?->id, $data['perbaikan'] ?? []);
 
         return response()->json([
             'kartu' => ChatService::present($message->refresh()),

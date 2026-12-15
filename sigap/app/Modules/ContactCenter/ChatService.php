@@ -545,7 +545,7 @@ class ChatService
     /**
      * Kartu konfirmasi data dari petugas.
      *
-     * @return array{id: int, pengantar: string, data: list<array{label: string, nilai: string}>, status: string, koreksi: string|null}|null
+     * @return array{id: int, pengantar: string, data: list<array{label: string, nilai: string}>, status: string, koreksi: string|null, perbaikan: list<array{label: string, lama: string|null, baru: string}>}|null
      */
     public static function confirmation(ChatMessage $m): ?array
     {
@@ -559,6 +559,7 @@ class ChatService
             'data' => array_values($m->meta['data'] ?? []),
             'status' => (string) ($m->meta['status'] ?? 'menunggu'),
             'koreksi' => $m->meta['koreksi'] ?? null,
+            'perbaikan' => array_values($m->meta['perbaikan'] ?? []),
         ];
     }
 
@@ -609,15 +610,41 @@ class ChatService
         ]);
     }
 
-    /** Warga menjawab kartu konfirmasi: "benar" atau "ubah" (+ koreksi). */
-    public function answerConfirmation(ChatConversation $conversation, ChatMessage $card, string $answer, ?string $correction, string $senderType, ?int $senderId): ChatMessage
+    /**
+     * Warga menjawab kartu konfirmasi: "benar" atau "ubah". Perbaikan diisi
+     * per kolom seperti formulir petugas (Nama, NIK, Lokasi, Kategori), plus
+     * catatan bebas. NIK baru hanya disimpan tersamar.
+     *
+     * @param  array{nama?: ?string, nik?: ?string, lokasi?: ?string, kategori?: ?string}  $fields
+     */
+    public function answerConfirmation(ChatConversation $conversation, ChatMessage $card, string $answer, ?string $correction, string $senderType, ?int $senderId, array $fields = []): ChatMessage
     {
         $correction = trim((string) $correction);
         $meta = $card->meta ?? [];
         $meta['status'] = $answer === 'benar' ? 'benar' : 'ubah';
         $meta['dijawab_at'] = now()->toIso8601String();
-        if ($answer !== 'benar' && $correction !== '') {
-            $meta['koreksi'] = $correction;
+
+        $changes = [];
+        if ($answer !== 'benar') {
+            $old = collect($meta['data'] ?? [])->pluck('nilai', 'label');
+            foreach (['nama' => 'Nama', 'nik' => 'NIK', 'lokasi' => 'Lokasi', 'kategori' => 'Kategori'] as $key => $label) {
+                $new = trim((string) ($fields[$key] ?? ''));
+                if ($new === '') {
+                    continue;
+                }
+                if ($key === 'nik') {
+                    $new = self::maskNik($new);
+                }
+                if ($new !== (string) ($old[$label] ?? '')) {
+                    $changes[] = ['label' => $label, 'lama' => $old[$label] ?? null, 'baru' => $new];
+                }
+            }
+            if ($changes !== []) {
+                $meta['perbaikan'] = $changes;
+            }
+            if ($correction !== '') {
+                $meta['koreksi'] = $correction;
+            }
         }
         $card->forceFill(['meta' => $meta])->save();
 
@@ -625,11 +652,22 @@ class ChatService
             $conversation->forceFill(['data_verified_at' => now()])->save();
         }
 
-        $body = $answer === 'benar'
-            ? 'Data sudah benar.'
-            : ($correction !== '' ? "Data perlu diubah: {$correction}" : 'Data perlu diubah. Saya jelaskan di pesan berikutnya.');
+        if ($answer === 'benar') {
+            $body = 'Data sudah benar.';
+        } elseif ($changes === []) {
+            $body = $correction !== '' ? "Data perlu diubah: {$correction}" : 'Data perlu diubah. Saya jelaskan di pesan berikutnya.';
+        } else {
+            $lines = array_map(fn (array $c) => "{$c['label']}: {$c['baru']}", $changes);
+            $body = "Data perlu diubah:\n".implode("\n", $lines).($correction !== '' ? "\nCatatan: {$correction}" : '');
+        }
 
         return $this->send($conversation, $body, $senderType, $senderId, ['kind' => 'jawaban_konfirmasi']);
+    }
+
+    /** NIK tersamar, sama dengan kartu dari petugas: 7324 •••• •••• 0012. */
+    public static function maskNik(string $nik): string
+    {
+        return substr($nik, 0, 4).' •••• •••• '.substr($nik, -4);
     }
 
     /**
