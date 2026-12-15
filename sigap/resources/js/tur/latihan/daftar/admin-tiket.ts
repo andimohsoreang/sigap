@@ -16,7 +16,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Memilih tab antrean untuk memulai kerja',
         situasi:
             'Petugas membuka Manajemen Tiket di awal hari. Deretan tab di atas tabel membagi tiket menjadi antrean siap pakai, dan tab yang tampil bergantung pada hak akses akun.',
-        peran: ['pemilah', 'layanan', 'super_admin'],
+        peran: ['layanan', 'super_admin'],
         akses: 'Manajemen Tiket (Lihat), cakupan "Semua tiket". Tab disposisi butuh Disposisi Tiket (Kelola)',
         tingkat: 'dasar',
         durasi: '10 menit',
@@ -56,7 +56,7 @@ export const USE_CASE: UseCase[] = [
             {
                 kode: 'UC-TIKET-01-B2',
                 jenis: 'berhasil',
-                judul: 'Pemilah membuka tab disposisi',
+                judul: 'Petugas layanan membuka tab disposisi',
                 langkah: [
                     'Masuk dengan akun yang punya Disposisi Tiket (Kelola).',
                     'Buka menu "Manajemen Tiket".',
@@ -76,7 +76,7 @@ export const USE_CASE: UseCase[] = [
                 jenis: 'gagal',
                 judul: 'Mencari tab "Dikembalikan unit" saat tidak ada tiket yang dikembalikan',
                 sebab: 'keadaan',
-                langkah: ['Masuk dengan akun pemilah.', 'Buka menu "Manajemen Tiket".', 'Cari tab "Dikembalikan unit" di deretan tab.'],
+                langkah: ['Masuk dengan akun petugas layanan.', 'Buka menu "Manajemen Tiket".', 'Cari tab "Dikembalikan unit" di deretan tab.'],
                 hasil: [
                     'Tab "Dikembalikan unit" tidak tampil karena tidak ada tiket berjalan yang dikembalikan unit.',
                     'Tab lain tetap tampil seperti biasa.',
@@ -139,7 +139,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Mencari dan menyaring tiket',
         situasi:
             'Seorang warga menghubungi petugas dan menanyakan laporannya sambil menyebut nomor tiket. Petugas mencari tiket itu, lalu menyaring daftar menurut dampak dan provinsi untuk melihat laporan sejenis.',
-        peran: ['layanan', 'pemilah', 'petugas_unit', 'pemantau'],
+        peran: ['layanan', 'petugas_unit', 'pemantau'],
         akses: 'Manajemen Tiket (Lihat)',
         tingkat: 'dasar',
         durasi: '10 menit',
@@ -244,7 +244,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Mendahulukan tiket yang lewat SLA dengan urutan dan pilihan kolom',
         situasi:
             'Pagi hari ada beberapa tiket yang melewati tenggat SLA. Petugas membuka tab "Lewat SLA", mengurutkan dari yang paling lama terlambat, dan menyembunyikan kolom yang tidak diperlukan supaya tenggat mudah dibaca.',
-        peran: ['pemilah', 'petugas_unit', 'layanan'],
+        peran: ['layanan', 'petugas_unit'],
         akses: 'Manajemen Tiket (Lihat)',
         tingkat: 'dasar',
         durasi: '10 menit',
@@ -359,20 +359,20 @@ export const USE_CASE: UseCase[] = [
         area: 'tiket',
         judul: 'Membaca antrean petugas unit dan bedanya dengan cakupan semua tiket',
         situasi:
-            'Sebuah direktorat menerima tiket lewat disposisi. Petugasnya hanya melihat tiket unitnya dan sub-unitnya, sedangkan pemilah melihat semua tiket. Latihan ini memperlihatkan bedanya memakai dua akun.',
-        peran: ['petugas_unit', 'pemilah', 'super_admin'],
+            'Sebuah direktorat menerima tiket lewat disposisi. Petugasnya hanya melihat tiket unitnya dan sub-unitnya, sedangkan petugas layanan melihat semua tiket. Latihan ini memperlihatkan bedanya memakai dua akun.',
+        peran: ['petugas_unit', 'layanan', 'super_admin'],
         akses: 'Manajemen Tiket (Lihat atau Kelola) dengan cakupan "Hanya tiket unitnya", dan satu akun pembanding bercakupan "Semua tiket"',
         tingkat: 'dasar',
         durasi: '15 menit',
         halaman: '/admin/tiket',
         prasyarat: [
             'Akun petugas unit: terhubung ke unit kerja yang cakupan tiketnya "Hanya tiket unitnya".',
-            'Akun pembanding bercakupan "Semua tiket", misalnya pemilah.',
+            'Akun pembanding bercakupan "Semua tiket", misalnya petugas layanan.',
             'Tiga tiket berjalan: satu didisposisikan ke unit petugas itu, satu ke unit lain, dan satu belum didisposisi.',
         ],
         dibelakang: [
             'Petugas unit hanya menerima notifikasi untuk tiket yang didisposisikan ke unitnya atau sub-unitnya.',
-            'Tiket yang belum didisposisi tetap berada di antrean pemilah dan tidak terlihat oleh petugas unit.',
+            'Tiket yang belum didisposisi tetap berada di antrean petugas layanan dan tidak terlihat oleh petugas unit.',
         ],
         tur: ['F-TIKET-04', 'F-TIKET-03'],
         skenario: [
@@ -422,7 +422,7 @@ export const USE_CASE: UseCase[] = [
                 ],
                 hasil: ['Tabel kosong. Tiket di luar cakupan unit tidak pernah masuk hasil pencarian.'],
                 pesan: ['Tidak ada tiket di tampilan ini.'],
-                pemulihan: ['Bila tiket itu memang urusan unit Anda, minta pemilah mendisposisikan atau mengalihkannya ke unit Anda.'],
+                pemulihan: ['Bila tiket itu memang urusan unit Anda, minta petugas layanan mendisposisikan atau mengalihkannya ke unit Anda.'],
                 ubahData: false,
             },
             {
@@ -438,7 +438,7 @@ export const USE_CASE: UseCase[] = [
                     'Halaman galat 403 tampil. Pesannya bawaan sistem dan berbahasa Inggris.',
                     'Isi tiket, identitas pelapor, dan lampirannya tidak ditampilkan.',
                 ],
-                pemulihan: ['Kembali ke "Manajemen Tiket". Tiket baru bisa dibuka setelah pemilah mendisposisikannya ke unit Anda.'],
+                pemulihan: ['Kembali ke "Manajemen Tiket". Tiket baru bisa dibuka setelah petugas layanan mendisposisikannya ke unit Anda.'],
                 ubahData: false,
             },
             {
@@ -568,7 +568,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Membaca laporan dan mengunduh lampiran',
         situasi:
             'Sebelum memutuskan tindak lanjut, petugas membaca isi laporan, memeriksa ringkasan dan riwayatnya, lalu mengunduh lampiran yang dikirim pelapor.',
-        peran: ['pemilah', 'petugas_unit', 'layanan', 'pemantau'],
+        peran: ['layanan', 'petugas_unit', 'pemantau'],
         akses: 'Manajemen Tiket (Lihat)',
         tingkat: 'dasar',
         durasi: '10 menit',
@@ -674,7 +674,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Memeriksa identitas pelapor dan memberikan kode akses lacak',
         situasi:
             'Pelapor menelepon karena kehilangan kode akses untuk melacak laporannya. Petugas memastikan penelepon memang pelapornya dengan mencocokkan data di panel "Pelapor", lalu membacakan kode aksesnya.',
-        peran: ['layanan', 'pemilah', 'petugas_unit'],
+        peran: ['layanan', 'petugas_unit'],
         akses: 'Manajemen Tiket (Kelola) untuk identitas lengkap. Akses Lihat hanya melihat identitas tersamar pada tiket Anonim dan Rahasia',
         tingkat: 'dasar',
         durasi: '10 menit',
@@ -772,7 +772,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Mengubah status tiket mengikuti aturan perpindahan',
         situasi:
             'Tiket baru berstatus Menunggu. Petugas memeriksa kelengkapannya lalu memindahkannya ke Diverifikasi, dan setelah penanganan dimulai ke Diproses. Tiap status hanya boleh pindah ke status tertentu.',
-        peran: ['pemilah', 'petugas_unit', 'layanan', 'super_admin'],
+        peran: ['layanan', 'petugas_unit', 'super_admin'],
         akses: 'Manajemen Tiket (Kelola). Petugas unit: disposisi ke unitnya sudah diterima',
         tingkat: 'dasar',
         durasi: '15 menit',
@@ -909,7 +909,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Membalas pelapor dan menulis catatan internal',
         situasi:
             'Petugas unit sudah menelepon pelapor dan mendapat keterangan tambahan. Ia mengabari pelapor lewat balasan, lalu menulis catatan untuk rekan yang melanjutkan penanganan. Balasan sampai ke pelapor, catatan internal tidak.',
-        peran: ['petugas_unit', 'pemilah', 'layanan'],
+        peran: ['petugas_unit', 'layanan'],
         akses: 'Manajemen Tiket (Kelola). Petugas unit: disposisi ke unitnya sudah diterima',
         tingkat: 'dasar',
         durasi: '15 menit',
@@ -1014,7 +1014,7 @@ export const USE_CASE: UseCase[] = [
                 ],
                 pemulihan: [
                     'Tulis catatan internal bila perlu.',
-                    'Untuk mengabari pelapor, minta pemilah atau admin bercakupan "Semua tiket" mengirim balasannya.',
+                    'Untuk mengabari pelapor, minta petugas layanan atau admin bercakupan "Semua tiket" mengirim balasannya.',
                 ],
                 ubahData: false,
             },
@@ -1050,7 +1050,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Menolak laporan dengan alasan untuk pelapor',
         situasi:
             'Masuk laporan tentang tagihan listrik rumah yang tidak terkait program transmigrasi. Petugas menolaknya dengan alasan yang jelas, karena alasan itu dikirim ke pelapor dan tampil di halaman Lacak Tiket.',
-        peran: ['pemilah', 'petugas_unit', 'layanan'],
+        peran: ['layanan', 'petugas_unit'],
         akses: 'Manajemen Tiket (Kelola). Petugas unit: disposisi ke unitnya sudah diterima',
         tingkat: 'lanjut',
         durasi: '15 menit',
@@ -1166,7 +1166,7 @@ export const USE_CASE: UseCase[] = [
                 hasil: ['Pilihan "Status Baru" tidak tampil. Panel hanya memuat keterangan bahwa tiket sudah ditutup.', 'Status tetap "Ditolak".'],
                 pesan: ['Tiket sudah ditutup. Anda masih bisa menulis catatan internal di bagian Tanggapan.'],
                 pemulihan: [
-                    'Minta pemilah atau admin bercakupan "Semua tiket" membuka kembali tiket itu ke "Diverifikasi".',
+                    'Minta petugas layanan atau admin bercakupan "Semua tiket" membuka kembali tiket itu ke "Diverifikasi".',
                     'Setelah dibuka kembali, disposisi ke unit Anda aktif lagi dan Anda bisa melanjutkan penanganan.',
                 ],
                 ubahData: false,
@@ -1179,7 +1179,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Menyelesaikan tiket setelah penanganan tuntas',
         situasi:
             'Petugas unit sudah menuntaskan penanganan laporan bantuan bibit. Ia mengabari pelapor hasilnya, lalu menutup tiket sebagai Selesai supaya pelapor bisa mengisi survei kepuasan.',
-        peran: ['petugas_unit', 'pemilah', 'layanan'],
+        peran: ['petugas_unit', 'layanan'],
         akses: 'Manajemen Tiket (Kelola). Petugas unit: disposisi ke unitnya sudah diterima',
         tingkat: 'dasar',
         durasi: '15 menit',
@@ -1284,7 +1284,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Menangani permintaan tinjau ulang dari survei kepuasan',
         situasi:
             'Tiket bantuan bibit sudah Selesai. Pelapor mengisi survei, menyatakan masalahnya baru sebagian teratasi, dan mengajukan tinjau ulang. Petugas membaca alasannya, lalu membuka kembali tiket atau menutup tinjauan bila penanganan sudah tepat.',
-        peran: ['pemilah', 'petugas_unit', 'super_admin'],
+        peran: ['layanan', 'petugas_unit', 'super_admin'],
         akses: 'Manajemen Tiket (Kelola). Petugas unit: tiket ditangani unitnya sampai ditutup',
         tingkat: 'lanjut',
         durasi: '20 menit',
@@ -1380,7 +1380,7 @@ export const USE_CASE: UseCase[] = [
                     'Tanda tinjau ulang tidak berubah.',
                 ],
                 pesan: ['Anda hanya dapat melihat tiket ini. Menanggapi dan mengubah status butuh akses Kelola dari Super Admin.'],
-                pemulihan: ['Sampaikan kepada petugas penangan atau pemilah bahwa tiket itu menunggu tinjau ulang.'],
+                pemulihan: ['Sampaikan kepada petugas penangan atau petugas layanan bahwa tiket itu menunggu tinjau ulang.'],
                 ubahData: false,
             },
             {
@@ -1407,16 +1407,16 @@ export const USE_CASE: UseCase[] = [
         area: 'tiket_detail',
         judul: 'Menanggapi tiket yang didisposisikan ke unit tetapi belum diterima',
         situasi:
-            'Pemilah mendisposisikan tiket ke sebuah direktorat. Petugas direktorat membuka tiket itu dan ingin langsung membalas pelapor, tetapi formulirnya belum tampil karena disposisinya belum diterima.',
-        peran: ['petugas_unit', 'pemilah'],
-        akses: 'Manajemen Tiket (Kelola) dengan cakupan "Hanya tiket unitnya". Pembanding: rekan satu unit berakses Lihat dan akun pemilah',
+            'Petugas layanan mendisposisikan tiket ke sebuah direktorat. Petugas direktorat membuka tiket itu dan ingin langsung membalas pelapor, tetapi formulirnya belum tampil karena disposisinya belum diterima.',
+        peran: ['petugas_unit', 'layanan'],
+        akses: 'Manajemen Tiket (Kelola) dengan cakupan "Hanya tiket unitnya". Pembanding: rekan satu unit berakses Lihat dan akun petugas layanan',
         tingkat: 'lanjut',
         durasi: '15 menit',
         halaman: '/admin/tiket',
         prasyarat: [
             'Tiket A: didisposisikan ke unit Anda dan sudah diterima oleh Anda atau rekan satu unit.',
             'Tiket B: didisposisikan ke unit Anda dan masih "Menunggu diterima".',
-            'Akun petugas unit dengan Manajemen Tiket (Kelola), akun rekan satu unit berakses Lihat, dan akun pemilah.',
+            'Akun petugas unit dengan Manajemen Tiket (Kelola), akun rekan satu unit berakses Lihat, dan akun petugas layanan.',
             'Mendisposisikan, menerima, mengembalikan, dan menarik tiket dilatih di area Disposisi Tiket.',
         ],
         dibelakang: [
@@ -1447,14 +1447,14 @@ export const USE_CASE: UseCase[] = [
             {
                 kode: 'UC-TIKETDETAIL-08-B2',
                 jenis: 'berhasil',
-                judul: 'Pemilah mencatat pada tiket yang belum diterima unit',
+                judul: 'Petugas layanan mencatat pada tiket yang belum diterima unit',
                 langkah: [
-                    'Masuk dengan akun pemilah yang punya Manajemen Tiket (Kelola).',
+                    'Masuk dengan akun petugas layanan yang punya Manajemen Tiket (Kelola).',
                     'Buka tiket B.',
                     'Simpan satu "Catatan internal", misalnya "Menunggu unit menerima disposisi."',
                 ],
                 hasil: [
-                    'Kotak isian tanggapan dan pilihan "Status Baru" tampil untuk pemilah walaupun disposisi masih "Menunggu diterima".',
+                    'Kotak isian tanggapan dan pilihan "Status Baru" tampil untuk petugas layanan walaupun disposisi masih "Menunggu diterima".',
                     'Catatan tersimpan. Disposisi tetap menunggu diterima unit.',
                 ],
                 pesan: ['Menunggu diterima', 'Catatan internal disimpan.'],
@@ -1504,23 +1504,23 @@ export const USE_CASE: UseCase[] = [
             {
                 kode: 'UC-TIKETDETAIL-08-G3',
                 jenis: 'gagal',
-                judul: 'Disposisi ditarik pemilah saat petugas unit sedang menulis balasan',
+                judul: 'Disposisi ditarik petugas layanan saat petugas unit sedang menulis balasan',
                 sebab: 'keadaan',
                 langkah: [
                     'Masuk dengan akun petugas unit dan buka tiket A.',
                     'Ketik balasan tanpa mengirimnya.',
-                    'Minta pemilah menarik disposisi tiket A dari perangkatnya.',
+                    'Minta petugas layanan menarik disposisi tiket A dari perangkatnya.',
                     'Tekan "Kirim tanggapan".',
                 ],
                 hasil: [
                     'Balasan ditolak dengan galat 403 karena tiket sudah keluar dari cakupan unit Anda.',
                     'Balasan tidak tersimpan dan tidak dikirim ke pelapor.',
-                    'Lonceng notifikasi memuat kabar bahwa disposisi ditarik pemilah, dan tiket itu tidak lagi ada di daftar Anda.',
+                    'Lonceng notifikasi memuat kabar bahwa disposisi ditarik petugas layanan, dan tiket itu tidak lagi ada di daftar Anda.',
                 ],
                 pesan: ['Unit Anda tidak lagi menangani tiket ini.'],
                 pemulihan: [
                     'Kembali ke "Manajemen Tiket" dan lanjutkan tiket lain.',
-                    'Bila ada keterangan penting untuk pelapor, sampaikan kepada pemilah agar ia yang meneruskannya.',
+                    'Bila ada keterangan penting untuk pelapor, sampaikan kepada petugas layanan agar ia yang meneruskannya.',
                 ],
                 ubahData: true,
             },

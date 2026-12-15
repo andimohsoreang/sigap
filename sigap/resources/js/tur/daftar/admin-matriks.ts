@@ -68,7 +68,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'matriks.kpi',
                 judul: 'Angka unit Anda',
-                teks: 'Enam kartu ini hanya menghitung tiket yang didisposisikan ke unit Anda dan sub-unitnya. Tiket yang belum didisposisi atau sudah dikembalikan ke pemilah tidak ikut.',
+                teks: 'Enam kartu ini hanya menghitung tiket yang didisposisikan ke unit Anda dan sub-unitnya. Tiket yang belum didisposisi atau sudah dikembalikan ke petugas layanan tidak ikut.',
                 syarat: (c) => adaTiket(c) && cakupanUnit(c),
             },
             {
@@ -456,12 +456,12 @@ export const TUR: Tur[] = [
             {
                 sorot: 'matriks.kpi',
                 judul: 'Hanya tiket unit Anda',
-                teks: 'Semua kartu ini menghitung tiket yang didisposisikan ke unit Anda dan sub-unitnya. Tiket yang masih di pemilah belum ikut terhitung.',
+                teks: 'Semua kartu ini menghitung tiket yang didisposisikan ke unit Anda dan sub-unitnya. Tiket yang masih di petugas layanan belum ikut terhitung.',
             },
             {
                 sorot: 'matriks.tahap',
                 judul: 'Tahap tiket unit',
-                teks: 'Klik satu tahap untuk melihat tiketnya di daftar bawah. Tiket yang dikembalikan ke pemilah keluar dari hitungan unit, jadi angka bisa turun tanpa ada yang selesai.',
+                teks: 'Klik satu tahap untuk melihat tiketnya di daftar bawah. Tiket yang dikembalikan ke petugas layanan keluar dari hitungan unit, jadi angka bisa turun tanpa ada yang selesai.',
             },
             {
                 sorot: 'matriks.tanpa-tiket',

@@ -66,7 +66,7 @@ const tabDariAlamat = (): Tab => {
 
 export default function Tour({ hasil, pemakaian }: Props) {
     const [tab, setTab] = useState<Tab>(tabDariAlamat);
-    const [peran, setPeran] = useState<PeranLatihan>('pemilah');
+    const [peran, setPeran] = useState<PeranLatihan>('layanan');
     const [saringan, setSaringan] = useState<Saringan>(SARINGAN_AWAL);
     const [terbuka, setTerbuka] = useState<Set<string>>(() => {
         const h = typeof window === 'undefined' ? '' : window.location.hash.replace('#', '');

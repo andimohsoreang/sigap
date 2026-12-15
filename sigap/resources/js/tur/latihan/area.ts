@@ -67,7 +67,6 @@ export const PERAN: InfoPeran[] = [
         ringkas: 'Pengelola panel: mengatur admin, unit kerja, hak akses, dan konfigurasi.',
         sisi: 'admin',
     },
-    { kunci: 'pemilah', label: 'Petugas pemilah', ringkas: 'Memeriksa tiket baru dan meneruskannya ke unit yang berwenang.', sisi: 'admin' },
     {
         kunci: 'petugas_unit',
         label: 'Petugas unit',
@@ -77,7 +76,8 @@ export const PERAN: InfoPeran[] = [
     {
         kunci: 'layanan',
         label: 'Petugas layanan',
-        ringkas: 'Melayani warga di Pesan Masuk, membuat rujukan, dan mencatat laporan dari kanal lain.',
+        ringkas:
+            'Melayani warga di Pesan Masuk, memeriksa tiket baru dan mendisposisikannya ke unit, membuat rujukan, dan mencatat laporan dari kanal lain.',
         sisi: 'admin',
     },
     { kunci: 'inspektorat', label: 'Inspektorat', ringkas: 'Menelaah dan menindaklanjuti Laporan WBS yang bersifat rahasia.', sisi: 'admin' },

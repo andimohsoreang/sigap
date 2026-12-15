@@ -81,13 +81,13 @@ class DispositionController extends Controller
 
         $data = $request->validate(
             ['alasan' => ['required', 'string', 'min:5', 'max:2000']],
-            ['alasan.required' => 'Tulis alasan pengembalian agar pemilah bisa meneruskan ke unit yang tepat.', 'alasan.min' => 'Alasan terlalu singkat.'],
+            ['alasan.required' => 'Tulis alasan pengembalian agar petugas layanan bisa meneruskan ke unit yang tepat.', 'alasan.min' => 'Alasan terlalu singkat.'],
         );
         $this->dispositions->giveBack($ticket, $request->user(), $data['alasan']);
 
         // Setelah dikembalikan, tiket keluar dari cakupan petugas unit.
         return $request->user()->can('view', $ticket->refresh())
-            ? back()->with('success', 'Tiket dikembalikan ke antrean pemilah.')
-            : redirect()->route('admin.tiket')->with('success', "Tiket {$ticket->ticket_no} dikembalikan ke antrean pemilah.");
+            ? back()->with('success', 'Tiket dikembalikan ke antrean petugas layanan.')
+            : redirect()->route('admin.tiket')->with('success', "Tiket {$ticket->ticket_no} dikembalikan ke antrean petugas layanan.");
     }
 }

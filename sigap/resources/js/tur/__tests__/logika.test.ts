@@ -159,7 +159,7 @@ describe('pemilihan tur per konteks', () => {
     const daftar: Tur[] = [
         tur('F-LACAK-01', { halaman: '/lacak', untuk: (c) => c.peran === 'tamu' || c.peran === 'warga' }),
         tur('S-ADMIN-SUPER', { jenis: 'sambutan', otomatis: true, halaman: /^\/admin(\/|$)/, untuk: (c) => c.peran === 'super_admin' }),
-        tur('S-ADMIN-PEMILAH', {
+        tur('S-ADMIN-LAYANAN', {
             jenis: 'sambutan',
             otomatis: true,
             halaman: /^\/admin(\/|$)/,
@@ -180,18 +180,18 @@ describe('pemilihan tur per konteks', () => {
         expect(kode(turUntuk(daftar, tamu))).toEqual(['F-LACAK-01']);
         expect(kode(turUntuk(daftar, warga))).toEqual(['F-LACAK-01']);
         expect(kode(turUntuk(daftar, superAdmin))).toEqual(['S-ADMIN-SUPER', 'F-TIKET-01', 'K-TIKET-01', 'T-TIKET-01']);
-        expect(kode(turUntuk(daftar, pemilah))).toEqual(['S-ADMIN-PEMILAH', 'F-TIKET-01', 'K-TIKET-01', 'T-TIKET-01']);
+        expect(kode(turUntuk(daftar, pemilah))).toEqual(['S-ADMIN-LAYANAN', 'F-TIKET-01', 'K-TIKET-01', 'T-TIKET-01']);
         expect(kode(turUntuk(daftar, petugasUnit))).toEqual(['F-TIKET-01', 'T-TIKET-01']);
     });
 
     it('per halaman: hanya yang halamannya cocok', () => {
         expect(kode(turDiHalaman(daftar, pemilah, '/admin/tiket?status=baru'))).toEqual([
-            'S-ADMIN-PEMILAH',
+            'S-ADMIN-LAYANAN',
             'F-TIKET-01',
             'K-TIKET-01',
             'T-TIKET-01',
         ]);
-        expect(kode(turDiHalaman(daftar, pemilah, '/admin/rujukan'))).toEqual(['S-ADMIN-PEMILAH']);
+        expect(kode(turDiHalaman(daftar, pemilah, '/admin/rujukan'))).toEqual(['S-ADMIN-LAYANAN']);
         expect(kode(turDiHalaman(daftar, pemilah, '/lacak'))).toEqual([]);
     });
 

@@ -2,7 +2,7 @@ import type { KonteksTur, Tur } from '../types';
 
 /**
  * Tur Manajemen Tiket, detail tiket (termasuk disposisi), Input Manual, dan Tiket Internal.
- * Istilah peran mengikuti halaman: pemilah = punya fitur Disposisi (Kelola);
+ * Istilah peran mengikuti halaman: petugas layanan yang memilah = punya fitur Disposisi (Kelola);
  * petugas unit = cakupan tiket "unit" (hanya tiket yang didisposisikan ke unitnya).
  */
 type Syarat = (c: KonteksTur) => boolean;
@@ -148,7 +148,7 @@ export const TUR: Tur[] = [
     {
         kode: 'F-TIKET-03',
         jenis: 'fitur',
-        judul: 'Antrean pemilah',
+        judul: 'Antrean petugas layanan',
         ringkas: 'Tab untuk memilah, mendisposisikan, dan memantau disposisi ke unit.',
         versi: 1,
         durasi: '1 menit',
@@ -418,7 +418,7 @@ export const TUR: Tur[] = [
     {
         kode: 'F-DETAIL-04',
         jenis: 'fitur',
-        judul: 'Disposisi untuk pemilah',
+        judul: 'Disposisi untuk petugas layanan',
         ringkas: 'Mendisposisikan tiket ke unit, mengalihkan, menarik, dan memantau tenggat unit.',
         versi: 1,
         durasi: '2 menit',
@@ -500,7 +500,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'tiketdetail.disposisi',
                 judul: 'Disposisi ke unit Anda',
-                teks: 'Tiket ini diteruskan ke unit Anda. Baca instruksi pemilah dan tenggatnya di panel ini sebelum memutuskan.',
+                teks: 'Tiket ini diteruskan ke unit Anda. Baca instruksi petugas layanan dan tenggatnya di panel ini sebelum memutuskan.',
             },
             {
                 sorot: 'tiketdetail.disposisi-aktif',
@@ -511,14 +511,14 @@ export const TUR: Tur[] = [
             {
                 sorot: 'tiketdetail.terima',
                 judul: 'Terima',
-                teks: 'Tekan "Terima" bila laporan ini kewenangan unit Anda. Anda menjadi petugas penanggung jawabnya, dan pemilah diberi tahu.',
+                teks: 'Tekan "Terima" bila laporan ini kewenangan unit Anda. Anda menjadi petugas penanggung jawabnya, dan petugas layanan diberi tahu.',
                 syarat: kelolaTiket,
                 opsional: true,
             },
             {
                 sorot: 'tiketdetail.kembalikan',
                 judul: 'Kembalikan',
-                teks: 'Bila bukan kewenangan unit Anda, tekan "Kembalikan" dan tulis alasannya. Tiket kembali ke antrean pemilah dan keluar dari daftar Anda.',
+                teks: 'Bila bukan kewenangan unit Anda, tekan "Kembalikan" dan tulis alasannya. Tiket kembali ke antrean petugas layanan dan keluar dari daftar Anda.',
                 syarat: kelolaTiket,
                 opsional: true,
             },
@@ -530,7 +530,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'tiketdetail.disposisi-lewat',
                 judul: 'Lewat tenggat unit',
-                teks: 'Tenggat dari pemilah untuk unit Anda sudah lewat. Segera tanggapi pelapor dan tuntaskan tiketnya.',
+                teks: 'Tenggat dari petugas layanan untuk unit Anda sudah lewat. Segera tanggapi pelapor dan tuntaskan tiketnya.',
                 opsional: true,
             },
         ],
@@ -621,7 +621,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'inputmanual.laporan',
                 judul: 'Isi laporan',
-                teks: 'Isi judul, uraian, provinsi asal, dan kategori. Uraian yang jelas memudahkan pemilah meneruskan tiket ke unit yang tepat.',
+                teks: 'Isi judul, uraian, provinsi asal, dan kategori. Uraian yang jelas memudahkan petugas layanan meneruskan tiket ke unit yang tepat.',
                 opsional: true,
             },
             {
@@ -639,7 +639,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'inputmanual.terbitkan',
                 judul: 'Setelah diterbitkan',
-                teks: 'Anda langsung dibawa ke detail tiket barunya, tempat kode akses lacak bisa disalin untuk pelapor. Tiket berstatus "Menunggu" dan masuk antrean pemilah.',
+                teks: 'Anda langsung dibawa ke detail tiket barunya, tempat kode akses lacak bisa disalin untuk pelapor. Tiket berstatus "Menunggu" dan masuk antrean petugas layanan.',
                 opsional: true,
             },
         ],
@@ -747,7 +747,7 @@ export const TUR: Tur[] = [
     {
         kode: 'K-TIKET-01',
         jenis: 'kasus',
-        judul: 'Pemilah: memilah dan mendisposisikan tiket baru',
+        judul: 'Memilah dan mendisposisikan tiket baru',
         ringkas: 'Dari membaca laporan baru sampai tiket dipegang unit kerja.',
         versi: 1,
         durasi: '3 menit',
@@ -812,17 +812,17 @@ export const TUR: Tur[] = [
         langkah: [
             {
                 judul: 'Situasi',
-                teks: 'Contoh: pemilah meneruskan laporan jalan rusak ke unit Anda. Tiket seperti ini ada di tab "Perlu diterima", dan Anda sedang membuka salah satunya.',
+                teks: 'Contoh: petugas layanan meneruskan laporan jalan rusak ke unit Anda. Tiket seperti ini ada di tab "Perlu diterima", dan Anda sedang membuka salah satunya.',
             },
             {
                 sorot: 'tiketdetail.disposisi',
                 judul: 'Baca instruksi',
-                teks: 'Baca instruksi pemilah dan tenggat untuk unit Anda. Cocokkan dengan isi laporan di panel "Laporan".',
+                teks: 'Baca instruksi petugas layanan dan tenggat untuk unit Anda. Cocokkan dengan isi laporan di panel "Laporan".',
             },
             {
                 sorot: 'tiketdetail.terima',
                 judul: 'Terima',
-                teks: 'Tekan "Terima" bila ini kewenangan unit Anda. Anda tercatat sebagai petugas tiket, disposisi menjadi "Diproses unit", dan pemilah diberi tahu.',
+                teks: 'Tekan "Terima" bila ini kewenangan unit Anda. Anda tercatat sebagai petugas tiket, disposisi menjadi "Diproses unit", dan petugas layanan diberi tahu.',
                 opsional: true,
             },
             {
@@ -856,7 +856,7 @@ export const TUR: Tur[] = [
         kode: 'K-TIKET-03',
         jenis: 'kasus',
         judul: 'Petugas unit: mengembalikan disposisi',
-        ringkas: 'Mengembalikan tiket yang salah alamat ke pemilah dengan alasan.',
+        ringkas: 'Mengembalikan tiket yang salah alamat ke petugas layanan dengan alasan.',
         versi: 1,
         durasi: '2 menit',
         kelompok: K_DETAIL,
@@ -867,7 +867,7 @@ export const TUR: Tur[] = [
         langkah: [
             {
                 judul: 'Situasi',
-                teks: 'Contoh: laporan sertifikat lahan diteruskan ke unit Anda, padahal itu urusan unit lain. Jangan diterima, kembalikan ke pemilah dengan alasan yang jelas.',
+                teks: 'Contoh: laporan sertifikat lahan diteruskan ke unit Anda, padahal itu urusan unit lain. Jangan diterima, kembalikan ke petugas layanan dengan alasan yang jelas.',
             },
             {
                 sorot: 'tiketdetail.laporan',
@@ -877,13 +877,13 @@ export const TUR: Tur[] = [
             {
                 sorot: 'tiketdetail.kembalikan',
                 judul: 'Kembalikan',
-                teks: 'Tekan "Kembalikan", lalu isi "Alasan mengembalikan". Sebutkan unit yang menurut Anda tepat agar pemilah mudah meneruskannya.',
+                teks: 'Tekan "Kembalikan", lalu isi "Alasan mengembalikan". Sebutkan unit yang menurut Anda tepat agar petugas layanan mudah meneruskannya.',
                 opsional: true,
             },
             {
                 sorot: 'tiketdetail.disposisi',
                 judul: 'Yang terjadi',
-                teks: 'Disposisi ditutup sebagai "Dikembalikan" dan pemilah mendapat notifikasi berisi alasan Anda. Tiket masuk tab "Dikembalikan unit" milik pemilah.',
+                teks: 'Disposisi ditutup sebagai "Dikembalikan" dan petugas layanan mendapat notifikasi berisi alasan Anda. Tiket masuk tab "Dikembalikan unit" milik petugas layanan.',
             },
             {
                 judul: 'Tiket keluar dari daftar Anda',

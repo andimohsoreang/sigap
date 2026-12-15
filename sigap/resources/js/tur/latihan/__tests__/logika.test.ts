@@ -31,13 +31,13 @@ const DAFTAR: UseCase[] = [
     uc(
         'UC-TIKET-02',
         'tiket',
-        ['pemilah'],
+        ['layanan'],
         [sk('UC-TIKET-02-B1', { ubahData: true }), sk('UC-TIKET-02-G1', { pesan: ['Tenggat harus setelah saat ini.'] })],
     ),
     uc('UC-LACAK-01', 'lacak', ['pengunjung', 'warga'], [sk('UC-LACAK-01-B1'), sk('UC-LACAK-01-G1'), sk('UC-LACAK-01-G2')], {
         judul: 'Melacak laporan',
     }),
-    uc('UC-TIKET-01', 'tiket', ['pemilah', 'pemantau'], [sk('UC-TIKET-01-B1'), sk('UC-TIKET-01-G1')]),
+    uc('UC-TIKET-01', 'tiket', ['layanan', 'pemantau'], [sk('UC-TIKET-01-B1'), sk('UC-TIKET-01-G1')]),
 ];
 
 const HASIL: PetaHasil = {

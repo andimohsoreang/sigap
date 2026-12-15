@@ -185,7 +185,7 @@ export interface ScopeSetting {
 }
 
 const SCOPE_OPTIONS: { value: TicketScope; label: string; hint: string }[] = [
-    { value: 'semua', label: 'Semua tiket', hint: 'Untuk pemilah, mis. petugas Contact Center. Melihat tiket yang belum didisposisi.' },
+    { value: 'semua', label: 'Semua tiket', hint: 'Untuk petugas layanan Contact Center. Melihat tiket yang belum didisposisi.' },
     {
         value: 'unit',
         label: 'Hanya tiket unitnya',

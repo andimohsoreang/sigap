@@ -5,8 +5,8 @@ import type { PeranLatihan, UseCase } from '../types';
  * Log Aktivitas, dan akun admin (masuk, profil, notifikasi, Pusat Panduan).
  */
 
-const SEMUA_ADMIN: PeranLatihan[] = ['super_admin', 'pemilah', 'petugas_unit', 'layanan', 'inspektorat', 'spesialis', 'pemantau'];
-const ADMIN_NON_SUPER: PeranLatihan[] = ['pemilah', 'petugas_unit', 'layanan', 'inspektorat', 'spesialis', 'pemantau'];
+const SEMUA_ADMIN: PeranLatihan[] = ['super_admin', 'layanan', 'petugas_unit', 'inspektorat', 'spesialis', 'pemantau'];
+const ADMIN_NON_SUPER: PeranLatihan[] = ['layanan', 'petugas_unit', 'inspektorat', 'spesialis', 'pemantau'];
 
 const PENGATURAN = '/admin/pengaturan';
 const DAFTAR_ADMIN = '/admin/petugas';
@@ -1516,7 +1516,7 @@ export const USE_CASE: UseCase[] = [
         area: 'unit_kerja',
         judul: 'Mengatur cakupan tiket unit: semua tiket atau hanya tiket unitnya',
         situasi:
-            'Petugas bidang teknis hanya perlu melihat tiket yang didisposisikan ke unitnya, sedangkan petugas pemilah harus melihat semua tiket. Super Admin mengatur cakupan tiket tiap unit.',
+            'Petugas bidang teknis hanya perlu melihat tiket yang didisposisikan ke unitnya, sedangkan petugas layanan harus melihat semua tiket. Super Admin mengatur cakupan tiket tiap unit.',
         peran: ['super_admin'],
         akses: AKSES_SUPER,
         tingkat: 'lanjut',
@@ -1563,7 +1563,7 @@ export const USE_CASE: UseCase[] = [
                 sebab: 'akses',
                 langkah: ['Sebagai petugas unit, ketik alamat /admin/tiket/ diikuti nomor tiket yang belum didisposisi ke unit Anda.'],
                 hasil: ['Server menjawab 403 dan tiket tidak dibuka.', 'Pesannya pesan bawaan kerangka aplikasi dalam bahasa Inggris.'],
-                pemulihan: ['Bila tiket itu memang wewenang unit Anda, minta petugas pemilah mendisposisikannya ke unit Anda.'],
+                pemulihan: ['Bila tiket itu memang wewenang unit Anda, minta petugas layanan mendisposisikannya ke unit Anda.'],
                 ubahData: false,
             },
             {
@@ -2089,15 +2089,7 @@ export const USE_CASE: UseCase[] = [
             'Untuk skenario tanpa akses: satu akun latihan yang hak aksesnya "Atur khusus" dan dikosongkan.',
             'Untuk skenario terakhir: Super Admin siap menonaktifkan akun latihan saat diminta.',
         ],
-        tur: [
-            'S-ADMIN-TANPA-AKSES',
-            'S-ADMIN-PEMILAH',
-            'S-ADMIN-UNIT',
-            'S-ADMIN-LAYANAN',
-            'S-ADMIN-INSPEKTORAT',
-            'S-ADMIN-SPESIALIS',
-            'S-ADMIN-PEMANTAU',
-        ],
+        tur: ['S-ADMIN-TANPA-AKSES', 'S-ADMIN-UNIT', 'S-ADMIN-LAYANAN', 'S-ADMIN-INSPEKTORAT', 'S-ADMIN-SPESIALIS', 'S-ADMIN-PEMANTAU'],
         skenario: [
             {
                 kode: 'UC-AKUNADMIN-02-B1',
@@ -2329,7 +2321,7 @@ export const USE_CASE: UseCase[] = [
             'Notifikasi tiket hanya dikirim ke admin aktif yang boleh membuka tiket itu.',
             'Progres tur tersimpan per akun, jadi tur yang terhenti bisa dilanjutkan.',
         ],
-        tur: ['S-ADMIN-SUPER', 'S-ADMIN-PEMILAH', 'S-ADMIN-UNIT', 'S-ADMIN-LAYANAN', 'S-ADMIN-PEMANTAU', 'T-PANEL-02'],
+        tur: ['S-ADMIN-SUPER', 'S-ADMIN-UNIT', 'S-ADMIN-LAYANAN', 'S-ADMIN-PEMANTAU', 'T-PANEL-02'],
         skenario: [
             {
                 kode: 'UC-AKUNADMIN-04-B1',

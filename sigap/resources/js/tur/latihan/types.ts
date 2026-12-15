@@ -15,7 +15,6 @@ export type PeranLatihan =
     | 'pegawai'
     | 'pelapor_wbs'
     | 'super_admin'
-    | 'pemilah'
     | 'petugas_unit'
     | 'pemantau'
     | 'inspektorat'
@@ -140,7 +139,7 @@ export type InfoPeran = {
 };
 
 export type TahapRoadmap = {
-    /** `RM-<PERAN>-<n>`, mis. RM-PEMILAH-1. */
+    /** `RM-<PERAN>-<n>`, mis. RM-LAYANAN-1. */
     kode: string;
     judul: string;
     /** Satu kalimat: kemampuan yang didapat setelah tahap ini. */

@@ -17,20 +17,19 @@ import type { KonteksTur, Langkah, Tur } from '../types';
  *                   Kelola pada fitur penanganan). WBS adalah pekerjaan utamanya.
  * 4. `unit`         Cakupan tiket `unit` dan punya `tiket`: tiket datang lewat
  *                   disposisi. Varian Lihat/Kelola dibedakan lewat `syarat`.
- * 5. `pemilah`      Cakupan `semua`, punya `tiket` dan `disposisi` Kelola.
+ * 5. `layanan`      Petugas layanan Contact Center: memilah dan mendisposisi
+ *                   (`tiket` + `disposisi` Kelola), atau menangani aduan lewat
+ *                   chat, rujukan, input manual, atau tiket internal.
  * 6. `pemantau`     Punya fitur, semuanya pada tingkat Lihat.
- * 7. `layanan`      Menangani aduan (Kelola pada tiket, chat, rujukan, input
- *                   manual, atau tiket internal) tetapi bukan pemilah, mis.
- *                   akses bawaan admin atau petugas chat.
- * 8. `spesialis`    Sisanya: pengelola Basis Pengetahuan, kanal, pengaturan.
+ * 7. `spesialis`    Sisanya: pengelola Basis Pengetahuan, kanal, pengaturan.
  *
  * Aturan WBS: pemegang `wbs` yang juga menangani aduan publik (punya Kelola
- * pada fitur penanganan) mendapat persona pekerjaan utamanya (unit, pemilah,
- * atau layanan) ditambah satu langkah WBS lewat `syarat`. Pemegang `wbs`
+ * pada fitur penanganan) mendapat persona pekerjaan utamanya (unit atau
+ * layanan) ditambah satu langkah WBS lewat `syarat`. Pemegang `wbs`
  * lainnya, termasuk yang sisanya hanya Lihat, masuk `inspektorat` supaya
  * aturan kerahasiaan selalu dijelaskan lebih dulu.
  */
-export type PersonaAdmin = 'super' | 'tanpa_akses' | 'inspektorat' | 'unit' | 'pemilah' | 'pemantau' | 'layanan' | 'spesialis';
+export type PersonaAdmin = 'super' | 'tanpa_akses' | 'inspektorat' | 'unit' | 'pemantau' | 'layanan' | 'spesialis';
 
 /** Fitur penanganan aduan publik: Kelola pada salah satunya berarti admin ikut menangani aduan. */
 const FITUR_PENANGANAN: FeatureKey[] = ['tiket', 'disposisi', 'tiket_internal', 'pesan_masuk', 'rujukan', 'input_manual'];
@@ -49,7 +48,7 @@ export function personaAdmin(c: KonteksTur): PersonaAdmin | null {
     if (tanpaFitur(c)) return 'tanpa_akses';
     if (c.boleh('wbs') && !menanganiSelainInputManual(c)) return 'inspektorat';
     if (c.cakupanTiket === 'unit' && c.boleh('tiket')) return 'unit';
-    if (c.boleh('tiket') && c.boleh('disposisi', 'kelola')) return 'pemilah';
+    if (c.boleh('tiket') && c.boleh('disposisi', 'kelola')) return 'layanan';
     if (hanyaLihat(c)) return 'pemantau';
     if (menangani(c)) return 'layanan';
     return 'spesialis';
@@ -124,7 +123,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'menu.unit_kerja',
                 judul: 'Unit Kerja',
-                teks: 'Tiap unit punya fitur bawaan dan cakupan tiket: "Semua tiket" untuk pemilah, "Hanya tiket unitnya" untuk bidang teknis. Admin yang mengikuti unit mewarisi keduanya.',
+                teks: 'Tiap unit punya fitur bawaan dan cakupan tiket: "Semua tiket" untuk petugas layanan, "Hanya tiket unitnya" untuk bidang teknis. Admin yang mengikuti unit mewarisi keduanya.',
             },
             {
                 judul: 'Laporan WBS tidak termasuk',
@@ -226,7 +225,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'menu.tiket',
                 judul: 'Terima atau Kembalikan',
-                teks: 'Tekan "Terima" lebih dulu, baru Anda bisa menanggapi pelapor dan mengubah status. Bila tiket bukan urusan unit Anda, tekan "Kembalikan" agar pemilah mengalihkannya.',
+                teks: 'Tekan "Terima" lebih dulu, baru Anda bisa menanggapi pelapor dan mengubah status. Bila tiket bukan urusan unit Anda, tekan "Kembalikan" agar petugas layanan mengalihkannya.',
                 syarat: (c) => c.boleh('tiket', 'kelola'),
             },
             {
@@ -245,42 +244,6 @@ export const TUR: Tur[] = [
             ...penutup(
                 'Tur "Manajemen Tiket" dan contoh kasus petugas unit ada di Pusat Panduan. Buka bagian "Halaman ini" saat Anda berada di halaman yang ingin dipelajari.',
                 'Di layar lebar, tombol ini menampilkan nama Anda dan label "Petugas Unit" beserta unit kerja Anda. Isinya "Pengaturan akun" dan "Keluar".',
-            ),
-        ],
-    },
-    {
-        kode: 'S-ADMIN-PEMILAH',
-        jenis: 'sambutan',
-        judul: 'Sambutan petugas pemilah',
-        ringkas: 'Memilah tiket baru, mendisposisikannya ke unit, lalu Pesan Masuk dan Rujukan.',
-        versi: 1,
-        durasi: '2 menit',
-        kelompok: KELOMPOK,
-        untuk: untukPersona('pemilah'),
-        halaman: PANEL,
-        mulai: '/admin',
-        otomatis: true,
-        langkah: [
-            {
-                sorot: 'menu.tiket',
-                judul: 'Semua tiket masuk ke Anda',
-                teks: 'Anda melihat semua tiket dari seluruh kanal, termasuk yang belum didisposisi. Mulai pilah dari tab "Belum didisposisi" dan "Lewat SLA" pada "Manajemen Tiket".',
-            },
-            {
-                sorot: 'menu.tiket',
-                judul: 'Disposisi ke unit kerja',
-                teks: 'Di detail tiket, panel "Disposisi unit" mengirim tiket ke unit yang berwenang. Bila unit mengembalikannya, tiket muncul di tab "Dikembalikan unit" untuk Anda alihkan.',
-            },
-            PESAN_MASUK,
-            {
-                sorot: 'menu.rujukan',
-                judul: 'Rujukan',
-                teks: 'Warga yang dirujuk ke portal lain didampingi lewat "Rujukan". Angka di menu itu adalah rujukan atas nama Anda yang perlu ditindaklanjuti.',
-                syarat: (c) => c.boleh('rujukan'),
-            },
-            WBS_TAMBAHAN,
-            ...penutup(
-                'Tur "Manajemen Tiket" dan contoh kasus memilah tiket ada di Pusat Panduan. Buka bagian "Halaman ini" saat Anda berada di halamannya.',
             ),
         ],
     },
@@ -335,8 +298,8 @@ export const TUR: Tur[] = [
         kode: 'S-ADMIN-LAYANAN',
         jenis: 'sambutan',
         judul: 'Sambutan petugas layanan',
-        ringkas: 'Untuk petugas yang melayani tiket, chat, atau input manual tanpa tugas disposisi.',
-        versi: 1,
+        ringkas: 'Memeriksa tiket baru, mendisposisikannya ke unit, lalu Pesan Masuk, Rujukan, dan Input Manual.',
+        versi: 2,
         durasi: '2 menit',
         kelompok: KELOMPOK,
         untuk: untukPersona('layanan'),
@@ -345,15 +308,16 @@ export const TUR: Tur[] = [
         otomatis: true,
         langkah: [
             {
-                sorot: 'admin.menu',
-                judul: 'Menu sesuai tugas Anda',
-                teks: 'Menu panel hanya menampilkan fitur yang diberikan kepada Anda. Bila ada fitur lain yang Anda perlukan, minta Super Admin menambahkannya.',
+                sorot: 'menu.tiket',
+                judul: 'Semua tiket masuk ke Anda',
+                teks: 'Pengaduan dari seluruh kanal ada di "Manajemen Tiket", termasuk yang belum didisposisi. Mulai dari tab "Lewat SLA", lalu "Belum didisposisi" bila Anda memegang Disposisi.',
+                syarat: (c) => c.boleh('tiket'),
             },
             {
                 sorot: 'menu.tiket',
-                judul: 'Manajemen Tiket',
-                teks: 'Pengaduan dari seluruh kanal ada di "Manajemen Tiket". Mulai dari tab "Lewat SLA" dan "Belum ditugaskan"; disposisi ke unit dilakukan petugas pemilah.',
-                syarat: (c) => c.boleh('tiket'),
+                judul: 'Disposisi ke unit kerja',
+                teks: 'Di detail tiket, panel "Disposisi unit" mengirim tiket ke unit yang berwenang. Bila unit mengembalikannya, tiket muncul di tab "Dikembalikan unit" untuk Anda alihkan.',
+                syarat: (c) => c.boleh('disposisi', 'kelola'),
             },
             PESAN_MASUK,
             {
@@ -364,7 +328,7 @@ export const TUR: Tur[] = [
             },
             WBS_TAMBAHAN,
             ...penutup(
-                'Tur tiap halaman dan contoh kasus ada di Pusat Panduan. Buka bagian "Halaman ini" saat Anda berada di halaman yang ingin dipelajari.',
+                'Tur tiap halaman dan contoh kasus, termasuk memilah dan mendisposisikan tiket, ada di Pusat Panduan. Buka bagian "Halaman ini" saat Anda berada di halamannya.',
             ),
         ],
     },

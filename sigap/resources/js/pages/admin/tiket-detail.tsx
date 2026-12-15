@@ -757,7 +757,7 @@ function DisposisiPanel({
                         {kembali.errors.alasan ? (
                             <p className="text-xs font-semibold text-[var(--adm-danger)]">{kembali.errors.alasan}</p>
                         ) : (
-                            <p className="text-xs text-[var(--adm-text-3)]">Tiket kembali ke antrean pemilah untuk didisposisikan ulang.</p>
+                            <p className="text-xs text-[var(--adm-text-3)]">Tiket kembali ke antrean petugas layanan untuk didisposisikan ulang.</p>
                         )}
                     </div>
                     <div className="flex gap-2">

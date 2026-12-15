@@ -18,7 +18,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Membaca rekap satu periode dan satu provinsi',
         situasi:
             'Menjelang rapat mingguan, Anda diminta menyebutkan jumlah laporan masuk, tiket yang masih berjalan, dan yang lewat tenggat untuk bulan lalu di satu provinsi. Semua angka itu dibaca dari Matriks tanpa mengubah data apa pun.',
-        peran: ['pemantau', 'pemilah', 'layanan', 'super_admin'],
+        peran: ['pemantau', 'layanan', 'super_admin'],
         akses: 'Matriks Rekapan (Lihat), Manajemen Tiket (Lihat)',
         tingkat: 'dasar',
         durasi: '10 menit',
@@ -124,7 +124,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Menyaring rekap lewat klik lalu membuka daftar tiketnya',
         situasi:
             'Satu kategori aduan tampak menumpuk di tahap Diproses. Anda menyaring seluruh halaman ke kategori itu, lalu membuka daftar tiketnya di Manajemen Tiket untuk melihat tiket mana saja yang dimaksud.',
-        peran: ['pemilah', 'pemantau', 'super_admin'],
+        peran: ['layanan', 'pemantau', 'super_admin'],
         akses: 'Matriks Rekapan (Lihat), Manajemen Tiket (Lihat)',
         tingkat: 'lanjut',
         durasi: '10 menit',
@@ -237,7 +237,7 @@ export const USE_CASE: UseCase[] = [
         prasyarat: [
             'Akun petugas unit dengan cakupan tiket unit, akses Matriks Rekapan dan Manajemen Tiket.',
             'Minimal satu tiket sudah didisposisikan ke unit Anda pada bulan berjalan.',
-            'Satu nomor tiket yang belum didisposisikan ke unit Anda (minta dari petugas pemilah).',
+            'Satu nomor tiket yang belum didisposisikan ke unit Anda (minta dari petugas layanan).',
         ],
         dibelakang: [
             'Semua angka tiket dihitung dari tiket yang unit penangannya adalah unit Anda atau sub-unitnya.',
@@ -281,7 +281,7 @@ export const USE_CASE: UseCase[] = [
                 ],
                 pesan: ['Tidak ada tiket yang cocok.'],
                 pemulihan: [
-                    'Minta petugas pemilah mendisposisikan tiket itu ke unit Anda.',
+                    'Minta petugas layanan mendisposisikan tiket itu ke unit Anda.',
                     'Setelah disposisi masuk, muat ulang halaman. Tiket akan tampil dan ikut dihitung.',
                 ],
                 ubahData: false,
@@ -310,7 +310,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Membaca sebaran pengaduan per provinsi',
         situasi:
             'Pimpinan menanyakan provinsi mana yang paling banyak mengirim pengaduan bulan ini dan berapa yang sudah lewat SLA. Anda membacanya dari halaman Sebaran Wilayah.',
-        peran: ['pemantau', 'pemilah', 'super_admin'],
+        peran: ['pemantau', 'layanan', 'super_admin'],
         akses: 'Sebaran Wilayah (Lihat), Manajemen Tiket (Lihat)',
         tingkat: 'dasar',
         durasi: '5 menit',
@@ -392,7 +392,7 @@ export const USE_CASE: UseCase[] = [
         judul: 'Membuka tiket satu provinsi dari Sebaran Wilayah',
         situasi:
             'Satu provinsi punya beberapa pengaduan yang lewat SLA. Anda membuka daftar tiket provinsi itu langsung dari Sebaran Wilayah supaya periode dan provinsinya sudah tersaring.',
-        peran: ['pemilah', 'pemantau', 'layanan'],
+        peran: ['layanan', 'pemantau'],
         akses: 'Sebaran Wilayah (Lihat), Manajemen Tiket (Lihat)',
         tingkat: 'dasar',
         durasi: '5 menit',

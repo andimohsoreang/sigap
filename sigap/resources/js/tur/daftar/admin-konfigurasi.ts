@@ -385,7 +385,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'admins.akses',
                 judul: 'Cakupan tiket',
-                teks: 'Pilihan "Semua tiket" cocok untuk pemilah karena melihat tiket yang belum didisposisi. Pilihan "Hanya tiket unitnya" untuk bidang teknis: hanya tiket yang didisposisikan ke unit atau sub-unitnya.',
+                teks: 'Pilihan "Semua tiket" cocok untuk petugas layanan karena melihat tiket yang belum didisposisi. Pilihan "Hanya tiket unitnya" untuk bidang teknis: hanya tiket yang didisposisikan ke unit atau sub-unitnya.',
             },
             {
                 sorot: 'admins.akses',
@@ -714,7 +714,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'unit.akses',
                 judul: 'Cakupan tiket',
-                teks: 'Pilih "Semua tiket" untuk unit pemilah seperti Contact Center. Pilih "Hanya tiket unitnya" untuk bidang teknis, yang hanya melihat tiket disposisi ke unit atau sub-unitnya dan menanggapi setelah menekan "Terima".',
+                teks: 'Pilih "Semua tiket" untuk unit layanan seperti Contact Center. Pilih "Hanya tiket unitnya" untuk bidang teknis, yang hanya melihat tiket disposisi ke unit atau sub-unitnya dan menanggapi setelah menekan "Terima".',
             },
             {
                 sorot: 'unit.akses',

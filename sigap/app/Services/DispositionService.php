@@ -272,7 +272,7 @@ class DispositionService
             $ticket,
             $withdrawn,
             'disposisi_ditarik',
-            "Disposisi ke {$this->unitName($withdrawn)} ditarik pemilah. Unit Anda tidak lagi menangani tiket ini.",
+            "Disposisi ke {$this->unitName($withdrawn)} ditarik petugas layanan. Unit Anda tidak lagi menangani tiket ini.",
         );
     }
 
