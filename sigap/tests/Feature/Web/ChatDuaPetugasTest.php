@@ -105,9 +105,11 @@ class ChatDuaPetugasTest extends TestCase
         // Budi memakai data lama yang masih menunjukkan "dijawab AI".
         $this->assertSame('Percakapan ini baru saja diambil Andi Petugas.', $chat->takeOverIf($stale, $this->budi->id, null));
 
-        $this->actingAs($this->budi)->post("/admin/chat/{$conversation->id}/balas", ['body' => 'Baik, kami cek.'])->assertSessionHas('success');
+        // Satu penanggung jawab: balasan Budi ditolak supaya warga tidak menerima dua jawaban.
+        $this->actingAs($this->budi)->post("/admin/chat/{$conversation->id}/balas", ['body' => 'Baik, kami cek.'])
+            ->assertSessionHas('error', 'Percakapan ini sedang ditangani Andi Petugas. Ambil alih dulu bila Anda perlu membalas.');
         $this->assertSame($this->andi->id, $conversation->fresh()->assigned_to);
-        $this->assertDatabaseHas('chat_messages', ['conversation_id' => $conversation->id, 'sender_id' => $this->budi->id]);
+        $this->assertDatabaseMissing('chat_messages', ['conversation_id' => $conversation->id, 'sender_id' => $this->budi->id]);
     }
 
     public function test_closing_twice_keeps_the_first_outcome_and_notifies_citizen_once(): void

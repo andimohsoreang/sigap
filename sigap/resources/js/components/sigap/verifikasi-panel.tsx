@@ -140,9 +140,9 @@ export function VerificationPanel({
     }
 
     return (
-        <form onSubmit={submit} className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+        <form onSubmit={submit} className="space-y-4">
             <fieldset data-tour="pesan.verifikasi-jalur">
-                <legend className="mb-1 text-xs font-semibold text-gray-700">1. Siapa yang menangani?</legend>
+                <legend className="mb-2 text-sm font-semibold text-gray-900">1. Siapa yang menangani?</legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                     <Choice
                         active={!referring}
@@ -230,14 +230,16 @@ export function VerificationPanel({
                 </div>
             )}
 
-            <p className="text-sm text-gray-700">
-                <span className="mb-1 block text-xs font-semibold text-gray-700">2. Periksa isian tiket</span>
-                Nomor tiket otomatis dikirim ke chat warga.
+            <div className="border-t border-gray-200 pt-4">
+                <h3 className="text-sm font-semibold text-gray-900">2. Periksa isian tiket</h3>
+                <p className="mt-0.5 text-sm text-gray-600">Nomor tiket otomatis dikirim ke chat warga.</p>
                 {/* Alasan yang memuat istilah basis data tidak membantu petugas. */}
                 {suggestion?.alasan && !/_id\b|\bnull\b/i.test(suggestion.alasan) && (
-                    <span className="mt-1 block text-xs text-gray-500">Alasan saran: {suggestion.alasan}</span>
+                    <p className="mt-2 rounded-md bg-violet-50 px-3 py-2 text-xs text-violet-900">
+                        <span className="font-semibold">Alasan saran asisten:</span> {suggestion.alasan}
+                    </p>
                 )}
-            </p>
+            </div>
 
             <div>
                 <label htmlFor="tiket-judul" className="mb-1 block text-xs font-semibold text-gray-700">

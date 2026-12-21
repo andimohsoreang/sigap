@@ -75,7 +75,7 @@ class MatriksAksesTest extends TestCase
                 ->where('akses_tiket', true)
                 ->missing('own_region')
                 // Baris "Formulir internal pegawai" tidak muncul lagi.
-                ->has('rekap.matriks.rows', 6)
+                ->has('rekap.matriks.rows', 7)
                 ->where('rekap.kawasan.0.label', 'Papua Selatan'));
 
         $this->get('/admin/tiket')->assertInertia(fn (Assert $page) => $page->where('tickets.meta.total', 2));

@@ -11,6 +11,8 @@ export interface ThreadMessage {
     pada: string | null;
     dibaca?: boolean;
     jenis?: string | null;
+    /** Pesan hasil impor chat WhatsApp. */
+    wa?: boolean;
     sumber?: {
         no?: number;
         jenis?: 'artikel' | 'kutipan';
@@ -25,14 +27,8 @@ export interface ThreadMessage {
     kebijakan?: boolean;
     nilai?: number | null;
     lampiran?: { nama: string; mime: string; ukuran: number; gambar: boolean; url: string } | null;
-    konfirmasi?: {
-        id: number;
-        pengantar: string;
-        data: { label: string; nilai: string }[];
-        status: 'menunggu' | 'benar' | 'ubah';
-        koreksi: string | null;
-        perbaikan?: { label: string; lama: string | null; baru: string }[];
-    } | null;
+    /** Kartu "Isi data pelapor" yang dikirim petugas (statusnya saja). */
+    formulir?: { status: 'menunggu' | 'diisi' | 'diganti' | 'dibatalkan' | 'kedaluwarsa'; berlaku_sampai: string | null } | null;
     /** Kartu rujukan: data yang diminta portal dan jawaban warga. */
     isian?: { jenis: string | null; status: string; jawaban: { label: string; nilai: string }[] } | null;
     portal?: string | null;
@@ -98,7 +94,7 @@ export function WaitingCitizenBar({
             className={cn('rounded-lg border px-3 py-2.5 text-sm', overdue ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-gray-50')}
         >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <p className={cn('flex min-w-0 flex-1 items-center gap-2', overdue ? 'font-medium text-amber-950' : 'text-gray-700')}>
+                <p className={cn('flex min-w-[12rem] flex-1 items-center gap-2', overdue ? 'font-medium text-amber-950' : 'text-gray-700')}>
                     <Hourglass className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>
                         {waiting.portal ? `Menunggu warga melapor di ${waiting.portal}` : 'Menunggu balasan warga'} · {formatMinutes(minutes)}
@@ -258,6 +254,7 @@ export function MessageItem({ message: m, participant, initial }: { message: Thr
                     <span className="font-semibold text-gray-900">{name}</span>
                     {fromStaff && <span className="text-xs text-gray-500">Petugas</span>}
                     <span className="text-xs text-gray-500">{formatTime(m.pada)}</span>
+                    {m.wa && <span className="text-xs font-medium text-[#1f8f4e]">via WhatsApp</span>}
                 </p>
                 <div
                     className={cn(
@@ -266,48 +263,16 @@ export function MessageItem({ message: m, participant, initial }: { message: Thr
                         fromAi && 'bg-gray-50',
                     )}
                 >
-                    {m.konfirmasi ? (
+                    {m.formulir ? (
                         <span className="block whitespace-normal">
-                            <span className="block">{m.konfirmasi.pengantar}</span>
-                            <span className="mt-2 grid gap-1 rounded-lg bg-[var(--acd-surface,#fff)]/10 p-2.5 text-sm">
-                                {m.konfirmasi.data.map((d) => {
-                                    const baru = m.konfirmasi?.perbaikan?.find((p) => p.label === d.label)?.baru;
-                                    return (
-                                        <span key={d.label}>
-                                            <span className="opacity-75">{d.label}:</span>{' '}
-                                            {baru ? (
-                                                <>
-                                                    <s className="opacity-60">{d.nilai}</s> → <b>{baru}</b>
-                                                </>
-                                            ) : (
-                                                d.nilai
-                                            )}
-                                        </span>
-                                    );
-                                })}
-                                {m.konfirmasi.perbaikan
-                                    ?.filter((p) => !m.konfirmasi?.data.some((d) => d.label === p.label))
-                                    .map((p) => (
-                                        <span key={p.label}>
-                                            <span className="opacity-75">{p.label}:</span> <b>{p.baru}</b>
-                                        </span>
-                                    ))}
-                            </span>
-                            <span
-                                className={cn(
-                                    'mt-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                                    m.konfirmasi.status === 'benar'
-                                        ? 'bg-emerald-100 text-emerald-800'
-                                        : m.konfirmasi.status === 'ubah'
-                                          ? 'bg-amber-100 text-amber-900'
-                                          : 'bg-[var(--acd-surface,#fff)]/20 text-white',
-                                )}
-                            >
-                                {m.konfirmasi.status === 'benar'
-                                    ? 'Dikonfirmasi warga'
-                                    : m.konfirmasi.status === 'ubah'
-                                      ? 'Warga minta perbaikan'
-                                      : 'Menunggu jawaban warga'}
+                            {m.body}
+                            <span className="mt-2 block text-xs font-semibold opacity-80">
+                                Formulir data pelapor ·{' '}
+                                {m.formulir.status === 'diisi'
+                                    ? 'sudah diisi warga'
+                                    : m.formulir.status === 'menunggu'
+                                      ? 'menunggu warga mengisi'
+                                      : 'tidak berlaku lagi'}
                             </span>
                         </span>
                     ) : (
@@ -375,6 +340,29 @@ export function MessageItem({ message: m, participant, initial }: { message: Thr
                 {fromAi && m.nilai ? (
                     <p className="mt-1.5 text-xs text-gray-500">Warga menilai: {m.nilai > 0 ? 'membantu' : 'tidak membantu'}</p>
                 ) : null}
+            </div>
+        </li>
+    );
+}
+
+/** Warga sedang mengetik (dari siaran `.chat.typing`). */
+export function TypingItem({ participant, initial }: { participant: string; initial: string }) {
+    return (
+        <li className="flex gap-3" role="status">
+            <Avatar label={initial} tone="person" />
+            <div className="min-w-0">
+                <p className="mb-1.5 flex items-baseline gap-2 text-sm">
+                    <span className="font-semibold text-gray-900">{participant}</span>
+                    <span className="text-xs text-gray-500">sedang mengetik</span>
+                </p>
+                <span
+                    className="inline-flex items-center gap-1 rounded-2xl rounded-tl-sm border border-gray-200 bg-[var(--acd-surface,#fff)] px-4 py-3"
+                    aria-hidden="true"
+                >
+                    <span className="cc-typing-dot" />
+                    <span className="cc-typing-dot" />
+                    <span className="cc-typing-dot" />
+                </span>
             </div>
         </li>
     );

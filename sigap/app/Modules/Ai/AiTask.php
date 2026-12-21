@@ -3,6 +3,7 @@
 namespace App\Modules\Ai;
 
 use App\Modules\Ai\Prompts\JawabPrompt;
+use App\Modules\Ai\Prompts\RingkasChatPrompt;
 use App\Modules\Ai\Prompts\SaranTiketPrompt;
 use App\Modules\Ai\Prompts\UsulArtikelPrompt;
 
@@ -12,6 +13,7 @@ enum AiTask: string
     case Jawab = 'jawab';
     case UsulArtikel = 'usul_artikel';
     case SaranTiket = 'saran_tiket';
+    case RingkasChat = 'ringkas_chat';
 
     public function systemPrompt(): string
     {
@@ -19,6 +21,7 @@ enum AiTask: string
             self::Jawab => JawabPrompt::system(),
             self::UsulArtikel => UsulArtikelPrompt::system(),
             self::SaranTiket => SaranTiketPrompt::system(),
+            self::RingkasChat => RingkasChatPrompt::system(),
         };
     }
 
@@ -28,6 +31,7 @@ enum AiTask: string
             self::Jawab => JawabPrompt::VERSION,
             self::UsulArtikel => UsulArtikelPrompt::VERSION,
             self::SaranTiket => SaranTiketPrompt::VERSION,
+            self::RingkasChat => RingkasChatPrompt::VERSION,
         };
     }
 
@@ -37,7 +41,7 @@ enum AiTask: string
         return match ($this) {
             self::Jawab => null,
             self::UsulArtikel => 'usul_artikel',
-            self::SaranTiket => 'saran_tiket',
+            self::SaranTiket, self::RingkasChat => 'saran_tiket',
         };
     }
 
@@ -54,6 +58,7 @@ enum AiTask: string
             self::Jawab => ['sumber', 'portal'],
             self::UsulArtikel => [],
             self::SaranTiket => ['kawasan', 'kategori'],
+            self::RingkasChat => [],
         };
     }
 
@@ -62,6 +67,7 @@ enum AiTask: string
     {
         return match ($this) {
             self::Jawab, self::SaranTiket => true,
+            self::RingkasChat => is_string($data['ringkasan'] ?? null),
             self::UsulArtikel => ! isset($data['usulan']) || is_array($data['usulan']),
         };
     }

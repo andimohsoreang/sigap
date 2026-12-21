@@ -14,6 +14,7 @@ import {
     CircleX,
     Clock,
     Database,
+    Download,
     ExternalLink,
     Eye,
     FilePenLine,
@@ -29,6 +30,7 @@ import {
     MapPin,
     MessageCircle,
     MousePointerClick,
+    PauseCircle,
     Phone,
     Printer,
     RadioTower,
@@ -76,7 +78,7 @@ interface TicketRow {
     overdue: boolean;
 }
 
-type StatusKey = 'baru' | 'verifikasi' | 'diproses' | 'selesai' | 'ditolak';
+type StatusKey = 'baru' | 'verifikasi' | 'diproses' | 'ditunda' | 'selesai' | 'ditolak';
 type Sumbu = 'kategori' | 'kawasan' | 'kanal' | 'petugas';
 
 interface Metrics {
@@ -149,6 +151,13 @@ interface Rekap {
         selesai: number;
     }[];
     kanal: { key: string; label: string; total: number }[];
+    /** Pelapor per jenis kelamin dan usia (per orang), diturunkan dari NIK yang diisi pelapor. */
+    demografi: {
+        jenis_kelamin: { key: string; label: string; total: number }[];
+        usia: { key: string; label: string; total: number }[];
+        dari_nik: number;
+        total: number;
+    };
     /** Sebaran per provinsi asal pengaduan (nama kunci lama). */
     kawasan: { provinsi: string | null; label: string; total: number; ews: number }[];
     provinsi: ProvinceRow[];
@@ -217,6 +226,7 @@ const TONE: Record<StatusKey, string> = {
     baru: 'var(--adm-warning)',
     verifikasi: 'var(--adm-info)',
     diproses: 'var(--acd-link, var(--adm-primary))',
+    ditunda: 'var(--adm-muted, #64748b)',
     selesai: 'var(--adm-success)',
     ditolak: 'var(--adm-danger)',
 };
@@ -225,16 +235,18 @@ const STATUS_LABEL: Record<StatusKey, string> = {
     baru: 'Menunggu',
     verifikasi: 'Diverifikasi',
     diproses: 'Diproses',
+    ditunda: 'Ditunda',
     selesai: 'Selesai',
     ditolak: 'Ditolak',
 };
 
-const STATUSES: StatusKey[] = ['baru', 'verifikasi', 'diproses', 'selesai', 'ditolak'];
+const STATUSES: StatusKey[] = ['baru', 'verifikasi', 'diproses', 'ditunda', 'selesai', 'ditolak'];
 
 const OPEN_STAGES: { key: StatusKey; desc: string; icon: LucideIcon }[] = [
     { key: 'baru', desc: 'Belum diverifikasi', icon: Hourglass },
     { key: 'verifikasi', desc: 'Data & lokasi dicek', icon: ShieldCheck },
     { key: 'diproses', desc: 'Didisposisikan ke petugas', icon: LoaderCircle },
+    { key: 'ditunda', desc: 'Menunggu pihak lain, SLA berhenti', icon: PauseCircle },
 ];
 
 const SUMBU: { key: Sumbu; label: string; title: string; column: string }[] = [
@@ -245,7 +257,7 @@ const SUMBU: { key: Sumbu; label: string; title: string; column: string }[] = [
 ];
 
 /** Saringan yang bisa dipasang dengan klik dan berlaku untuk seluruh dashboard. */
-const DRILL_KEYS = ['kanal', 'category_id', 'provinsi', 'petugas'] as const;
+const DRILL_KEYS = ['kanal', 'category_id', 'provinsi', 'petugas', 'jk', 'usia'] as const;
 
 /** Ikon baris matriks: slug kategori, kunci kanal, atau jenis baris. */
 const ROW_ICON: Record<string, LucideIcon> = {
@@ -341,6 +353,8 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
         kanal: filters.kanal,
         category_id: filters.category_id,
         petugas: filters.petugas,
+        jk: filters.jk,
+        usia: filters.usia,
         periode: periodeTiket,
     };
 
@@ -476,6 +490,11 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                             ))}
                         </SelectContent>
                     </Select>
+                    <Button data-tour="matriks.unduh" asChild size="sm" variant="outline" className="h-10 px-4">
+                        <a href={`/admin/matriks/rekap.csv${qs({ ...filters, sort: '', q: '', status: '', sumbu: '' })}`}>
+                            <Download className="h-4 w-4" aria-hidden="true" /> Unduh CSV
+                        </a>
+                    </Button>
                     <Button data-tour="matriks.cetak" size="sm" className="h-10 px-4" onClick={() => window.print()}>
                         <Printer className="h-4 w-4" /> Print
                     </Button>
@@ -599,6 +618,17 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                             onSelect={(p) => visit({ provinsi: p === filters.provinsi ? '' : p, region_id: '' })}
                             onReset={() => visit({ provinsi: '' })}
                         />
+
+                        {!isEmpty && (
+                            <DemografiCard
+                                data={rekap.demografi}
+                                periode={periode.label}
+                                csvUrl={`/admin/matriks/data-pelapor.csv${qs({ ...filters, sort: '', q: '', status: '', sumbu: '' })}`}
+                                jk={filters.jk ?? ''}
+                                usia={filters.usia ?? ''}
+                                onPick={(key, value) => pick({ [key]: value })}
+                            />
+                        )}
 
                         <KepuasanCard survei={rekap.survei} tahunan={rekap.ikm_tahunan} periode={periode.label} />
 
@@ -962,7 +992,7 @@ function KpiRow({
                 label="Tiket berjalan"
                 value={nf(kpi.berjalan)}
                 unit="tiket"
-                hint={`Menunggu ${nf(counts.baru)} · Diverifikasi ${nf(counts.verifikasi)} · Diproses ${nf(counts.diproses)}`}
+                hint={`Menunggu ${nf(counts.baru)} · Diverifikasi ${nf(counts.verifikasi)} · Diproses ${nf(counts.diproses)} · Ditunda ${nf(counts.ditunda)}`}
                 icon={Ticket}
             />
             <AdminStat label="Lewat tenggat" value={nf(kpi.ews)} unit="tiket" hint={ewsHint} tone="red" icon={Siren} />
@@ -1335,6 +1365,110 @@ function DampakPieCard({ rows }: { rows: Rekap['dampak'] }) {
     );
 }
 
+const GENDER_COLOR: Record<string, string> = {
+    L: 'var(--chart-3)',
+    P: 'var(--chart-2)',
+    '-': 'var(--adm-text-3)',
+};
+
+/** Data pelapor per jenis kelamin dan kelompok usia, dihitung per orang. */
+function DemografiCard({
+    data,
+    periode,
+    jk,
+    usia,
+    onPick,
+    csvUrl,
+}: {
+    data: Rekap['demografi'];
+    periode: string;
+    csvUrl: string;
+    jk: string;
+    usia: string;
+    onPick: (key: 'jk' | 'usia', value: string) => void;
+}) {
+    const maxUsia = Math.max(1, ...data.usia.map((u) => u.total));
+    const pct = (n: number) => (data.total > 0 ? Math.round((n / data.total) * 100) : 0);
+    return (
+        <Card data-tour="matriks.demografi" className="p-5 md:p-6 print:break-inside-avoid">
+            <CardHeading eyebrow="Data pelapor" title="Pelapor per jenis kelamin dan usia">
+                <a
+                    href={csvUrl}
+                    data-tour="matriks.demografi-unduh"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--adm-border-strong)] bg-[var(--acd-surface,#fff)] px-3 text-[13px] font-semibold text-[var(--adm-text)] hover:bg-[var(--adm-surface-2)] print:hidden"
+                >
+                    <Download className="h-4 w-4" aria-hidden="true" /> Unduh CSV
+                </a>
+            </CardHeading>
+            <p className="mt-1 text-xs text-[var(--adm-text-3)]">
+                {periode} · {nf(data.total)} pelapor, dihitung per orang. Jenis kelamin dan usia dibaca dari NIK yang diisi pelapor (usia saat
+                melapor); {nf(data.dari_nik)} pelapor punya NIK yang terbaca. NIK tidak dicek ke Dukcapil.
+                <span className="print:hidden"> Klik jenis kelamin atau kelompok usia untuk menyaring seluruh halaman, klik lagi untuk melepas.</span>
+            </p>
+            <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-2 print:grid-cols-2">
+                <section aria-labelledby="demografi-jk">
+                    <h3 id="demografi-jk" className="text-sm font-semibold text-[var(--adm-text)]">
+                        Jenis kelamin
+                    </h3>
+                    <div className="mt-3">
+                        <PieChart
+                            label="Pelapor per jenis kelamin"
+                            slices={data.jenis_kelamin.map((g) => ({ key: g.key, label: g.label, value: g.total, color: GENDER_COLOR[g.key] }))}
+                            onSelect={(key) => onPick('jk', key)}
+                        />
+                    </div>
+                    {jk && (
+                        <button
+                            type="button"
+                            onClick={() => onPick('jk', jk)}
+                            className="mt-3 text-xs font-medium text-[var(--acd-link,var(--adm-primary))] underline-offset-2 hover:underline print:hidden"
+                        >
+                            Lepas saringan jenis kelamin
+                        </button>
+                    )}
+                </section>
+                <section aria-labelledby="demografi-usia">
+                    <h3 id="demografi-usia" className="text-sm font-semibold text-[var(--adm-text)]">
+                        Kelompok usia
+                    </h3>
+                    <ul className="mt-2 space-y-0.5">
+                        {data.usia.map((u) => (
+                            <li key={u.key}>
+                                <button
+                                    type="button"
+                                    aria-pressed={usia === u.key}
+                                    disabled={u.total === 0 && usia !== u.key}
+                                    onClick={() => onPick('usia', u.key)}
+                                    title={usia === u.key ? 'Klik lagi untuk melepas saringan' : `Saring tiket pelapor usia ${u.label}`}
+                                    className={cn(
+                                        'grid w-full grid-cols-[7.5rem_minmax(0,1fr)_5.5rem] items-center gap-3 rounded-lg px-2 py-1 text-left text-sm',
+                                        'hover:bg-[var(--adm-surface-2)] disabled:cursor-default disabled:hover:bg-transparent',
+                                        usia === u.key && 'bg-[var(--adm-surface-2)] ring-1 ring-[var(--adm-border-strong)]',
+                                    )}
+                                >
+                                    <span className={cn('text-[var(--adm-text-2)]', u.key === '-' && 'text-[var(--adm-text-3)]')}>{u.label}</span>
+                                    <span className="h-2.5 overflow-hidden rounded-full bg-[var(--adm-surface-2)]" aria-hidden="true">
+                                        <span
+                                            className="block h-full rounded-full"
+                                            style={{
+                                                width: `${(u.total / maxUsia) * 100}%`,
+                                                background: u.key === '-' ? 'var(--adm-text-3)' : 'var(--chart-1)',
+                                            }}
+                                        />
+                                    </span>
+                                    <span className="text-right text-[var(--adm-text)] tabular-nums">
+                                        {nf(u.total)} <span className="text-xs text-[var(--adm-text-3)]">· {pct(u.total)}%</span>
+                                    </span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            </div>
+        </Card>
+    );
+}
+
 /** Rentang mutu pelayanan Permenpan RB 14/2017. */
 const MUTU = [
     { huruf: 'A', label: 'Sangat baik', rentang: '88,31–100' },
@@ -1689,7 +1823,10 @@ function ProvinceMapCard({
                     row ? (
                         <>
                             <TooltipRow label="Total pengaduan" value={nf(row.total)} />
-                            <TooltipRow label="Sedang berjalan" value={nf(row.counts.baru + row.counts.verifikasi + row.counts.diproses)} />
+                            <TooltipRow
+                                label="Sedang berjalan"
+                                value={nf(row.counts.baru + row.counts.verifikasi + row.counts.diproses + row.counts.ditunda)}
+                            />
                             <TooltipRow label="Selesai" value={nf(row.counts.selesai)} tone="text-[#5fd0b5]" />
                             <TooltipRow label="Lewat tenggat SLA" value={nf(row.ews)} tone={row.ews > 0 ? 'text-[#f6c453]' : undefined} />
                             <TooltipRow label="Selesai tepat SLA" value={row.sla_pct === null ? '—' : `${dec(row.sla_pct)}%`} />

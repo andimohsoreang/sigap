@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Console\Commands\EwsCheckCommand;
 use App\Enums\TicketImpact;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
@@ -17,6 +18,7 @@ use App\Models\ChannelSyncLog;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Portal;
+use App\Models\QuickReply;
 use App\Models\Referral;
 use App\Models\Region;
 use App\Models\Setting;
@@ -33,11 +35,16 @@ use App\Modules\Assistant\Assistant;
 use App\Modules\Assistant\TicketSuggester;
 use App\Modules\ContactCenter\ChatService;
 use App\Modules\ContactCenter\ContactCenterStats;
+use App\Modules\ContactCenter\HandoverService;
+use App\Modules\ContactCenter\ReporterRegistration;
 use App\Modules\Referral\ReferralService;
+use App\Modules\WhatsApp\WhatsAppNumber;
+use App\Modules\WhatsApp\WhatsAppPresenter;
 use App\Services\AccountService;
 use App\Services\AttachmentService;
 use App\Services\AuditService;
 use App\Services\Channels\ChannelAdapterManager;
+use App\Services\DispositionEscalation;
 use App\Services\DispositionService;
 use App\Services\DuplicateTicketFinder;
 use App\Services\MatrixService;
@@ -51,6 +58,8 @@ use App\Support\Search;
 use App\Support\SurveyQuestionnaire;
 use App\Support\TicketFilters;
 use App\Support\TicketIntake;
+use App\Support\WhatsAppSettings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,6 +71,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Panel admin Contact Center (Inertia). Memakai Service/Request yang SAMA dengan
@@ -117,18 +127,9 @@ class AdminController extends Controller
         }
         $paginator = $query->paginate($perPage)->withQueryString();
 
-        // Rekap: cakupan peran + saringan klik (provinsi, kanal, kategori, petugas).
+        // Rekap: cakupan peran + saringan klik (provinsi, kanal, kategori, petugas, data pelapor).
         // Periode diterapkan MatrixService; status hanya menyaring daftar tiket.
-        $province = $request->filled('provinsi') ? $request->string('provinsi')->toString() : null;
-        $scope = $this->scopedTickets(Ticket::query())
-            ->public()
-            ->when($request->filled('region_id'), fn ($q) => $q->where('region_id', $request->integer('region_id')))
-            ->when($province, fn ($q) => TicketFilters::applyProvince($q, $province))
-            ->when($request->filled('kanal'), fn ($q) => TicketIntake::applyKanal($q, $request->string('kanal')->toString()))
-            ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
-            ->when($request->filled('petugas'), fn ($q) => $request->string('petugas')->toString() === 'none'
-                ? $q->whereNull('assignee_id')
-                : $q->where('assignee_id', $request->integer('petugas')));
+        $scope = $this->matriksScope($request);
 
         $range = TicketFilters::range($periode);
 
@@ -154,6 +155,132 @@ class AdminController extends Controller
         ]);
     }
 
+    /** Tiket rekap Matriks: cakupan peran + saringan klik, tanpa periode dan status. */
+    private function matriksScope(Request $request): Builder
+    {
+        $province = $request->filled('provinsi') ? $request->string('provinsi')->toString() : null;
+
+        return $this->scopedTickets(Ticket::query())
+            ->public()
+            ->when($request->filled('region_id'), fn ($q) => $q->where('region_id', $request->integer('region_id')))
+            ->when($province, fn ($q) => TicketFilters::applyProvince($q, $province))
+            ->when($request->filled('kanal'), fn ($q) => TicketIntake::applyKanal($q, $request->string('kanal')->toString()))
+            ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
+            ->when($request->filled('petugas'), fn ($q) => $request->string('petugas')->toString() === 'none'
+                ? $q->whereNull('assignee_id')
+                : $q->where('assignee_id', $request->integer('petugas')))
+            ->tap(fn ($q) => TicketFilters::applyDemographics($q, $request));
+    }
+
+    /**
+     * Unduh seluruh rekap Matriks (CSV) sesuai periode dan saringan halaman:
+     * angka utama, rekap per kanal/kategori/provinsi/petugas, dampak, dan
+     * data pelapor. Hanya angka agregat, tanpa identitas pelapor.
+     */
+    public function matriksCsv(Request $request, MatrixService $matrix): StreamedResponse
+    {
+        $this->requireFeature(Feature::Matriks, Level::Lihat);
+
+        $periode = TicketFilters::periode($request, defaultCurrentMonth: true);
+        $range = TicketFilters::range($periode);
+        $data = $matrix->exportData($this->matriksScope($request), $range);
+        $saringan = collect(TicketFilters::chips($request, $periode))->pluck('label')->implode('; ');
+
+        $this->audit->safe('matriks.diunduh', null, 'Rekap Matriks diunduh.');
+
+        $angka = fn (int|float|null $n) => $n === null ? '-' : str_replace('.', ',', (string) $n);
+        $persen = fn (int $n, int $dari) => $dari > 0 ? str_replace('.', ',', (string) round($n / $dari * 100, 1)).'%' : '0%';
+        $status = collect(TicketStatus::cases());
+
+        return response()->streamDownload(function () use ($data, $range, $saringan, $angka, $persen, $status) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            $t = $data['total'];
+
+            fputcsv($out, ['Rekap Matriks Contact Center Kementerian Transmigrasi']);
+            fputcsv($out, ['Periode', $range ? TicketFilters::monthLabel($range[0]) : 'Semua waktu']);
+            fputcsv($out, ['Saringan', $saringan !== '' ? $saringan : 'Tidak ada']);
+            fputcsv($out, ['Diunduh', now()->setTimezone('Asia/Jakarta')->format('d-m-Y H:i').' WIB']);
+            fputcsv($out, []);
+
+            fputcsv($out, ['ANGKA UTAMA']);
+            fputcsv($out, ['Laporan masuk', $t['total']]);
+            fputcsv($out, ['Jumlah pelapor (per orang)', $t['pelapor']]);
+            fputcsv($out, ['Tiket berjalan', $t['counts']['baru'] + $t['counts']['verifikasi'] + $t['counts']['diproses'] + $t['counts']['ditunda']]);
+            fputcsv($out, ['Lewat tenggat SLA', $t['ews']]);
+            fputcsv($out, ['Selesai tepat waktu', $t['sla_pct'] === null ? '-' : $angka($t['sla_pct']).'%', "{$t['tepat']} dari {$t['selesai_sla']} tiket selesai"]);
+            fputcsv($out, ['Rata-rata respons pertama (jam)', $angka($data['respons_jam'])]);
+            fputcsv($out, ['Rata-rata lama penyelesaian (hari)', $angka($data['penyelesaian_hari'])]);
+
+            $kolom = ['Pelapor', 'Laporan', ...$status->map(fn (TicketStatus $s) => $s->label())->values()->all(), 'Lewat tenggat', 'SLA tepat waktu'];
+            $baris = fn (string $nama, array $m) => [
+                $nama, $m['pelapor'], $m['total'],
+                ...$status->map(fn (TicketStatus $s) => $m['counts'][$s->value] ?? 0)->values()->all(),
+                $m['ews'], $m['sla_pct'] === null ? '-' : $angka($m['sla_pct']).'%',
+            ];
+
+            foreach ($data['rekap'] as $judul => $rows) {
+                fputcsv($out, []);
+                fputcsv($out, ['REKAP PER '.mb_strtoupper($judul)]);
+                fputcsv($out, [$judul, ...$kolom]);
+                foreach ($rows as $row) {
+                    fputcsv($out, $baris($row['label'], $row));
+                }
+                fputcsv($out, $baris('Total', $t));
+            }
+
+            fputcsv($out, []);
+            fputcsv($out, ['TINGKAT DAMPAK']);
+            fputcsv($out, ['Dampak', 'Target', 'Tiket', 'Berjalan', 'Lewat tenggat', 'Selesai tepat waktu']);
+            foreach ($data['dampak'] as $d) {
+                fputcsv($out, [$d['label'], $d['target'], $d['tiket'], $d['berjalan'], $d['lewat'], "{$d['tepat']} dari {$d['selesai']}"]);
+            }
+
+            $demo = $data['demografi'];
+            fputcsv($out, []);
+            fputcsv($out, ['DATA PELAPOR', 'dibaca dari NIK yang diisi pelapor, tidak dicek ke Dukcapil; '.$demo['dari_nik'].' dari '.$demo['total'].' pelapor punya NIK terbaca']);
+            fputcsv($out, ['Bagian', 'Kelompok', 'Jumlah pelapor', 'Persen']);
+            foreach (['jenis_kelamin' => 'Jenis kelamin', 'usia' => 'Kelompok usia'] as $key => $bagian) {
+                foreach ($demo[$key] as $row) {
+                    fputcsv($out, [$bagian, $row['label'], $row['total'], $persen($row['total'], $demo['total'])]);
+                }
+            }
+            fclose($out);
+        }, 'rekap-matriks-'.($range ? $range[0]->format('Y-m') : 'semua').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Unduh rekap data pelapor (jenis kelamin dan usia) sesuai periode dan saringan Matriks. */
+    public function matriksDemografiCsv(Request $request, MatrixService $matrix): StreamedResponse
+    {
+        $this->requireFeature(Feature::Matriks, Level::Lihat);
+
+        $periode = TicketFilters::periode($request, defaultCurrentMonth: true);
+        $range = TicketFilters::range($periode);
+        $data = $matrix->demographicsFor($this->matriksScope($request), $range);
+        $saringan = collect(TicketFilters::chips($request, $periode))->pluck('label')->implode('; ');
+
+        $this->audit->safe('matriks.demografi_diunduh', null, 'Rekap data pelapor Matriks diunduh.');
+
+        return response()->streamDownload(function () use ($data, $range, $saringan) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Rekap data pelapor Contact Center Kementerian Transmigrasi']);
+            fputcsv($out, ['Periode', $range ? TicketFilters::monthLabel($range[0]) : 'Semua waktu']);
+            fputcsv($out, ['Saringan', $saringan !== '' ? $saringan : 'Tidak ada']);
+            fputcsv($out, ['Jumlah pelapor', $data['total'], 'dihitung per orang']);
+            fputcsv($out, ['Pelapor dengan NIK terbaca', $data['dari_nik'], 'jenis kelamin dan usia dibaca dari NIK yang diisi pelapor, tidak dicek ke Dukcapil']);
+            fputcsv($out, []);
+            fputcsv($out, ['Bagian', 'Kelompok', 'Jumlah pelapor', 'Persen']);
+            foreach (['jenis_kelamin' => 'Jenis kelamin', 'usia' => 'Kelompok usia'] as $key => $bagian) {
+                foreach ($data[$key] as $row) {
+                    $pct = $data['total'] > 0 ? round($row['total'] / $data['total'] * 100, 1) : 0;
+                    fputcsv($out, [$bagian, $row['label'], $row['total'], str_replace('.', ',', (string) $pct).'%']);
+                }
+            }
+            fclose($out);
+        }, 'rekap-data-pelapor-'.($range ? $range[0]->format('Y-m') : 'semua').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     /* -------------------------- Manajemen Tiket ------------------------- */
 
     public function tickets(Request $request): Response
@@ -162,13 +289,13 @@ class AdminController extends Controller
 
         $query = $this->scopedTickets(Ticket::query())
             ->public()
-            ->with(['category', 'region', 'channel', 'assignee', 'unit:id,name,short_name']);
+            ->with(['category', 'region', 'channel', 'assignee', 'unit:id,name,short_name', 'waitingDisposition.unit:id,name,short_name']);
 
         // Periode opsional (mis. dari klik sel Matriks Rekapitulasi).
         $periode = TicketFilters::periode($request);
         TicketFilters::apply($query, $request, $periode);
 
-        // Tab pemilah: disposisi aktif yang melewati tenggat unit.
+        // Tab petugas layanan: disposisi aktif yang melewati tenggat unit.
         $disposisiLewat = $request->string('disposisi')->toString() === 'lewat';
         if ($disposisiLewat) {
             DispositionService::scopeOverdue($query->whereIn('status', TicketFilters::openStatuses()));
@@ -205,7 +332,10 @@ class AdminController extends Controller
         return [
             'semua' => $base()->count(),
             'aktif' => $base()->whereIn('status', $open)->count(),
-            'ews' => $base()->whereIn('status', $open)->whereNotNull('sla_due_at')->where('sla_due_at', '<', now())->count(),
+            // Ditunda tidak dihitung lewat SLA.
+            'ews' => $base()->whereIn('status', TicketFilters::slaRunningStatuses())->whereNotNull('sla_due_at')->where('sla_due_at', '<', now())->count(),
+            'sla_segera' => $base()->whereIn('status', TicketFilters::slaRunningStatuses())->whereBetween('sla_due_at', [now(), now()->addHours(max(1, EwsCheckCommand::warningHours()))])->count(),
+            'tunda_lewat' => $base()->pausedOverdue()->count(),
             'belum' => $base()->whereIn('status', $open)->whereNull('assignee_id')->count(),
             'belum_disposisi' => $base()->whereIn('status', $open)->whereNull('unit_id')->count(),
             'dikembalikan' => $base()->whereIn('status', $open)->returnedByUnit()->count(),
@@ -235,6 +365,10 @@ class AdminController extends Controller
             // tetap boleh, dan tinjau ulang (tandai ditinjau / buka kembali).
             'boleh_catat' => request()->user()->can('note', $ticket),
             'boleh_tinjau' => request()->user()->can('review', $ticket),
+            // Pindahkan ke rekan satu unit: tiket terbuka yang disposisinya sudah diterima.
+            'pindah_petugas' => $open && $aktif?->status === TicketDisposition::STATUS_ACCEPTED && request()->user()->can('update', $ticket)
+                ? ['rekan' => app(DispositionService::class)->colleagues($ticket)]
+                : null,
             // Disposisi ke Unit Kerja: butuh fitur Disposisi (Kelola).
             'disposisi' => [
                 'boleh_ubah' => $canDispose,
@@ -265,6 +399,8 @@ class AdminController extends Controller
             ],
             'duplikat' => $this->duplicateInfo($ticket, $open),
             'chat' => $this->ticketChat($ticket),
+            // Kartu WhatsApp: nomor warga, pesan siap salin, kabar status (nomor tersembunyi bila identitas pelapor dirahasiakan).
+            'whatsapp' => $ticket->hidesReporterFrom(request()->user()) ? null : app(WhatsAppPresenter::class)->ticketCard($ticket, request()->user()),
             'rujukan' => $this->ticketReferrals($ticket),
             'survei' => $ticket->survey ? SurveyQuestionnaire::describe($ticket->survey) : null,
             'tinjau' => $ticket->review_requested_at === null ? null : [
@@ -409,6 +545,7 @@ class AdminController extends Controller
             TicketStatus::from($request->validated('status')),
             $request->user(),
             $request->validated('note'),
+            ['reason' => $request->validated('pause_reason'), 'eta' => $request->validated('resume_eta')],
         );
 
         $this->audit->safe('ticket.status_changed', $ticket, "Status tiket {$ticket->ticket_no} diubah.", [
@@ -607,8 +744,20 @@ class AdminController extends Controller
                 return $refusal;
             }
 
+            // NIK, surel, dan nomor HP dari formulir data pelapor yang diisi warga.
+            $data = $request->ticketData($user);
+            $profile = $conversation->reporter_profile ?? [];
+            $data['reporter_nik'] = $data['reporter_nik'] ?? ($profile['nik'] ?? null);
+            $data['reporter_email'] = $data['reporter_email'] ?? ($profile['surel'] ?? null);
+            $data['reporter_phone'] = $data['reporter_phone'] ?? ($profile['telepon'] ?? null);
+            if ($conversation->isWhatsApp()) {
+                $data['source'] = 'whatsapp';
+                $data['history_note'] = "Dicatat oleh {$user->name} dari WhatsApp Contact Center ({$conversation->kode}).";
+                $data['reporter_phone'] = $data['reporter_phone'] ?? ($conversation->wa_number ? WhatsAppNumber::display($conversation->wa_number) : null);
+            }
+
             // Petugas sudah memeriksa percakapannya, jadi tiket tidak mulai dari "Menunggu".
-            $ticket = $this->tickets->create($request->ticketData($user) + ($portal !== null
+            $ticket = $this->tickets->create($data + ($portal !== null
                 ? ['status' => TicketStatus::Diproses, 'status_note' => "Diverifikasi {$user->name} dari percakapan, dirujuk ke {$portal->name}."]
                 : ['status' => TicketStatus::Verifikasi, 'status_note' => "Diverifikasi {$user->name} dari percakapan."]));
             $this->audit->safe('ticket.created_manual', $ticket, "Tiket {$ticket->ticket_no} dibuat lewat input manual.");
@@ -690,12 +839,12 @@ class AdminController extends Controller
             'percakapan_id' => $conversation->id,
             'referensi' => $conversation->reference,
             'nama' => $conversation->participantName(),
-            'telepon' => preg_match('/^[\d\s.+-]+$/', $contact) ? $contact : '',
+            'telepon' => preg_match('/^[\d\s.+-]+$/', $contact) ? $contact : ($conversation->isWhatsApp() ? '+'.$conversation->wa_number : ''),
             // Asal pengaduan dari kartu Kenalan di chat.
             'provinsi' => $conversation->province,
             'lokasi' => $conversation->location,
             'judul' => Str::limit($summary !== '' ? Str::before($summary, '.') : 'Aduan dari live chat', 120, ''),
-            'uraian' => trim(($summary !== '' ? "Ringkasan asisten: {$summary}\n\n" : '')."Pesan warga di live chat:\n- {$wargaMessages}"),
+            'uraian' => trim(($summary !== '' ? "Ringkasan asisten: {$summary}\n\n" : '').($conversation->isWhatsApp() ? 'Pesan warga di WhatsApp' : 'Pesan warga di live chat').":\n- {$wargaMessages}"),
         ];
     }
 
@@ -753,15 +902,33 @@ class AdminController extends Controller
         }
 
         $conversations = $scoped()
-            ->with(['user', 'assignee:id,name', 'ticket:id,ticket_no,status,assignee_id', 'messages' => fn ($q) => $q->latest()->limit(1)])
-            ->orderByDesc('last_message_at')
+            // Pesan terakhir saja; relasi `messages` berurutan naik, jadi urutannya dibalik dulu.
+            ->with(['user', 'assignee:id,name', 'ticket:id,ticket_no,status,assignee_id', 'messages' => fn ($q) => $q->reorder('id', 'desc')->limit(1)])
+            // "Perlu dibalas": yang paling lama menunggu di atas; tab lain terbaru di atas.
+            ->orderBy('last_message_at', $tab === 'menunggu' ? 'asc' : 'desc')
             ->limit(100)
-            ->get()
+            ->get();
+        $reminderMinutes = ChatService::citizenReminderMinutes();
+        // Status tiap baris memakai aturan tab yang sama, cukup satu kueri untuk seluruh daftar.
+        $waitingIds = $conversations->isEmpty() ? collect() : $tabs['menunggu'](ChatConversation::query())
+            ->whereIn('id', $conversations->modelKeys())
+            ->pluck('id')
+            ->flip();
+        $conversations = $conversations
             ->map(fn (ChatConversation $c) => [
+                'status' => match (true) {
+                    $c->closed_at !== null => 'selesai',
+                    $c->hasOpenTicket() => 'tiket',
+                    $c->handled_by === ChatConversation::HANDLED_AI => 'ai',
+                    $waitingIds->has($c->id) => 'menunggu',
+                    default => 'dibalas',
+                },
                 'id' => $c->id,
                 'nama' => $c->participantName(),
                 'inisial' => mb_strtoupper(mb_substr($c->participantName(), 0, 1)),
                 'tipe' => $c->user_id ? 'warga' : 'tamu',
+                'kanal' => $c->channel ?? 'web',
+                'kode' => $c->kode,
                 'subjek' => $c->subject,
                 'cuplikan' => $c->ai_summary ?? $c->messages->first()?->body,
                 'unread' => $c->unread_admin,
@@ -774,7 +941,7 @@ class AdminController extends Controller
                 'butuh_dihubungi' => $c->contact !== null && $c->closed_at === null,
                 'petugas' => $c->assignee?->name,
                 'tiket' => $c->hasOpenTicket() ? $c->ticket->ticket_no : null,
-                'tunggu_warga' => self::waitingInfo($c, withPortal: false),
+                'tunggu_warga' => self::waitingInfo($c, withPortal: false, limit: $reminderMinutes),
             ]);
 
         return Inertia::render('admin/chat', [
@@ -783,6 +950,11 @@ class AdminController extends Controller
             'tab' => $tab,
             // Saat mencari, jumlah per tab ikut tersaring agar hasil di tab lain terlihat.
             'tab_counts' => collect($tabs)->map(fn ($scope) => $filtered($scope(ChatConversation::query()))->count()),
+            // Warga yang paling lama menunggu dibalas, untuk tombol "Tangani berikutnya".
+            'berikutnya' => self::nextWaiting($tabs['menunggu']),
+            'balasan_cepat' => QuickReply::ordered()->get(['id', 'label', 'body']),
+            // Petugas layanan untuk "Teruskan ke petugas lain" (beban kerja + status).
+            'petugas_layanan' => fn () => app(HandoverService::class)->staff(),
             'cari' => $search,
             'ai_enabled' => Assistant::enabled(),
             'kpi' => Assistant::enabled() ? $this->contactCenterStats->overview() : null,
@@ -819,12 +991,13 @@ class AdminController extends Controller
      *
      * @return array{sejak: string, lewat: bool, diingatkan: string|null, batas_menit: int, portal: string|null}|null
      */
-    private static function waitingInfo(ChatConversation $c, bool $withPortal = true): ?array
+    private static function waitingInfo(ChatConversation $c, bool $withPortal = true, ?int $limit = null): ?array
     {
         if ($c->isClosed() || $c->waiting_citizen_since === null) {
             return null;
         }
-        $limit = ChatService::citizenReminderMinutes();
+        // Daftar mengirim batasnya sekali, bukan dibaca ulang per percakapan.
+        $limit ??= ChatService::citizenReminderMinutes();
 
         return [
             'sejak' => $c->waiting_citizen_since->toIso8601String(),
@@ -850,6 +1023,24 @@ class AdminController extends Controller
      * Percakapan yang pesan terakhir warganya sudah dibalas petugas: ada pesan
      * petugas yang tidak disusul pesan warga.
      */
+    /** Percakapan "menunggu" yang paling lama belum dibalas. */
+    private static function nextWaiting(callable $waiting): ?array
+    {
+        $c = $waiting(ChatConversation::query())
+            ->with(['user:id,name', 'assignee:id,name'])
+            ->orderBy('last_message_at')
+            ->first();
+
+        return $c ? [
+            'id' => $c->id,
+            'nama' => $c->participantName(),
+            'sejak' => $c->last_message_at?->toIso8601String(),
+            'alasan' => self::HANDOFF_REASONS[$c->handoff_reason] ?? null,
+            'petugas_id' => $c->assignee_id,
+            'petugas' => $c->assignee?->name,
+        ] : null;
+    }
+
     private static function answeredByStaff($query)
     {
         return $query->whereExists(fn ($staff) => $staff->from('chat_messages as balas')
@@ -903,8 +1094,8 @@ class AdminController extends Controller
         $account = $this->registrations->accountFor($conversation);
 
         return response()->json($suggestion + [
-            'nama' => $account?->name ?? $conversation->participantName(),
-            'telepon' => $account?->phone ?? (preg_match('/^[\d\s.+-]+$/', $contact) ? $contact : ''),
+            'nama' => $account?->name ?? $conversation->reporter_profile['nama'] ?? $conversation->participantName(),
+            'telepon' => $account?->phone ?? ($conversation->wa_number ? WhatsAppNumber::display($conversation->wa_number) : (preg_match('/^[\d\s.+-]+$/', $contact) ? $contact : '')),
             // Asal pengaduan dari kartu Kenalan warga (bukan tebakan AI).
             'provinsi' => $conversation->province,
             'lokasi' => $conversation->location,
@@ -955,13 +1146,19 @@ class AdminController extends Controller
         // atau belum punya penanggung jawab = mengambil alih (AI berhenti).
         // Bila petugas lain baru saja mengambilnya, balasan tetap terkirim
         // tetapi penanggung jawab tidak direbut.
-        $tookOver = $this->chat->locked($conversation, function (ChatConversation $c) use ($data, $user): ?bool {
+        $tookOver = $this->chat->locked($conversation, function (ChatConversation $c) use ($data, $user): bool|string|null {
             // Warga mengakhiri chat padahal tiketnya masih berjalan: petugas tetap bisa menghubungi.
             if ($c->isClosed() && $c->hasOpenTicket()) {
                 $this->chat->resume($c);
             }
             if ($c->isClosed()) {
                 return null;
+            }
+            // Satu percakapan satu penanggung jawab: rekan lain ambil alih dulu,
+            // supaya warga tidak menerima dua jawaban. Percakapan bertiket diurus
+            // petugas tiketnya (unit memandu chat sampai selesai).
+            if (! $c->isWithAssistant() && $c->assigned_to !== null && $c->assigned_to !== $user->id && ! $c->hasOpenTicket()) {
+                return 'terkunci';
             }
             $take = $c->isWithAssistant() || $c->assigned_to === null;
             if ($take) {
@@ -973,6 +1170,11 @@ class AdminController extends Controller
         });
         if ($tookOver === null) {
             return back()->with('error', 'Percakapan sudah ditutup.');
+        }
+        if ($tookOver === 'terkunci') {
+            $name = $conversation->fresh()->assignee?->name ?? 'petugas lain';
+
+            return back()->with('error', "Percakapan ini sedang ditangani {$name}. Ambil alih dulu bila Anda perlu membalas.");
         }
         if ($tookOver) {
             $this->audit->safe('chat.taken', $conversation, "Percakapan #{$conversation->id} diambil {$user->name} dengan membalas.");
@@ -1655,7 +1857,13 @@ class AdminController extends Controller
         return Inertia::render('admin/pengaturan', [
             'settings' => [
                 'ews_enabled' => (bool) Setting::get('ews_enabled', true),
+                'ews_warning_hours' => EwsCheckCommand::warningHours(),
                 'citizen_reminder_minutes' => ChatService::citizenReminderMinutes(),
+                'chat_auto_assign' => HandoverService::autoAssignEnabled(),
+                'chat_reclaim_minutes' => HandoverService::reclaimMinutes(),
+                'disposition_escalation_hours' => DispositionEscalation::hours(),
+                'whatsapp_cc_number' => WhatsAppSettings::number() ?? '',
+                'whatsapp_cc_account' => WhatsAppSettings::accountName() ?? '',
             ],
             // Tenggat SLA berasal dari tingkat dampak tiket (hanya dibaca).
             'sla_dampak' => collect(TicketImpact::cases())->reverse()->values()->map(fn (TicketImpact $i) => [
@@ -1685,7 +1893,17 @@ class AdminController extends Controller
         $data = $request->validate([
             'sla_response_minutes' => ['nullable', 'integer', 'min:1'],
             'ews_enabled' => ['nullable', 'boolean'],
+            'ews_warning_hours' => ['nullable', 'integer', 'min:0', 'max:168'],
             'citizen_reminder_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
+            'chat_auto_assign' => ['nullable', 'boolean'],
+            'chat_reclaim_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'disposition_escalation_hours' => ['nullable', 'integer', 'min:0', 'max:72'],
+            'whatsapp_cc_account' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'whatsapp_cc_number' => ['sometimes', 'nullable', 'string', 'max:30', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (filled($value) && WhatsAppNumber::normalize((string) $value) === null) {
+                    $fail('Nomor WhatsApp tidak valid. Contoh: 0812-3456-7890.');
+                }
+            }],
             'auto_disposition' => ['nullable', 'boolean'],
             'notification' => ['nullable', 'array'],
             'notification.pic_email' => ['nullable', 'email'],
@@ -1697,6 +1915,20 @@ class AdminController extends Controller
             $data['notification']['whatsapp_enabled'] = false;
             Setting::put('notification', $data['notification']);
             unset($data['notification']);
+        }
+
+        // Nomor WhatsApp boleh dikosongkan (tombol WhatsApp disembunyikan).
+        if (array_key_exists('whatsapp_cc_account', $data)) {
+            $account = mb_substr(trim((string) $data['whatsapp_cc_account']), 0, 80);
+            if ($account !== (WhatsAppSettings::accountName() ?? '')) {
+                // Diisi admin: bukan lagi hasil tebakan impor.
+                WhatsAppSettings::rememberAccountName($account);
+            }
+            unset($data['whatsapp_cc_account']);
+        }
+        if (array_key_exists('whatsapp_cc_number', $data)) {
+            Setting::put(WhatsAppSettings::KEY, trim((string) $data['whatsapp_cc_number']));
+            unset($data['whatsapp_cc_number']);
         }
 
         foreach (array_filter($data, fn ($v) => $v !== null) as $key => $value) {
@@ -1938,6 +2170,23 @@ class AdminController extends Controller
     }
 
     /** @return array<string, mixed> */
+    /** @return array{sejak: string, jam: int, unit: string|null, lewat: bool}|null */
+    private function waitingLabel(Ticket $t): ?array
+    {
+        if (! $t->relationLoaded('waitingDisposition') || ! ($d = $t->waitingDisposition) || ! $d->created_at) {
+            return null;
+        }
+        $limit = DispositionEscalation::hours();
+        $hours = (int) floor($d->created_at->diffInMinutes(now(), true) / 60);
+
+        return [
+            'sejak' => $d->created_at->toIso8601String(),
+            'jam' => $hours,
+            'unit' => $d->relationLoaded('unit') ? $d->unit?->displayName() : null,
+            'lewat' => $limit > 0 && $hours >= $limit,
+        ];
+    }
+
     private function ticketRow(Ticket $t): array
     {
         return [
@@ -1958,6 +2207,15 @@ class AdminController extends Controller
             'created_at' => $t->created_at?->toIso8601String(),
             'tenggat_sla' => $t->sla_due_at?->toIso8601String(),
             'overdue' => $t->isOverdue(),
+            // Disposisi yang belum diterima unit: sejak kapan, dan apakah sudah lewat batas eskalasi.
+            'belum_diterima' => $this->waitingLabel($t),
+            // Ditunda: alasan, perkiraan dilanjutkan, dan apakah sudah jatuh tempo.
+            'tunda' => $t->status === TicketStatus::Ditunda ? [
+                'alasan' => $t->pause_reason,
+                'sejak' => $t->paused_at?->toIso8601String(),
+                'perkiraan' => $t->resume_eta?->toDateString(),
+                'lewat' => $t->isPauseOverdue(),
+            ] : null,
         ];
     }
 
@@ -2049,7 +2307,7 @@ class AdminController extends Controller
     /** @return array<string, mixed> */
     private function conversationThread(int $id): array
     {
-        $conversation = ChatConversation::query()->with(['user', 'assignee:id,name', 'ticket.unit', 'ticket.assignee:id,name'])->findOrFail($id);
+        $conversation = ChatConversation::query()->with(['user', 'assignee:id,name,is_serving', 'handoverBy:id,name', 'ticket.unit', 'ticket.assignee:id,name'])->findOrFail($id);
         $nama = $conversation->participantName();
         $user = $conversation->user;
 
@@ -2075,6 +2333,14 @@ class AdminController extends Controller
             'diteruskan_at' => $conversation->handoff_at?->toIso8601String(),
             'referensi' => $conversation->reference,
             'data_diverifikasi_at' => $conversation->data_verified_at?->toIso8601String(),
+            // Catatan serah terima terakhir (hanya untuk petugas).
+            'serah_terima' => $conversation->handover_at ? [
+                'catatan' => $conversation->handover_note,
+                'oleh' => $conversation->handoverBy?->name,
+                'pada' => $conversation->handover_at->toIso8601String(),
+            ] : null,
+            // Penanggung jawab sedang istirahat: rekan boleh ambil alih tanpa ragu.
+            'petugas_istirahat' => $conversation->assignee !== null && ! $conversation->assignee->is_serving,
             'kontak' => $conversation->contact,
             'petugas' => $conversation->assignee?->name,
             // Dikirim balik saat menekan Ambil, untuk mendeteksi bila petugas lain baru saja mengambilnya.
@@ -2097,6 +2363,11 @@ class AdminController extends Controller
             'portal_saran' => $conversation->suggested_portal,
             'tunggu_warga' => self::waitingInfo($conversation),
             'akun' => $this->accountSummary($conversation),
+            'kanal' => $conversation->channel ?? 'web',
+            'kode' => $conversation->kode,
+            'whatsapp' => app(WhatsAppPresenter::class)->conversation($conversation),
+            // Chat web: formulir data pelapor (WhatsApp membawanya di 'whatsapp').
+            'pelapor' => $conversation->isWhatsApp() ? null : app(ReporterRegistration::class)->summary($conversation),
             'messages' => $this->threadMessages($conversation),
         ];
     }
@@ -2115,7 +2386,7 @@ class AdminController extends Controller
             'body' => $m->body,
             'sender_type' => $m->sender_type,
             'penulis' => match ($m->sender_type) {
-                'admin' => $m->sender?->name ?? 'Petugas',
+                'admin' => $m->meta['wa_pengirim'] ?? $m->sender?->name ?? 'Petugas',
                 'ai' => 'Asisten AI',
                 'system' => 'Sistem',
                 default => $nama,
@@ -2123,8 +2394,10 @@ class AdminController extends Controller
             'pada' => $m->created_at?->toIso8601String(),
             'dibaca' => $m->read_at !== null,
             'jenis' => $m->kind(),
+            // Pesan hasil impor chat WhatsApp (ditulis di HP, bukan di panel).
+            'wa' => $m->kind() === 'wa_impor',
             'lampiran' => ChatService::attachment($m, '/admin/chat/lampiran/'),
-            'konfirmasi' => ChatService::confirmation($m),
+            'formulir' => ReporterRegistration::card($m, withLink: false),
             'isian' => ChatService::referralForm($m),
             'portal' => $m->meta['portal']['nama'] ?? null,
             // Kartu kepuasan chat: jawaban warga (null = belum dijawab).

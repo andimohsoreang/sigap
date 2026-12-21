@@ -18,14 +18,17 @@ use App\Http\Controllers\Web\NotifikasiController;
 use App\Http\Controllers\Web\PengaduanFormController;
 use App\Http\Controllers\Web\PortalController;
 use App\Http\Controllers\Web\PublicController;
+use App\Http\Controllers\Web\QuickReplyController;
 use App\Http\Controllers\Web\ReferralController;
 use App\Http\Controllers\Web\ReferralPublicController;
+use App\Http\Controllers\Web\ReporterDataController;
 use App\Http\Controllers\Web\SocialReportController;
 use App\Http\Controllers\Web\TurController;
 use App\Http\Controllers\Web\UnitController;
 use App\Http\Controllers\Web\VerifikasiEmailController;
 use App\Http\Controllers\Web\WargaPortalController;
 use App\Http\Controllers\Web\WbsController;
+use App\Http\Controllers\Web\WhatsAppController;
 use App\Models\LatihanHasil;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +56,9 @@ Route::get('/katalog', [PublicController::class, 'catalog'])->name('katalog');
 Route::redirect('/katalog/kantor-balai', '/katalog', 301);
 Route::get('/peta', [PublicController::class, 'map'])->name('peta');
 // Lacak tiket publik dibatasi limiter 'lookup' (anti-enumerasi nomor tiket).
+// Pendaftaran data pelapor untuk warga yang mengadu lewat WhatsApp (link sekali pakai).
+Route::get('/data-pelapor/{token}', [ReporterDataController::class, 'form'])->where('token', '[A-Za-z0-9]{20,80}')->middleware('throttle:lookup')->name('data-pelapor');
+Route::post('/data-pelapor/{token}', [ReporterDataController::class, 'submit'])->where('token', '[A-Za-z0-9]{20,80}')->middleware('throttle:akun')->name('data-pelapor.store');
 Route::get('/lacak', [PublicController::class, 'track'])->middleware('throttle:lookup')->name('lacak');
 Route::get('/lacak/{ticket}', [PublicController::class, 'track'])
     ->where('ticket', '[A-Za-z0-9-]{1,32}')
@@ -132,11 +138,11 @@ Route::get('/chat/pesan', [ChatController::class, 'index'])->middleware('throttl
 Route::post('/chat/mulai', [ChatController::class, 'start'])->middleware('throttle:chat-mulai')->name('chat.start');
 Route::post('/chat/pesan', [ChatController::class, 'store'])->middleware('throttle:chat')->name('chat.store');
 // Contact center (asisten AI): minta petugas, tinggalkan kontak, nilai jawaban.
+Route::post('/chat/mengetik', [ChatController::class, 'typing'])->middleware('throttle:chat-ketik')->name('chat.typing');
 Route::post('/chat/petugas', [ChatController::class, 'handoff'])->middleware('throttle:chat')->name('chat.handoff');
 Route::post('/chat/kontak', [ChatController::class, 'contact'])->middleware('throttle:chat')->name('chat.contact');
 Route::post('/chat/lampiran', [ChatController::class, 'uploadAttachment'])->middleware('throttle:chat-lampiran')->name('chat.attachment');
 Route::get('/chat/lampiran/{message}', [ChatController::class, 'showAttachment'])->whereNumber('message')->middleware('throttle:chat-baca')->name('chat.attachment.show');
-Route::post('/chat/konfirmasi/{message}', [ChatController::class, 'answerConfirmation'])->whereNumber('message')->middleware('throttle:chat')->name('chat.confirmation');
 // Data yang diminta portal rujukan, diisi warga di kartu chat.
 Route::post('/chat/rujukan/{message}/isian', [ChatController::class, 'referralForm'])->whereNumber('message')->middleware('throttle:chat')->name('chat.referral-form');
 Route::post('/chat/akhiri', [ChatController::class, 'end'])->middleware('throttle:chat')->name('chat.end');
@@ -157,6 +163,8 @@ Route::post('/rujukan/{token}/bantuan', [ReferralPublicController::class, 'help'
 Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->group(function () {
     Route::get('/', [AdminController::class, 'matriks'])->name('admin.dashboard');
     Route::get('/matriks', [AdminController::class, 'matriks'])->name('admin.matriks');
+    Route::get('/matriks/rekap.csv', [AdminController::class, 'matriksCsv'])->name('admin.matriks.rekap');
+    Route::get('/matriks/data-pelapor.csv', [AdminController::class, 'matriksDemografiCsv'])->name('admin.matriks.data-pelapor');
     Route::post('/notifikasi/dibaca', [NotifikasiController::class, 'markRead'])->name('admin.notifikasi.dibaca');
 
     Route::get('/tiket', [AdminController::class, 'tickets'])->name('admin.tiket');
@@ -187,15 +195,34 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::post('/chat/{conversation}/balas', [AdminController::class, 'sendChat'])->name('admin.chat.reply');
     Route::post('/chat/{conversation}/baca', [AdminController::class, 'readChat'])->name('admin.chat.read');
     Route::get('/chat/belum-dibaca', [AdminController::class, 'chatUnread'])->name('admin.chat.unread');
+    // Balasan cepat (dipakai bersama semua petugas).
+    Route::post('/chat/balasan-cepat', [QuickReplyController::class, 'store'])->name('admin.chat.balasan-cepat.store');
+    Route::post('/chat/balasan-cepat/urutan', [QuickReplyController::class, 'reorder'])->name('admin.chat.balasan-cepat.urutan');
+    Route::put('/chat/balasan-cepat/{quickReply}', [QuickReplyController::class, 'update'])->name('admin.chat.balasan-cepat.update');
+    Route::delete('/chat/balasan-cepat/{quickReply}', [QuickReplyController::class, 'destroy'])->name('admin.chat.balasan-cepat.destroy');
     Route::post('/chat/{conversation}/ambil', [ContactCenterController::class, 'take'])->name('admin.chat.take');
+    Route::post('/chat/{conversation}/teruskan', [ContactCenterController::class, 'transfer'])->name('admin.chat.teruskan');
+    // Status petugas: Sedang Melayani / Istirahat.
+    Route::post('/status-layanan', [ContactCenterController::class, 'serving'])->name('admin.status-layanan');
+    Route::get('/petugas-layanan', [ContactCenterController::class, 'staff'])->name('admin.petugas-layanan');
+    // Detak petugas: penanda "sedang membuka percakapan" + dasar pembagian otomatis.
+    Route::post('/kehadiran', [ContactCenterController::class, 'presence'])->middleware('throttle:30,1')->name('admin.kehadiran');
     Route::post('/chat/{conversation}/tutup', [ContactCenterController::class, 'close'])->name('admin.chat.close');
     Route::post('/chat/{conversation}/ingatkan', [ContactCenterController::class, 'nudge'])->name('admin.chat.ingatkan');
     Route::post('/chat/{conversation}/tutup-tanpa-balasan', [ContactCenterController::class, 'closeUnanswered'])->name('admin.chat.tutup-tanpa-balasan');
+    // Kanal WhatsApp manual: catat percakapan, impor ekspor chat, link pendaftaran pelapor.
+    Route::post('/chat/whatsapp', [WhatsAppController::class, 'store'])->name('admin.chat.whatsapp');
+    Route::post('/chat/{conversation}/whatsapp/pratinjau', [WhatsAppController::class, 'preview'])->middleware('throttle:30,1')->name('admin.chat.whatsapp.pratinjau');
+    Route::post('/chat/{conversation}/whatsapp/impor', [WhatsAppController::class, 'import'])->middleware('throttle:30,1')->name('admin.chat.whatsapp.impor');
+    Route::post('/chat/{conversation}/whatsapp/tukar', [WhatsAppController::class, 'correctImport'])->middleware('throttle:10,1')->name('admin.chat.whatsapp.tukar');
+    Route::post('/chat/{conversation}/pendaftaran', [WhatsAppController::class, 'registrationLink'])->name('admin.chat.pendaftaran');
+    Route::delete('/chat/{conversation}/pendaftaran', [WhatsAppController::class, 'cancelRegistration'])->name('admin.chat.pendaftaran.batal');
+    Route::post('/chat/{conversation}/pendaftaran/verifikasi', [WhatsAppController::class, 'verify'])->name('admin.chat.pendaftaran.verifikasi');
     Route::get('/chat/{conversation}/saran-tiket', [AdminController::class, 'ticketSuggestion'])->name('admin.chat.saran-tiket');
     // Daftarkan akun warga dari percakapan (tautan buat kata sandi dikirim ke chat).
     Route::post('/chat/{conversation}/akun', [ContactCenterController::class, 'register'])->name('admin.chat.akun');
-    // Kartu konfirmasi data & lampiran chat.
-    Route::post('/chat/{conversation}/konfirmasi-data', [ContactCenterController::class, 'requestConfirmation'])->name('admin.chat.konfirmasi');
+    // Kartu data pelapor & lampiran chat.
+    Route::post('/chat/{conversation}/data-pelapor', [ContactCenterController::class, 'requestReporterData'])->name('admin.chat.data-pelapor');
     Route::get('/chat/lampiran/{message}', [ContactCenterController::class, 'attachment'])->whereNumber('message')->name('admin.chat.lampiran');
     Route::post('/chat/{conversation}/akun/pulihkan', [ContactCenterController::class, 'recover'])->name('admin.chat.akun.pulihkan');
     Route::post('/chat/{conversation}/akun/kirim-ulang', [ContactCenterController::class, 'resendActivation'])->name('admin.chat.akun.ulang');
@@ -298,6 +325,7 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::delete('/tiket/{ticket:ticket_no}/disposisi', [DispositionController::class, 'destroy'])->name('admin.tiket.disposisi.tarik');
     Route::post('/tiket/{ticket:ticket_no}/disposisi/terima', [DispositionController::class, 'accept'])->name('admin.tiket.disposisi.terima');
     Route::post('/tiket/{ticket:ticket_no}/disposisi/kembalikan', [DispositionController::class, 'giveBack'])->name('admin.tiket.disposisi.kembalikan');
+    Route::post('/tiket/{ticket:ticket_no}/pindah-petugas', [DispositionController::class, 'transfer'])->name('admin.tiket.pindah-petugas');
     Route::get('/log-aktivitas', [AdminController::class, 'activityLog'])->name('admin.log');
     Route::get('/kesehatan-ai', AiHealthController::class)->name('admin.kesehatan-ai');
 

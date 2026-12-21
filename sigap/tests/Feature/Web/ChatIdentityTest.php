@@ -160,12 +160,13 @@ class ChatIdentityTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('chat_unread', 5));
 
         // Membuka percakapan A: badge-nya langsung 0 pada respons yang sama, B tetap.
+        // Tab bawaan "Perlu dibalas" mengurutkan yang paling lama menunggu di atas (A).
         $this->actingAs($admin)->get("/admin/chat?conversation={$a->id}")
             ->assertInertia(fn (Assert $page) => $page
                 ->where('active.id', $a->id)
-                ->where('conversations.1.id', $a->id)
-                ->where('conversations.1.unread', 0)
-                ->where('conversations.0.unread', 3)
+                ->where('conversations.0.id', $a->id)
+                ->where('conversations.0.unread', 0)
+                ->where('conversations.1.unread', 3)
                 ->where('chat_unread', 3));
 
         $this->assertSame(0, $a->fresh()->unread_admin);

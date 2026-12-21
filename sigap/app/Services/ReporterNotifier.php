@@ -41,6 +41,7 @@ class ReporterNotifier
         $intro = match ($status) {
             TicketStatus::Verifikasi => 'Laporan Anda sudah diperiksa petugas dan dinyatakan dapat ditindaklanjuti.',
             TicketStatus::Diproses => 'Laporan Anda sedang ditindaklanjuti petugas.',
+            TicketStatus::Ditunda => 'Penanganan laporan Anda ditunda sementara karena menunggu pihak lain. Alasan dari petugas:',
             TicketStatus::Selesai => 'Laporan Anda telah selesai ditangani. Mohon luangkan waktu kurang dari 2 menit untuk mengisi survei kepuasan; jawaban Anda hanya dipakai untuk perbaikan layanan.',
             TicketStatus::Ditolak => filled($reason)
                 ? 'Laporan Anda tidak dapat diproses. Alasan dari petugas:'
@@ -53,7 +54,7 @@ class ReporterNotifier
             'heading' => 'Status laporan: '.($status?->label() ?? '-'),
             'intro' => $intro,
             'meta' => $this->meta($ticket),
-            ...($status === TicketStatus::Ditolak && filled($reason) ? ['quote' => $reason] : []),
+            ...(in_array($status, [TicketStatus::Ditolak, TicketStatus::Ditunda], true) && filled($reason) ? ['quote' => $reason] : []),
             ...($status === TicketStatus::Selesai ? ['cta_url' => $this->surveyUrl($ticket), 'cta_label' => 'Isi survei kepuasan'] : []),
         ]);
     }
@@ -131,6 +132,7 @@ class ReporterNotifier
             }
 
             Mail::to($email)->send(new ReporterTicketMail($payload + [
+                'nama' => filled($ticket->reporter_name) ? (string) $ticket->reporter_name : null,
                 'cta_url' => '/lacak/'.$ticket->ticket_no,
                 'cta_label' => 'Lacak tiket',
             ], $ticket->id));
@@ -157,7 +159,9 @@ class ReporterNotifier
             $meta['Kode akses'] = $ticket->lookup_token;
         }
 
-        if ($ticket->sla_due_at !== null && $ticket->status instanceof TicketStatus && $ticket->status->isOpen()) {
+        if ($ticket->status === TicketStatus::Ditunda && $ticket->resume_eta !== null) {
+            $meta['Perkiraan dilanjutkan'] = $ticket->resume_eta->locale('id')->translatedFormat('j F Y');
+        } elseif ($ticket->sla_due_at !== null && $ticket->status instanceof TicketStatus && $ticket->status->isOpen()) {
             $meta['Target selesai'] = $ticket->sla_due_at->timezone('Asia/Jakarta')->translatedFormat('j F Y');
         }
 

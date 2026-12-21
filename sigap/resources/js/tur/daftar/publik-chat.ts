@@ -273,9 +273,9 @@ export const TUR: Tur[] = [
                 opsional: true,
             },
             {
-                sorot: 'chat.konfirmasi',
-                judul: 'Kartu konfirmasi data',
-                teks: 'Petugas bisa meminta Anda memeriksa data laporan lewat kartu ini. Tekan "Data sudah benar", atau "Ubah data" lalu tulis yang perlu diperbaiki.',
+                sorot: 'chat.formulir',
+                judul: 'Formulir data pelapor',
+                teks: 'Petugas bisa meminta data pelapor lewat kartu ini. Tekan "Isi data pelapor", lengkapi nama, NIK, dan alamat, lalu kembali ke chat.',
                 opsional: true,
             },
             {
@@ -497,7 +497,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'chat.status-layanan',
                 judul: 'Cek status petugas',
-                teks: 'Status layanan menunjukkan apakah petugas sedang aktif beserta jam layanannya. Di luar jam itu pesan Anda tetap dicatat.',
+                teks: 'Jam layanan menunjukkan jam kerja petugas dan apakah petugas sedang bertugas. Di luar jam itu pesan Anda tetap dicatat.',
                 hp: { sorot: 'chat.kepala' },
             },
             {
@@ -564,9 +564,9 @@ export const TUR: Tur[] = [
                 syarat: denganAi,
             },
             {
-                sorot: 'chat.konfirmasi',
-                judul: 'Periksa data laporan',
-                teks: 'Petugas bisa mengirim kartu konfirmasi berisi data laporan Anda. Tekan "Data sudah benar", atau "Ubah data" lalu tulis perbaikannya.',
+                sorot: 'chat.formulir',
+                judul: 'Isi data pelapor',
+                teks: 'Petugas bisa mengirim kartu "Isi data pelapor". Isi nama, NIK, dan alamat di formulirnya; NIK tampil tersamar bagi petugas.',
             },
             {
                 sorot: 'chat.tiket-terbit',

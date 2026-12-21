@@ -81,7 +81,7 @@ class TicketPolicy
     /**
      * Terima atau kembalikan disposisi: hanya anggota unit penerima dengan
      * akses Kelola. Petugas bercakupan unit memakai cakupannya (unit sendiri
-     * dan sub-unit); pemilah dan Super Admin hanya bila unit kerjanya sendiri
+     * dan sub-unit); petugas layanan dan Super Admin hanya bila unit kerjanya sendiri
      * yang menjadi tujuan disposisi.
      */
     public function respondDisposition(User $user, Ticket $ticket): bool

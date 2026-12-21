@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\Unit;
+use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\Level;
 use App\Services\DispositionService;
@@ -14,13 +15,29 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 /**
- * Disposisi tiket ke Unit Kerja (PRD-UNIT-KERJA F2) oleh pemilah, yaitu admin
+ * Disposisi tiket ke Unit Kerja (PRD-UNIT-KERJA F2) oleh petugas layanan, yaitu admin
  * dengan fitur Disposisi tingkat Kelola. Terima/kembalikan (F3) hanya oleh
  * anggota unit penerima dengan akses Kelola (TicketPolicy::respondDisposition).
  */
 class DispositionController extends Controller
 {
     public function __construct(private readonly DispositionService $dispositions) {}
+
+    /** POST /admin/tiket/{ticket}/pindah-petugas — pindahkan ke rekan satu unit. */
+    public function transfer(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $this->authorize('update', $ticket);
+
+        $data = $request->validate([
+            'ke' => ['required', 'integer', Rule::exists('users', 'id')],
+            'catatan' => ['required', 'string', 'max:1000'],
+        ], ['catatan.required' => 'Tulis catatan singkat untuk rekan yang menerima tiket ini.'], ['ke' => 'rekan tujuan']);
+
+        $to = User::query()->findOrFail($data['ke']);
+        $this->dispositions->transferToColleague($ticket, $request->user(), $to, trim($data['catatan']));
+
+        return back()->with('success', "Tiket dipindahkan ke {$to->name}.");
+    }
 
     /** POST /admin/tiket/{ticket}/disposisi — disposisikan atau alihkan. */
     public function store(Request $request, Ticket $ticket): RedirectResponse

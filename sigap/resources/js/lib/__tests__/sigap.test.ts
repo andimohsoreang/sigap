@@ -15,8 +15,8 @@ import { describe, expect, it } from 'vitest';
  * portal warga, dan halaman lacak.
  */
 describe('STATUS_LABELS', () => {
-    it('memuat kelima status tiket', () => {
-        expect(Object.keys(STATUS_LABELS).sort()).toEqual(['baru', 'diproses', 'ditolak', 'selesai', 'verifikasi']);
+    it('memuat keenam status tiket', () => {
+        expect(Object.keys(STATUS_LABELS).sort()).toEqual(['baru', 'diproses', 'ditolak', 'ditunda', 'selesai', 'verifikasi']);
     });
 
     it('label yang ditampilkan sesuai UI lama', () => {

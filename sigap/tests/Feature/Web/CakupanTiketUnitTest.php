@@ -98,9 +98,9 @@ class CakupanTiketUnitTest extends TestCase
         $ditjen = $this->petugas($this->ditjen);
         $this->assertEqualsCanonicalizing([$keDirektorat->ticket_no, $keDitjen->ticket_no], $this->listedFor($ditjen));
 
-        // Unit bercakupan "semua" (pemilah) dan Super Admin melihat semuanya.
-        $pemilah = $this->petugas($this->pusdatin);
-        $this->assertCount(4, $this->listedFor($pemilah));
+        // Unit bercakupan "semua" (petugas layanan) dan Super Admin melihat semuanya.
+        $petugasLayanan = $this->petugas($this->pusdatin);
+        $this->assertCount(4, $this->listedFor($petugasLayanan));
         $this->assertCount(4, $this->listedFor($this->super));
     }
 
@@ -162,7 +162,7 @@ class CakupanTiketUnitTest extends TestCase
         $this->assertNull($ticket->assignee_id);
         $this->assertSame('Bukan kewenangan kami.', TicketDisposition::query()->where('ticket_id', $ticket->id)->latest('id')->value('return_reason'));
 
-        // Keluar dari cakupan unit; muncul di tab "Dikembalikan unit" pemilah.
+        // Keluar dari cakupan unit; muncul di tab "Dikembalikan unit" petugas layanan.
         $this->actingAs($andi)->get("/admin/tiket/{$ticket->ticket_no}")->assertForbidden();
         $this->assertSame([$ticket->ticket_no], $this->listedFor($this->super, ['status' => 'aktif', 'unit' => 'kembali']));
         $this->actingAs($this->super)->get('/admin/tiket')
@@ -177,12 +177,12 @@ class CakupanTiketUnitTest extends TestCase
     {
         $ticket = $this->ticket();
         $this->dispose($ticket, $this->direktorat);
-        $pemilah = $this->petugas($this->pusdatin);
+        $petugasLayanan = $this->petugas($this->pusdatin);
         $lain = $this->petugas($this->ditjen);
         Unit::query()->whereKey($this->ditjen->id)->update(['cakupan_tiket' => 'unit']);
         $kawan = $this->petugas(Unit::create(['code' => 'X', 'name' => 'Biro Lain', 'level' => Unit::LEVEL_ESELON_2, 'cakupan_tiket' => 'unit']));
 
-        $this->actingAs($pemilah)->post("/admin/tiket/{$ticket->ticket_no}/disposisi/terima")->assertForbidden();
+        $this->actingAs($petugasLayanan)->post("/admin/tiket/{$ticket->ticket_no}/disposisi/terima")->assertForbidden();
         $this->actingAs($kawan)->post("/admin/tiket/{$ticket->ticket_no}/disposisi/kembalikan", ['alasan' => 'Bukan kami.'])->assertForbidden();
         // Induk boleh menerima tiket sub-unitnya (memantau dan bertindak).
         $this->actingAs($lain)->post("/admin/tiket/{$ticket->ticket_no}/disposisi/terima")->assertSessionHas('success');
@@ -195,12 +195,12 @@ class CakupanTiketUnitTest extends TestCase
         $direktorat = $this->petugas($this->direktorat);
         $pusdatinUnit = Unit::create(['code' => 'Y', 'name' => 'Biro Hukum', 'level' => Unit::LEVEL_ESELON_2, 'cakupan_tiket' => 'unit']);
         $hukum = $this->petugas($pusdatinUnit);
-        $pemilah = $this->petugas($this->pusdatin);
+        $petugasLayanan = $this->petugas($this->pusdatin);
 
         $ids = app(NotificationService::class)->recipientsFor($ticket)->pluck('id')->all();
 
         $this->assertContains($direktorat->id, $ids);
-        $this->assertContains($pemilah->id, $ids);
+        $this->assertContains($petugasLayanan->id, $ids);
         $this->assertContains($this->super->id, $ids);
         $this->assertNotContains($hukum->id, $ids);
     }

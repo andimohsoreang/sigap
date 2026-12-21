@@ -75,6 +75,14 @@ class ChatService
         // Best-effort: pesan sudah tersimpan meski Reverb sedang mati (PRD D5).
         $this->broadcast(new ChatMessageSent($message));
         if ($column === 'unread_admin') {
+            // Asisten mati: pesan warga langsung ke petugas, jadi bagi otomatis di sini.
+            if ($conversation->assigned_to === null) {
+                try {
+                    app(HandoverService::class)->autoAssign($conversation);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
             $this->broadcast(new ChatUnreadChanged($conversation->id));
         }
 
@@ -89,6 +97,10 @@ class ChatService
     private function trackAnswer(ChatConversation $conversation, string $senderType): void
     {
         if ($senderType === 'admin') {
+            // Petugas sudah membalas: percakapan tidak akan dipindahkan otomatis.
+            if ($conversation->auto_assigned_at !== null) {
+                $conversation->forceFill(['auto_assigned_at' => null])->save();
+            }
             $this->awaitCitizen($conversation);
 
             return;
@@ -195,6 +207,13 @@ class ChatService
         ChatConversation::query()->whereKey($conversation->getKey())->increment('unread_admin', 1, ['last_message_at' => now()]);
         $conversation->refresh();
 
+        // Bagi otomatis ke petugas yang Sedang Melayani (bila diaktifkan).
+        try {
+            app(HandoverService::class)->autoAssign($conversation);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         $this->broadcast(new ChatUnreadChanged($conversation->id));
     }
 
@@ -211,6 +230,8 @@ class ChatService
             'handled_by' => ChatConversation::HANDLED_STAFF,
             'handoff_at' => $fromAi ? ($conversation->handoff_at ?? now()) : $conversation->handoff_at,
             'handoff_reason' => $fromAi ? ($conversation->handoff_reason ?? 'diambil_petugas') : $conversation->handoff_reason,
+            // Diambil sendiri: bukan lagi pembagian otomatis yang menunggu dibalas.
+            'auto_assigned_at' => null,
         ])->save();
     }
 
@@ -408,12 +429,9 @@ class ChatService
             'diteruskan_at' => $conversation->handoff_at?->toIso8601String(),
             'data_diverifikasi_at' => $conversation->data_verified_at?->toIso8601String(),
             // Hanya kartu dari sesi sekarang (percakapan yang dibuka lagi mulai bersih).
-            'konfirmasi' => $conversation->messages()->getQuery()
-                ->where('sender_type', 'admin')
-                ->where('meta->kind', 'konfirmasi_data')
-                ->when($conversation->reopened_at, fn ($q, $at) => $q->where('created_at', '>=', $at))
-                ->reorder('id', 'desc')
-                ->first()?->meta['status'] ?? null,
+            // Data pelapor diminta lewat formulir: null (belum diminta), 'menunggu', atau 'diisi'.
+            'data_pelapor' => $conversation->data_verified_at !== null ? 'diisi'
+                : ($conversation->reg_token_hash !== null && $conversation->reg_used_at === null ? 'menunggu' : null),
             'ditutup' => $conversation->isClosed(),
             'petugas' => $staff && $conversation->handled_by === ChatConversation::HANDLED_STAFF ? [
                 'nama' => $staff->name,
@@ -657,7 +675,7 @@ class ChatService
             'referensi' => $meta['referensi'] ?? null,
             'aktivasi' => self::activationLink($meta['aktivasi'] ?? null),
             'lampiran' => self::attachment($m, '/chat/lampiran/'),
-            'konfirmasi' => self::confirmation($m),
+            'formulir' => ReporterRegistration::card($m, withLink: true),
             'isian' => self::referralForm($m),
             'kepuasan' => ChatSatisfaction::card($m),
             'nilai' => $m->feedback,
@@ -682,27 +700,6 @@ class ChatService
             'ukuran' => (int) ($a['ukuran'] ?? 0),
             'gambar' => str_starts_with((string) ($a['mime'] ?? ''), 'image/'),
             'url' => $urlPrefix.$m->id,
-        ];
-    }
-
-    /**
-     * Kartu konfirmasi data dari petugas.
-     *
-     * @return array{id: int, pengantar: string, data: list<array{label: string, nilai: string}>, status: string, koreksi: string|null, perbaikan: list<array{label: string, lama: string|null, baru: string}>}|null
-     */
-    public static function confirmation(ChatMessage $m): ?array
-    {
-        if ($m->kind() !== 'konfirmasi_data') {
-            return null;
-        }
-
-        return [
-            'id' => $m->id,
-            'pengantar' => (string) ($m->meta['pengantar'] ?? ''),
-            'data' => array_values($m->meta['data'] ?? []),
-            'status' => (string) ($m->meta['status'] ?? 'menunggu'),
-            'koreksi' => $m->meta['koreksi'] ?? null,
-            'perbaikan' => array_values($m->meta['perbaikan'] ?? []),
         ];
     }
 
@@ -758,79 +755,7 @@ class ChatService
         return $out;
     }
 
-    /**
-     * Petugas meminta warga mengonfirmasi data laporan. NIK hanya disimpan
-     * tersamar di kartu.
-     *
-     * @param  list<array{label: string, nilai: string}>  $data
-     */
-    public function requestConfirmation(ChatConversation $conversation, array $data, string $intro, int $staffId): ChatMessage
-    {
-        $lines = array_map(fn (array $d) => "{$d['label']}: {$d['nilai']}", $data);
-
-        return $this->send($conversation, $intro."\n".implode("\n", $lines), 'admin', $staffId, [
-            'kind' => 'konfirmasi_data',
-            'pengantar' => $intro,
-            'data' => $data,
-            'status' => 'menunggu',
-        ]);
-    }
-
-    /**
-     * Warga menjawab kartu konfirmasi: "benar" atau "ubah". Perbaikan diisi
-     * per kolom seperti formulir petugas (Nama, NIK, Lokasi, Kategori), plus
-     * catatan bebas. NIK baru hanya disimpan tersamar.
-     *
-     * @param  array{nama?: ?string, nik?: ?string, lokasi?: ?string, kategori?: ?string}  $fields
-     */
-    public function answerConfirmation(ChatConversation $conversation, ChatMessage $card, string $answer, ?string $correction, string $senderType, ?int $senderId, array $fields = []): ChatMessage
-    {
-        $correction = trim((string) $correction);
-        $meta = $card->meta ?? [];
-        $meta['status'] = $answer === 'benar' ? 'benar' : 'ubah';
-        $meta['dijawab_at'] = now()->toIso8601String();
-
-        $changes = [];
-        if ($answer !== 'benar') {
-            $old = collect($meta['data'] ?? [])->pluck('nilai', 'label');
-            foreach (['nama' => 'Nama', 'nik' => 'NIK', 'lokasi' => 'Lokasi', 'kategori' => 'Kategori'] as $key => $label) {
-                $new = trim((string) ($fields[$key] ?? ''));
-                if ($new === '') {
-                    continue;
-                }
-                if ($key === 'nik') {
-                    $new = self::maskNik($new);
-                }
-                if ($new !== (string) ($old[$label] ?? '')) {
-                    $changes[] = ['label' => $label, 'lama' => $old[$label] ?? null, 'baru' => $new];
-                }
-            }
-            if ($changes !== []) {
-                $meta['perbaikan'] = $changes;
-            }
-            if ($correction !== '') {
-                $meta['koreksi'] = $correction;
-            }
-        }
-        $card->forceFill(['meta' => $meta])->save();
-
-        if ($answer === 'benar') {
-            $conversation->forceFill(['data_verified_at' => now()])->save();
-        }
-
-        if ($answer === 'benar') {
-            $body = 'Data sudah benar.';
-        } elseif ($changes === []) {
-            $body = $correction !== '' ? "Data perlu diubah: {$correction}" : 'Data perlu diubah. Saya jelaskan di pesan berikutnya.';
-        } else {
-            $lines = array_map(fn (array $c) => "{$c['label']}: {$c['baru']}", $changes);
-            $body = "Data perlu diubah:\n".implode("\n", $lines).($correction !== '' ? "\nCatatan: {$correction}" : '');
-        }
-
-        return $this->send($conversation, $body, $senderType, $senderId, ['kind' => 'jawaban_konfirmasi']);
-    }
-
-    /** NIK tersamar, sama dengan kartu dari petugas: 7324 •••• •••• 0012. */
+    /** NIK tersamar: 7324 •••• •••• 0012. */
     public static function maskNik(string $nik): string
     {
         return substr($nik, 0, 4).' •••• •••• '.substr($nik, -4);

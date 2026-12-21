@@ -35,6 +35,12 @@ return [
     |
     */
 
+    /*
+    | Uji lokal/staging: semua email dialihkan ke satu alamat (mis. Gmail tim)
+    | agar tidak terkirim ke warga atau petugas sungguhan. Diabaikan di produksi.
+    */
+    'always_to' => env('MAIL_ALWAYS_TO'),
+
     'mailers' => [
 
         'smtp' => [

@@ -75,7 +75,6 @@ export const EN: Record<string, string> = {
     'Coba tanyakan:': 'Try asking:',
     'Coba:': 'Try:',
     'Contact Center Kementerian Transmigrasi': 'Ministry of Transmigration Contact Center',
-    'Contact Center Kementerian Transmigrasi · Online 24 jam': 'Ministry of Transmigration Contact Center · Online 24 hours',
     'Contact Center Kementerian Transmigrasi. Tanya, lapor, cek status tiket, sampai dibuatkan akun, cukup mulai dari chat dengan TARA.':
         'Ministry of Transmigration Contact Center. Ask, report, check a ticket, even get an account made for you, all starting from a chat with TARA.',
     'Cukup ketik seperti bicara dengan petugas.': 'Just type the way you would talk to an officer.',
@@ -133,6 +132,8 @@ export const EN: Record<string, string> = {
     Informasi: 'Information',
     Internal: 'Internal',
     'Isi Formulir Pengaduan': 'Fill in the Complaint Form',
+    'Lebih nyaman lewat WhatsApp?': 'Prefer WhatsApp?',
+    'Chat ke': 'Chat with',
     'Isi Survei Kepuasan': 'Fill in the Satisfaction Survey',
     'Jam layanan': 'Service hours',
     'Jaringan Dokumentasi dan Informasi Hukum: naskah resmi peraturan transmigrasi.':
@@ -244,7 +245,6 @@ export const EN: Record<string, string> = {
     'Nomor tiket format lama memerlukan kode akses.': 'Old-format ticket numbers need an access code.',
     'Nomor tiket, perubahan status, dan tanggapan petugas dikirim ke chat dan email.':
         'Ticket numbers, status changes, and officer replies are sent to the chat and by email.',
-    'Online 24 jam · Kementerian Transmigrasi': 'Online 24 hours · Ministry of Transmigration',
     'OpenStreetMap contributors': 'OpenStreetMap contributors',
     'Panduan Layanan': 'Service Guide',
     'Panel Admin': 'Admin Panel',

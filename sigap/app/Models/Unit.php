@@ -18,11 +18,14 @@ class Unit extends Model
 
     public const LEVEL_ESELON_2 = 'eselon_2';
 
+    public const LEVEL_BALAI = 'balai';
+
     public const LEVEL_OTHER = 'lainnya';
 
     public const LEVELS = [
         self::LEVEL_ESELON_1 => 'Eselon I',
         self::LEVEL_ESELON_2 => 'Eselon II',
+        self::LEVEL_BALAI => 'Balai (UPT)',
         self::LEVEL_OTHER => 'Lainnya',
     ];
 

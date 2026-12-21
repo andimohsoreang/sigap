@@ -1,4 +1,6 @@
 import { TicketChatPanel, type TicketChat } from '@/components/sigap/chat-tiket-panel';
+import { TransferTicketDialog, type Colleague } from '@/components/sigap/serah-terima';
+import { TicketWhatsAppCard, type TicketWhatsApp } from '@/components/sigap/whatsapp';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -6,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useLive } from '@/hooks/use-live';
 import AdminLayout, { ImpactBadge, StatusBadge } from '@/layouts/admin-layout';
-import { formatDateTime, OPEN_STATUSES, slaDeadline, SOURCE_LABEL } from '@/lib/admin-format';
+import { formatDate, formatDateTime, OPEN_STATUSES, slaDeadline, SOURCE_LABEL } from '@/lib/admin-format';
 import { cn } from '@/lib/utils';
 import { Link, useForm } from '@inertiajs/react';
 import {
@@ -22,6 +24,7 @@ import {
     MailWarning,
     MessageSquareText,
     Network,
+    PauseCircle,
     RotateCcw,
     Undo2,
 } from 'lucide-react';
@@ -54,6 +57,8 @@ interface Detail {
     created_at: string | null;
     tenggat_sla: string | null;
     overdue: boolean;
+    /** Tiket Ditunda: alasan, sejak, perkiraan dilanjutkan, sudah lewat perkiraan. */
+    tunda?: { alasan: string | null; sejak: string | null; perkiraan: string | null; lewat: boolean } | null;
     has_attachment: boolean;
     /** Status tujuan yang diizinkan dari status saat ini (A-20). */
     transisi: string[];
@@ -176,6 +181,10 @@ interface Props {
     /** Percakapan asal tiket; null bila bukan dari chat atau tidak boleh dilihat. */
     chat?: TicketChat | null;
     rujukan?: Rujukan[];
+    /** Pindahkan ke rekan satu unit (null bila tidak berlaku). */
+    pindah_petugas?: { rekan: Colleague[] } | null;
+    /** Kartu WhatsApp warga (null bila tidak ada nomor WhatsApp). */
+    whatsapp?: TicketWhatsApp | null;
 }
 
 interface Rujukan {
@@ -218,22 +227,43 @@ export default function TiketDetail({
     duplikat,
     chat = null,
     rujukan = [],
+    pindah_petugas: transfer = null,
+    whatsapp = null,
 }: Props) {
     useLive({
         topics: ['tiket', 'chat', 'rujukan'],
-        only: ['ticket', 'boleh_kelola', 'boleh_catat', 'boleh_tinjau', 'disposisi', 'duplikat', 'survei', 'tinjau', 'chat', 'rujukan'],
+        only: [
+            'ticket',
+            'boleh_kelola',
+            'boleh_catat',
+            'boleh_tinjau',
+            'disposisi',
+            'duplikat',
+            'survei',
+            'tinjau',
+            'chat',
+            'rujukan',
+            'pindah_petugas',
+            'whatsapp',
+        ],
     });
     const transisi = ticket.transisi ?? [];
+    const [transferOpen, setTransferOpen] = useState(false);
     // Petugas unit pada tiket tertutup: hanya buka kembali untuk tinjau ulang.
     const bolehStatus = bolehKelola || bolehTinjau;
-    const statusForm = useForm({ status: '', note: '' });
+    const statusForm = useForm({ status: '', note: '', pause_reason: '', resume_eta: '' });
     const replyForm = useForm({ body: '', is_public: bolehKelola });
     const menolak = statusForm.data.status === 'ditolak';
+    const menunda = statusForm.data.status === 'ditunda';
+    const hariIni = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
     const sla = slaDeadline(ticket.tenggat_sla, OPEN_STATUSES.includes(ticket.status));
 
     const submitStatus = (e: FormEvent) => {
         e.preventDefault();
-        statusForm.post(`/admin/tiket/${ticket.nomor}/status`, { preserveScroll: true, onSuccess: () => statusForm.reset('status', 'note') });
+        statusForm.post(`/admin/tiket/${ticket.nomor}/status`, {
+            preserveScroll: true,
+            onSuccess: () => statusForm.reset('status', 'note', 'pause_reason', 'resume_eta'),
+        });
     };
 
     const submitReply = (e: FormEvent) => {
@@ -291,11 +321,51 @@ export default function TiketDetail({
                         <span className="font-semibold text-[var(--adm-warning)]">Belum ditugaskan</span>
                     )}
                     {ticket.unit_penangan && <span className="mt-0.5 block text-xs text-[var(--adm-text-3)]">{ticket.unit_penangan}</span>}
+                    {transfer && (
+                        <button
+                            type="button"
+                            data-tour="tiketdetail.pindah-petugas"
+                            onClick={() => setTransferOpen(true)}
+                            className="text-primary mt-1 text-xs font-semibold hover:underline"
+                        >
+                            Pindahkan ke rekan
+                        </button>
+                    )}
                 </Summary>
             </dl>
 
             {tinjau?.perlu && <TinjauBanner nomor={ticket.nomor} tinjau={tinjau} canEdit={bolehTinjau} />}
             {duplikat?.induk && <DuplikatBanner nomor={ticket.nomor} duplikat={duplikat} />}
+            {ticket.tunda && (
+                <div
+                    data-tour="tiketdetail.tunda"
+                    className={cn(
+                        'mb-6 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm',
+                        ticket.tunda.lewat
+                            ? 'border-[var(--adm-warning)]/40 bg-[var(--adm-warning-soft)]'
+                            : 'border-[var(--adm-border)] bg-[var(--adm-surface-2)]',
+                    )}
+                >
+                    <PauseCircle
+                        className={cn('mt-0.5 h-5 w-5 shrink-0', ticket.tunda.lewat ? 'text-[var(--adm-warning)]' : 'text-slate-500')}
+                        aria-hidden="true"
+                    />
+                    <div className="min-w-0 text-[var(--adm-text)]">
+                        <p className="font-semibold">
+                            {ticket.tunda.lewat ? 'Ditunda, sudah lewat perkiraan dilanjutkan' : 'Penanganan ditunda'}
+                            {ticket.tunda.sejak && (
+                                <span className="font-normal text-[var(--adm-text-2)]"> sejak {formatDateTime(ticket.tunda.sejak)}</span>
+                            )}
+                        </p>
+                        {ticket.tunda.alasan && <p className="mt-0.5 text-[var(--adm-text-2)]">Alasan: {ticket.tunda.alasan}</p>}
+                        {ticket.tunda.perkiraan && (
+                            <p className="mt-0.5 text-[var(--adm-text-2)]">
+                                Perkiraan dilanjutkan {formatDate(ticket.tunda.perkiraan)}. Waktu selama ditunda tidak dihitung terlambat.
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
                 {/* Kiri: isi laporan + tanggapan */}
@@ -520,6 +590,8 @@ export default function TiketDetail({
                         disposisi={disposisi}
                     />
 
+                    {whatsapp && <TicketWhatsAppCard data={whatsapp} canHandle={bolehKelola} />}
+
                     <Panel title="Tindak lanjut" data-tour="tiketdetail.tindak-lanjut">
                         {!bolehStatus ? (
                             <p className="text-sm text-[var(--adm-text-2)]">
@@ -553,6 +625,50 @@ export default function TiketDetail({
                                         <p className="text-xs font-semibold text-[var(--adm-danger)]">{statusForm.errors.status}</p>
                                     )}
                                 </div>
+                                {menunda && (
+                                    <div className="space-y-3 rounded-lg bg-[var(--adm-surface-2)] p-3" data-tour="tiketdetail.isian-tunda">
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="alasan-tunda" className="text-[13px] font-semibold text-[var(--adm-text)]">
+                                                Alasan ditunda<span className="text-[var(--adm-danger)]"> *</span>
+                                            </Label>
+                                            <Textarea
+                                                id="alasan-tunda"
+                                                value={statusForm.data.pause_reason}
+                                                onChange={(e) => statusForm.setData('pause_reason', e.target.value)}
+                                                rows={2}
+                                                maxLength={500}
+                                                required
+                                                placeholder="Mis. menunggu data pengukuran dari pemerintah kabupaten."
+                                                aria-invalid={Boolean(statusForm.errors.pause_reason)}
+                                            />
+                                            {statusForm.errors.pause_reason && (
+                                                <p className="text-xs font-semibold text-[var(--adm-danger)]">{statusForm.errors.pause_reason}</p>
+                                            )}
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="perkiraan-lanjut" className="text-[13px] font-semibold text-[var(--adm-text)]">
+                                                Perkiraan dilanjutkan<span className="text-[var(--adm-danger)]"> *</span>
+                                            </Label>
+                                            <Input
+                                                id="perkiraan-lanjut"
+                                                type="date"
+                                                min={hariIni}
+                                                value={statusForm.data.resume_eta}
+                                                onChange={(e) => statusForm.setData('resume_eta', e.target.value)}
+                                                required
+                                                aria-invalid={Boolean(statusForm.errors.resume_eta)}
+                                            />
+                                            {statusForm.errors.resume_eta ? (
+                                                <p className="text-xs font-semibold text-[var(--adm-danger)]">{statusForm.errors.resume_eta}</p>
+                                            ) : (
+                                                <p className="text-xs text-[var(--adm-text-2)]">
+                                                    Alasan dan perkiraan dikirim ke pelapor. Selama ditunda, tenggat SLA berhenti; tiket muncul lagi
+                                                    di daftar tugas bila perkiraan terlewati.
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
                                 <div className="space-y-1.5" data-tour="tiketdetail.catatan-status">
                                     <Label htmlFor="catatan-status" className="text-[13px] font-semibold text-[var(--adm-text)]">
                                         {menolak ? 'Alasan penolakan' : 'Catatan internal (opsional)'}
@@ -585,7 +701,12 @@ export default function TiketDetail({
                                 </div>
                                 <Button
                                     type="submit"
-                                    disabled={statusForm.processing || !statusForm.data.status || (menolak && !statusForm.data.note.trim())}
+                                    disabled={
+                                        statusForm.processing ||
+                                        !statusForm.data.status ||
+                                        (menolak && !statusForm.data.note.trim()) ||
+                                        (menunda && (!statusForm.data.pause_reason.trim() || !statusForm.data.resume_eta))
+                                    }
                                     className="w-full"
                                     data-tour="tiketdetail.simpan-status"
                                 >
@@ -630,6 +751,7 @@ export default function TiketDetail({
                     </Panel>
                 </aside>
             </div>
+            {transfer && <TransferTicketDialog open={transferOpen} onOpenChange={setTransferOpen} nomor={ticket.nomor} colleagues={transfer.rekan} />}
         </AdminLayout>
     );
 }
@@ -646,7 +768,7 @@ function toLocalInput(iso: string | null): string {
 /**
  * Disposisi ke Unit Kerja (PRD-UNIT-KERJA F2). Satu langkah berikutnya:
  * belum didisposisi → formulir; sudah → unit aktif + Alihkan / Tarik.
- * Pemilah (fitur Disposisi tingkat Kelola) yang mengubah. Anggota unit
+ * Petugas layanan (fitur Disposisi tingkat Kelola) yang mengubah. Anggota unit
  * penerima menerima atau mengembalikan; peran lain melihat unitnya saja.
  */
 function DisposisiPanel({
@@ -667,7 +789,7 @@ function DisposisiPanel({
     const tarik = useForm({ alasan: '' });
     const terima = useForm({});
     const kembali = useForm({ alasan: '' });
-    // Tiket kembali ke pemilah: tampilkan alasan unit agar bisa didisposisikan ulang.
+    // Tiket kembali ke petugas layanan: tampilkan alasan unit agar bisa didisposisikan ulang.
     const terakhir = disposisi.riwayat[disposisi.riwayat.length - 1];
     const dikembalikan = aktif === null && terakhir?.status === 'dikembalikan' ? terakhir : null;
 
@@ -1008,7 +1130,7 @@ function DuplikatBanner({ nomor, duplikat }: { nomor: string; duplikat: Duplikat
 }
 
 /**
- * Aduan serupa: saran sistem untuk pemilah, tautan manual lewat nomor tiket,
+ * Aduan serupa: saran sistem untuk petugas layanan, tautan manual lewat nomor tiket,
  * dan daftar aduan duplikat yang sudah ditautkan ke tiket ini.
  */
 function DuplikatPanel({ nomor, duplikat }: { nomor: string; duplikat: Duplikat }) {

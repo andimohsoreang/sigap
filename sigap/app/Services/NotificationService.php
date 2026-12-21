@@ -129,7 +129,9 @@ class NotificationService
             'cta_url' => '/admin/tiket/'.$ticket->ticket_no,
             'cta_label' => 'Buka tiket',
             'meta' => [
-                'Status' => $status,
+                'Nomor tiket' => $ticket->ticket_no,
+                'Judul' => (string) $ticket->title,
+                'Status' => $ticket->status instanceof TicketStatus ? $ticket->status->label() : $status,
                 'Dampak' => $ticket->impact?->label() ?? '-',
             ],
         ];

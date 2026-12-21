@@ -3,18 +3,12 @@
 /* Huruf di-host sendiri (bukan CDN) agar CSP cukup `font-src 'self'`.
    Hanya bobot yang dipakai; unicode-range membuat browser hanya mengunduh
    subset & bobot yang benar-benar dirender (Atkinson baru diunduh saat mode disleksia). */
-@import '@fontsource/inter/300.css';
-@import '@fontsource/inter/400.css';
-@import '@fontsource/inter/500.css';
-@import '@fontsource/inter/600.css';
-@import '@fontsource/inter/700.css';
-@import '@fontsource/inter/800.css';
-@import '@fontsource/space-grotesk/500.css';
-@import '@fontsource/space-grotesk/600.css';
-@import '@fontsource/space-grotesk/700.css';
-@import '@fontsource/jost/400.css';
-@import '@fontsource/jost/500.css';
-@import '@fontsource/jost/600.css';
+@import '@fontsource/plus-jakarta-sans/300.css';
+@import '@fontsource/plus-jakarta-sans/400.css';
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+@import '@fontsource/plus-jakarta-sans/700.css';
+@import '@fontsource/plus-jakarta-sans/800.css';
 @import '@fontsource/jetbrains-mono/400.css';
 @import '@fontsource/jetbrains-mono/500.css';
 @import '@fontsource/jetbrains-mono/600.css';
@@ -25,11 +19,12 @@
 @plugin 'tailwindcss-animate';
 
 @theme {
-    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans:
+        'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
-    /* Tipografi referensi absol.id: Space Grotesk (heading) + Jost (body). */
-    --font-heading: 'Space Grotesk', 'Kumbh Sans', ui-sans-serif, system-ui, sans-serif;
-    --font-body: 'Jost', ui-sans-serif, system-ui, sans-serif;
+    /* Satu huruf untuk seluruh aplikasi: Plus Jakarta Sans (judul dan isi). */
+    --font-heading: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -175,16 +170,16 @@
 
 /* --------------------------------------------------------------------------
    Scope gaya panel admin (tidak memengaruhi halaman publik).
-   Tipografi: Inter untuk semua teks (x-height tinggi, terbaca di tabel padat
-   dan ukuran kecil) + JetBrains Mono untuk kode tiket/IP. Bentuk tombol &
+   Tipografi: Plus Jakarta Sans untuk semua teks + JetBrains Mono untuk
+   kode tiket/IP. Bentuk tombol &
    kolom isian mengikuti komponen (sudut 6–8px), tanpa pengecualian global.
    -------------------------------------------------------------------------- */
 /* body:has(): Sheet/Dialog dirender di luar pembungkus (portal ke <body>),
    jadi token admin juga dipasang di body selama panel admin terbuka. */
 .absol-admin,
 body:has(.absol-admin) {
-    /* Admin v2 (pen.dev "Admin v2 / …"): navy + emas, Space Grotesk untuk judul,
-       Inter untuk isi, JetBrains Mono untuk kode tiket/NIP/IP. */
+    /* Admin v2 (pen.dev "Admin v2 / …"): navy + emas, Plus Jakarta Sans untuk judul,
+       juga untuk isi, JetBrains Mono untuk kode tiket/NIP/IP. */
     --adm-primary: #003d68;
     --adm-primary-deep: #022b4a;
     /* Warna kategorikal tambahan untuk grafik (pie/batang) Matriks. */
@@ -229,17 +224,13 @@ body:has(.absol-admin) {
     --color-brand-soft: var(--adm-primary-soft);
     --color-gold: var(--adm-accent);
 
-    --font-heading: 'Space Grotesk', var(--font-sans);
+    --font-heading: var(--font-sans);
     --font-body: var(--font-sans);
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
     color: var(--adm-text);
 
     font-family: var(--font-sans);
-    /* cv05: "l" berekor, cv08: "I" berserif — l/I/1 tidak tertukar di NIK & kode. */
-    font-feature-settings:
-        'cv05' 1,
-        'cv08' 1;
     -webkit-font-smoothing: antialiased;
 }
 
@@ -372,15 +363,6 @@ body:has(.absol-admin) {
     }
 }
 
-@keyframes transi-pulse {
-    0% {
-        box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6);
-    }
-    100% {
-        box-shadow: 0 0 0 8px rgba(74, 222, 128, 0);
-    }
-}
-
 .transi-rise {
     animation: transi-rise 0.8s var(--t-ease) both;
     animation-delay: var(--d, 0s);
@@ -420,10 +402,6 @@ body:has(.absol-admin) {
 
 .transi-caret {
     animation: transi-caret 1s steps(1) infinite;
-}
-
-.transi-live-dot {
-    animation: transi-pulse 1.8s ease-out infinite;
 }
 
 /* Tombol & kartu interaktif: naik sedikit saat disorot. */
@@ -536,7 +514,6 @@ body:has(.absol-admin) {
     .transi-float,
     .transi-halo,
     .transi-caret,
-    .transi-live-dot,
     .transi-launcher__bubble,
     .transi-launcher__face {
         animation: none;
@@ -1164,4 +1141,37 @@ html.dark .absol-admin :is(.hover\:text-primary, .hover\:text-brand-light):hover
 }
 html.dark .absol-admin .province-map {
     background: linear-gradient(180deg, #10233a 0%, #0c1c2e 100%);
+}
+
+/* Titik "sedang mengetik" di Pesan Masuk. */
+.cc-typing-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--color-gray-400, #9ca3af);
+    animation: cc-typing 1.2s ease-in-out infinite;
+}
+.cc-typing-dot:nth-child(2) {
+    animation-delay: 0.15s;
+}
+.cc-typing-dot:nth-child(3) {
+    animation-delay: 0.3s;
+}
+@keyframes cc-typing {
+    0%,
+    60%,
+    100% {
+        transform: translateY(0);
+        opacity: 0.45;
+    }
+    30% {
+        transform: translateY(-3px);
+        opacity: 1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cc-typing-dot {
+        animation: none;
+        opacity: 0.7;
+    }
 }

@@ -51,6 +51,7 @@ class StoreInputManualRequest extends FormRequest
         'call_center' => 'Telepon call center',
         'surat' => 'Surat / pos',
         'live_chat' => 'Live chat Contact Center',
+        'whatsapp' => 'WhatsApp Contact Center',
         'instagram' => 'Instagram',
         'x' => 'X / Twitter',
         'facebook' => 'Facebook',

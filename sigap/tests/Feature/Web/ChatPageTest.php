@@ -215,9 +215,7 @@ class ChatPageTest extends TestCase
             'outcome' => 'terjawab_petugas',
             'closed_at' => now()->subMinutes(5),
         ])->save();
-        $card = ChatMessage::create(['conversation_id' => $origin->id, 'sender_type' => 'admin', 'body' => 'Mohon cek data', 'meta' => ['kind' => 'konfirmasi_data', 'status' => 'benar', 'data' => []]]);
-        $card->forceFill(['created_at' => now()->subMinutes(40)])->save();
-        $this->getJson('/chat/pesan')->assertJsonPath('panel.konfirmasi', 'benar');
+        $this->getJson('/chat/pesan')->assertJsonPath('panel.data_pelapor', 'diisi');
 
         $this->postJson('/chat/pesan', ['body' => 'Saya mau tanya hal lain'])->assertCreated();
 
@@ -227,7 +225,7 @@ class ChatPageTest extends TestCase
         $this->assertSame('REF-261025-NMAJ', $origin->reference);
         $this->getJson('/chat/pesan')
             ->assertJsonPath('panel.kontak', null)
-            ->assertJsonPath('panel.konfirmasi', null)
+            ->assertJsonPath('panel.data_pelapor', null)
             ->assertJsonPath('panel.data_diverifikasi_at', null);
 
         $this->flushSession();

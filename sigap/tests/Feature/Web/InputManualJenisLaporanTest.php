@@ -209,7 +209,7 @@ class InputManualJenisLaporanTest extends TestCase
         $this->actingAs($admin)->post('/admin/input-manual', $this->pengaduan(['jenis_laporan' => 'lapor', 'external_ref' => 'LP-9']));
         $this->actingAs($admin)->post('/admin/input-manual', $this->pengaduan(['judul' => 'Aduan tatap muka']));
         // Sumber lama yang tidak dikenal tetap jatuh ke "Lainnya".
-        Ticket::factory()->create(['source' => 'whatsapp', 'province' => 'Papua Selatan']);
+        Ticket::factory()->create(['source' => 'telegram', 'province' => 'Papua Selatan']);
 
         $this->assertSame('SP4N-LAPOR', TicketIntake::KANAL['lapor']);
         $this->assertSame(TicketIntake::PINTU_MANUAL, TicketIntake::KANAL_PINTU['lapor']);
@@ -220,7 +220,7 @@ class InputManualJenisLaporanTest extends TestCase
         $kanal = fn (string $key) => TicketIntake::applyKanal(Ticket::query(), $key)->pluck('source')->all();
         $this->assertSame(['lapor'], $kanal('lapor'));
         $this->assertSame(['tatap_muka'], $kanal('tatap_muka'));
-        $this->assertSame(['whatsapp'], $kanal('lainnya'));
+        $this->assertSame(['telegram'], $kanal('lainnya'));
 
         $rekap = app(MatrixService::class)->build(Ticket::query()->public(), null, 'kanal');
         $this->assertContains(['key' => 'lapor', 'label' => 'SP4N-LAPOR', 'total' => 1], $rekap['kanal']);

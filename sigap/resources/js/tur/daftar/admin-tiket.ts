@@ -11,14 +11,14 @@ const lihatTiket: Syarat = (c) => c.boleh('tiket');
 const kelolaTiket: Syarat = (c) => c.boleh('tiket', 'kelola');
 const petugasUnit: Syarat = (c) => c.cakupanTiket === 'unit';
 const bukanPetugasUnit: Syarat = (c) => c.cakupanTiket !== 'unit';
-const pemilah: Syarat = (c) => c.boleh('tiket') && c.boleh('disposisi', 'kelola');
+const petugasLayanan: Syarat = (c) => c.boleh('tiket') && c.boleh('disposisi', 'kelola');
 const inputManual: Syarat = (c) => c.boleh('input_manual', 'kelola');
 
 /** Detail tiket dipakai tiket publik (fitur Manajemen Tiket) dan tiket internal (fitur Tiket Internal). */
 const bukaDetail: Syarat = (c) => c.boleh('tiket') || c.boleh('tiket_internal');
 const kelolaDetail: Syarat = (c) => c.boleh('tiket', 'kelola') || c.boleh('tiket_internal', 'kelola');
 const hanyaLihatDetail: Syarat = (c) => bukaDetail(c) && !kelolaDetail(c);
-const pemilahDetail: Syarat = (c) => bukaDetail(c) && c.boleh('disposisi', 'kelola');
+const petugasLayananDetail: Syarat = (c) => bukaDetail(c) && c.boleh('disposisi', 'kelola');
 const unitKelola: Syarat = (c) => petugasUnit(c) && kelolaTiket(c);
 
 const DAFTAR = '/admin/tiket';
@@ -42,7 +42,7 @@ export const TUR: Tur[] = [
         jenis: 'fitur',
         judul: 'Mengenal Manajemen Tiket',
         ringkas: 'Tab antrean, pencarian, saringan, dan cara membuka tiket.',
-        versi: 1,
+        versi: 2,
         durasi: '2 menit',
         kelompok: K_TIKET,
         untuk: lihatTiket,
@@ -62,8 +62,8 @@ export const TUR: Tur[] = [
             },
             {
                 sorot: 'tiket.tab-lewat-sla',
-                judul: 'Lewat SLA',
-                teks: 'Tiket berjalan yang sudah melewati tenggat SLA. Angkanya berwarna merah bila ada isinya, jadi dahulukan tab ini.',
+                judul: 'Lewat SLA dan Mendekati tenggat',
+                teks: 'Tab ini memuat tiket berjalan yang sudah melewati tenggat SLA, jadi dahulukan bila angkanya merah. Tab "Mendekati tenggat" di sebelahnya memuat tiket yang tenggatnya habis dalam 24 jam.',
             },
             {
                 sorot: 'tiket.tab-belum-ditugaskan',
@@ -108,7 +108,7 @@ export const TUR: Tur[] = [
         jenis: 'fitur',
         judul: 'Membaca baris tiket',
         ringkas: 'Arti kolom dampak, tenggat SLA, status, petugas, dan unit.',
-        versi: 1,
+        versi: 2,
         durasi: '1 menit',
         kelompok: K_TIKET,
         untuk: lihatTiket,
@@ -143,6 +143,12 @@ export const TUR: Tur[] = [
                 teks: 'Nama petugas penanggung jawab, dengan unit kerja penangan di bawahnya. "Belum ada" berarti belum ada petugas unit yang menerima tiket ini.',
                 opsional: true,
             },
+            {
+                sorot: 'tiket.belum-diterima',
+                judul: 'Belum diterima',
+                teks: 'Lama disposisi menunggu diterima unit: oranye masih dalam batas, merah sudah lewat batas eskalasi. Arahkan kursor untuk melihat unit dan waktu disposisinya.',
+                opsional: true,
+            },
         ],
     },
     {
@@ -153,7 +159,7 @@ export const TUR: Tur[] = [
         versi: 1,
         durasi: '1 menit',
         kelompok: K_TIKET,
-        untuk: pemilah,
+        untuk: petugasLayanan,
         halaman: DAFTAR,
         langkah: [
             {
@@ -423,7 +429,7 @@ export const TUR: Tur[] = [
         versi: 1,
         durasi: '2 menit',
         kelompok: K_DETAIL,
-        untuk: pemilahDetail,
+        untuk: petugasLayananDetail,
         halaman: DETAIL,
         mulai: null,
         petunjukBuka: BUKA_TIKET,
@@ -752,7 +758,7 @@ export const TUR: Tur[] = [
         versi: 1,
         durasi: '3 menit',
         kelompok: K_DETAIL,
-        untuk: (c) => pemilah(c) && kelolaTiket(c),
+        untuk: (c) => petugasLayanan(c) && kelolaTiket(c),
         halaman: DETAIL,
         mulai: null,
         petunjukBuka: 'Buka salah satu tiket di tab "Belum didisposisi", lalu tekan tombol Panduan.',
@@ -1150,7 +1156,7 @@ export const TUR: Tur[] = [
         versi: 1,
         durasi: '10 detik',
         kelompok: K_TIKET,
-        untuk: pemilah,
+        untuk: petugasLayanan,
         halaman: DAFTAR,
         langkah: [
             {

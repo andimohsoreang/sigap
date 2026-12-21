@@ -87,11 +87,17 @@ class Ticket extends Model
         'responded_at',
         'resolved_at',
         'ews_notified_at',
+        'sla_warned_at',
         'review_requested_at',
         'review_reason',
         'reviewed_at',
         'reviewed_by',
         'survey_reminded_at',
+        'paused_at',
+        'pause_reason',
+        'resume_eta',
+        'paused_seconds',
+        'resume_reminded_at',
     ];
 
     protected $hidden = [
@@ -114,10 +120,15 @@ class Ticket extends Model
             'responded_at' => 'datetime',
             'resolved_at' => 'datetime',
             'ews_notified_at' => 'datetime',
+            'sla_warned_at' => 'datetime',
             'disposed_at' => 'datetime',
             'review_requested_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'survey_reminded_at' => 'datetime',
+            'paused_at' => 'datetime',
+            'resume_eta' => 'date',
+            'paused_seconds' => 'integer',
+            'resume_reminded_at' => 'datetime',
             'duplicate_linked_at' => 'datetime',
             // D-01: NIK pelapor dienkripsi; pencarian memakai reporter_nik_hash.
             'reporter_nik' => 'encrypted',
@@ -133,8 +144,18 @@ class Ticket extends Model
         });
 
         static::saving(function (Ticket $ticket) {
+            // Tenggat SLA bergeser (mis. dilanjutkan dari Ditunda): peringatan dihitung ulang.
+            if ($ticket->exists && $ticket->isDirty('sla_due_at')) {
+                $ticket->ews_notified_at = null;
+                $ticket->sla_warned_at = null;
+            }
+
             if ($ticket->isDirty('reporter_nik')) {
                 $ticket->reporter_nik_hash = Nik::hash($ticket->reporter_nik);
+                // Rekap Matriks: jenis kelamin dan usia saat melapor, diturunkan dari NIK.
+                $demo = Nik::demographics($ticket->reporter_nik, $ticket->created_at);
+                $ticket->reporter_gender = $demo['jenis_kelamin'] ?? null;
+                $ticket->reporter_age = $demo['usia'] ?? null;
             }
             // Klien/data lama yang hanya mengirim kawasan: provinsi diambil dari kawasan itu.
             if ($ticket->province === null && $ticket->region_id !== null && ! $ticket->is_internal && $ticket->isDirty('region_id')) {
@@ -293,6 +314,15 @@ class Ticket extends Model
         return $this->dispositions()->active()->latest('id')->first();
     }
 
+    /** Disposisi terakhir yang masih menunggu diterima unit (label "Belum diterima N jam"). */
+    public function waitingDisposition(): HasOne
+    {
+        return $this->hasOne(TicketDisposition::class)->ofMany(
+            ['id' => 'max'],
+            fn ($q) => $q->where('status', TicketDisposition::STATUS_WAITING),
+        );
+    }
+
     public function dispositions(): HasMany
     {
         return $this->hasMany(TicketDisposition::class)->latest('id');
@@ -358,8 +388,23 @@ class Ticket extends Model
     {
         return $this->sla_due_at !== null
             && $this->status instanceof TicketStatus
-            && $this->status->isOpen()
+            && $this->status->slaRunning()
             && $this->sla_due_at->isPast();
+    }
+
+    /** Ditunda dan perkiraan tanggal dilanjutkan sudah lewat. */
+    public function isPauseOverdue(): bool
+    {
+        return $this->status === TicketStatus::Ditunda
+            && $this->resume_eta !== null
+            && $this->resume_eta->lt(now('Asia/Jakarta')->startOfDay());
+    }
+
+    public function scopePausedOverdue($query)
+    {
+        return $query->where('status', TicketStatus::Ditunda->value)
+            ->whereNotNull('resume_eta')
+            ->where('resume_eta', '<', now('Asia/Jakarta')->toDateString());
     }
 
     public function scopePublic($query)
@@ -413,7 +458,7 @@ class Ticket extends Model
             };
 
             // Cakupan "unit": hanya tiket yang didisposisikan ke unitnya
-            // (+ sub-unit). Tiket belum didisposisi tetap di antrean pemilah.
+            // (+ sub-unit). Tiket belum didisposisi tetap di antrean petugas layanan.
             $unitIds = FeatureAccess::ticketUnitIds($user);
 
             return $unitIds === null ? $query : $query->whereIn('unit_id', $unitIds);

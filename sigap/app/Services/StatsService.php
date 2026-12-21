@@ -6,6 +6,7 @@ use App\Enums\TicketStatus;
 use App\Models\Category;
 use App\Models\Channel;
 use App\Models\Ticket;
+use App\Support\TicketFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -135,7 +136,7 @@ class StatsService
     {
         return (clone $query)
             ->reorder()
-            ->whereIn('status', [TicketStatus::Baru->value, TicketStatus::Verifikasi->value, TicketStatus::Diproses->value])
+            ->whereIn('status', TicketFilters::slaRunningStatuses())
             ->whereNotNull('sla_due_at')
             ->where('sla_due_at', '<', now())
             ->count();

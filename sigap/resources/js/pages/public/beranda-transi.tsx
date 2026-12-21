@@ -225,8 +225,7 @@ export default function BerandaTransi({
 }) {
     const { t: tr } = useLang();
 
-    const { auth, assistant } = usePage<SharedData>().props;
-    const aiEnabled = Boolean(assistant?.enabled);
+    const { auth } = usePage<SharedData>().props;
     const pageRef = useRef<HTMLDivElement>(null);
     useReveal(pageRef);
 
@@ -251,7 +250,7 @@ export default function BerandaTransi({
                 <TransiHeader loggedIn={Boolean(auth?.user)} isAdmin={Boolean(auth?.user?.is_admin)} onChat={() => goToChat()} />
                 <main id="konten">
                     <FlashNotice wrapperClassName="mx-auto max-w-[1312px] px-4 pt-6 sm:px-6 lg:px-16" />
-                    <Hero aiEnabled={aiEnabled} />
+                    <Hero />
                     <JustType />
                     <Journey />
                     <Program5T />
@@ -270,7 +269,8 @@ export default function BerandaTransi({
 
 /* ------------------------------------------------------------------- hero */
 
-function Hero({ aiEnabled }: { aiEnabled: boolean }) {
+function Hero() {
+    const { whatsapp } = usePage<SharedData>().props;
     const { t: tr } = useLang();
 
     return (
@@ -278,20 +278,6 @@ function Hero({ aiEnabled }: { aiEnabled: boolean }) {
             <HeroMakarti />
             <div className="relative mx-auto max-w-[1312px] px-4 pt-8 pb-6 sm:px-6 sm:pt-12 lg:px-16 xl:flex xl:min-h-[822px] xl:items-center xl:py-24">
                 <div className="flex max-w-[600px] flex-col gap-6 pb-2 lg:gap-7">
-                    <span
-                        className="transi-rise inline-flex min-h-[34px] w-fit items-center gap-2 rounded-full border border-white/[0.18] bg-white/[0.06] px-3.5 py-1.5 text-[13px] text-white sm:text-sm"
-                        style={delay(0.05)}
-                    >
-                        <span className="transi-live-dot h-2 w-2 rounded-full bg-[#4ade80]" aria-hidden="true" />
-                        {aiEnabled ? (
-                            <>
-                                <span className="hidden sm:inline">{tr('Contact Center Kementerian Transmigrasi · Online 24 jam')}</span>
-                                <span className="sm:hidden">{tr('Online 24 jam · Kementerian Transmigrasi')}</span>
-                            </>
-                        ) : (
-                            tr('Contact Center Kementerian Transmigrasi')
-                        )}
-                    </span>
                     <h1
                         className="transi-rise font-heading max-w-[580px] text-[40px] leading-[1.06] font-bold tracking-[-0.02em] text-balance sm:text-5xl lg:text-[58px] lg:leading-[1.1] lg:tracking-[-1.74px]"
                         style={delay(0.15)}
@@ -328,6 +314,21 @@ function Hero({ aiEnabled }: { aiEnabled: boolean }) {
                         >
                             {tr('Isi Formulir Pengaduan')}
                         </Link>
+                        {whatsapp && (
+                            <>
+                                <br />
+                                {tr('Lebih nyaman lewat WhatsApp?')}{' '}
+                                <a
+                                    href={whatsapp.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    data-tour="beranda.whatsapp"
+                                    className="font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
+                                >
+                                    {tr('Chat ke')} {whatsapp.nomor}
+                                </a>
+                            </>
+                        )}
                     </p>
                     <ul className="transi-rise flex flex-col gap-2.5 pt-1 text-[15px] text-[#b8c8d6]" style={delay(0.52)}>
                         {[

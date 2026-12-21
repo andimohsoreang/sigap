@@ -99,6 +99,7 @@ class TicketsController extends Controller
             TicketStatus::from($request->validated('status')),
             Auth::user(),
             $request->validated('note'),
+            ['reason' => $request->validated('pause_reason'), 'eta' => $request->validated('resume_eta')],
         );
 
         $this->audit->safe('ticket.status_changed', $ticket, "Status tiket {$ticket->ticket_no} diubah (API).", [

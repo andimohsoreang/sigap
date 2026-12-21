@@ -4,6 +4,7 @@ namespace App\Modules\Ai\Drivers;
 
 use App\Modules\Ai\LlmClient;
 use App\Modules\Ai\Prompts;
+use App\Modules\Ai\Prompts\RingkasChatPrompt;
 use Illuminate\Support\Str;
 
 /**
@@ -31,6 +32,10 @@ class FakeLlmClient implements LlmClient
         return match (true) {
             str_starts_with($system, Prompts::TASK_ANSWER) => json_encode($this->answer($input)),
             str_starts_with($system, Prompts::TASK_PROPOSE) => json_encode($this->propose($input)),
+            str_starts_with($system, RingkasChatPrompt::TASK_LINE) => json_encode([
+                'ringkasan' => 'Warga menyampaikan: '.Str::limit(collect($input['chat'] ?? [])->firstWhere('dari', 'WARGA')['isi'] ?? '', 200),
+                'lanjutan' => '',
+            ]),
             default => 'OK',
         };
     }

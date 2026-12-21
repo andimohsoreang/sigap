@@ -143,8 +143,8 @@ export interface ChatMessage {
     referensi?: string | null;
     /** Foto/dokumen yang dikirim di chat. */
     lampiran?: ChatAttachment | null;
-    /** Kartu konfirmasi data dari petugas. */
-    konfirmasi?: ChatConfirmation | null;
+    /** Kartu "Isi data pelapor" dari petugas. Link hanya ada selagi berlaku. */
+    formulir?: ReporterFormCard | null;
     /** Tombol buat kata sandi untuk akun yang didaftarkan petugas. */
     aktivasi?: { url: string; berlaku_sampai: string; jenis?: 'aktivasi' | 'pemulihan' } | null;
     nilai?: number | null;
@@ -166,22 +166,10 @@ export interface ChatAttachment {
     url: string;
 }
 
-export interface ChatConfirmation {
-    id: number;
-    pengantar: string;
-    data: { label: string; nilai: string }[];
-    status: 'menunggu' | 'benar' | 'ubah';
-    koreksi: string | null;
-    /** Perbaikan per kolom dari warga (NIK tersamar). */
-    perbaikan?: { label: string; lama: string | null; baru: string }[];
-}
-
-/** Isian "Ubah data": kolomnya sama dengan formulir konfirmasi petugas. */
-export interface ConfirmationFix {
-    nama: string;
-    nik: string;
-    lokasi: string;
-    kategori: string;
+export interface ReporterFormCard {
+    status: 'menunggu' | 'diisi' | 'diganti' | 'dibatalkan' | 'kedaluwarsa';
+    berlaku_sampai: string | null;
+    url?: string;
 }
 
 export interface Identity {
@@ -422,7 +410,7 @@ export function SourceList({ sources, mark = false }: { sources: Source[]; mark?
  * Penanda tur interaktif (atribut data-tour) pada pesan chat. Hanya pesan
  * terakhir tiap jenis yang ditandai, supaya sorotan tur tidak ganda.
  */
-export type ChatTourMark = 'jawaban' | 'tiket' | 'portal' | 'diteruskan' | 'tiket-terbit' | 'aktivasi' | 'kepuasan' | 'konfirmasi';
+export type ChatTourMark = 'jawaban' | 'tiket' | 'portal' | 'diteruskan' | 'tiket-terbit' | 'aktivasi' | 'kepuasan' | 'formulir';
 
 const NO_TOUR_MARKS: readonly ChatTourMark[] = [];
 
@@ -435,7 +423,7 @@ export function chatTourMarks(messages: ChatMessage[]): Map<number, ChatTourMark
         ['tiket-terbit', (m) => m.sender_type === 'system' && m.jenis === 'tiket_terbit'],
         ['aktivasi', (m) => m.sender_type === 'system' && m.jenis === 'aktivasi' && Boolean(m.aktivasi)],
         ['kepuasan', (m) => m.sender_type === 'system' && Boolean(m.kepuasan)],
-        ['konfirmasi', (m) => Boolean(m.konfirmasi)],
+        ['formulir', (m) => Boolean(m.formulir)],
     ];
     const marks = new Map<number, ChatTourMark[]>();
     for (const [mark, test] of tests) {

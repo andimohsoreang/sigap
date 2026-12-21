@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Modules\ContactCenter\ReferenceCode;
 use App\Services\ChatAttachmentService;
 use App\Support\TicketFilters;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,6 +19,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class ChatConversation extends Model
 {
+    public const CHANNEL_WEB = 'web';
+
+    public const CHANNEL_WHATSAPP = 'whatsapp';
+
     use Prunable;
 
     /** Ditangani asisten AI (contact center). */
@@ -42,6 +47,13 @@ class ChatConversation extends Model
     protected $fillable = [
         'user_id',
         'guest_token',
+        'channel',
+        'wa_number',
+        'wa_hash',
+        'kode',
+        'wa_imported_at',
+        'wa_verified_at',
+        'reporter_profile',
         'guest_name',
         'province',
         'location',
@@ -84,11 +96,37 @@ class ChatConversation extends Model
             'contact' => 'encrypted',
             // Kontak untuk "Lanjutkan chat dari HP lain"; tidak dikosongkan saat dibuka lagi.
             'resume_contact' => 'encrypted',
+            // Nomor WhatsApp warga (kanal WhatsApp): data pribadi, terenkripsi.
+            'wa_number' => 'encrypted',
+            'wa_imported_at' => 'datetime',
+            'wa_verified_at' => 'datetime',
+            'reg_expires_at' => 'datetime',
+            'reg_used_at' => 'datetime',
+            // Biodata dari halaman pendaftaran pelapor (memuat NIK): terenkripsi.
+            'reporter_profile' => 'encrypted:array',
             'reopened_at' => 'datetime',
             'waiting_citizen_since' => 'datetime',
             'citizen_nudged_at' => 'datetime',
             'staff_alerted_at' => 'datetime',
+            // Catatan serah terima saat diteruskan ke petugas lain (internal).
+            'handover_at' => 'datetime',
+            'auto_assigned_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Kode rujukan pendek (CC-XXXX) untuk setiap percakapan baru.
+        static::creating(function (ChatConversation $conversation) {
+            if (empty($conversation->kode)) {
+                $conversation->kode = ReferenceCode::generate();
+            }
+        });
+    }
+
+    public function isWhatsApp(): bool
+    {
+        return $this->channel === self::CHANNEL_WHATSAPP;
     }
 
     public function isWithAssistant(): bool
@@ -131,6 +169,18 @@ class ChatConversation extends Model
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
+    /** Petugas yang membuat link pendaftaran pelapor terakhir. */
+    public function registrationCreator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reg_created_by');
+    }
+
+    /** @return HasMany<WhatsAppImport, $this> */
+    public function whatsappImports(): HasMany
+    {
+        return $this->hasMany(WhatsAppImport::class, 'conversation_id')->latest('id');
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -142,6 +192,12 @@ class ChatConversation extends Model
     }
 
     /** Nama penanya untuk ditampilkan ke petugas. */
+    /** Petugas yang meneruskan percakapan ini (catatan serah terima). */
+    public function handoverBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'handover_by');
+    }
+
     public function participantName(): string
     {
         return $this->user?->name ?? $this->guest_name ?? 'Tamu';

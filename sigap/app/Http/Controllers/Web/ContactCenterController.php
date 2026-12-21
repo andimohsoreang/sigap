@@ -10,10 +10,15 @@ use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\Level;
 use App\Modules\ContactCenter\ChatService;
+use App\Modules\ContactCenter\HandoverService;
+use App\Modules\ContactCenter\ReporterRegistration;
+use App\Modules\ContactCenter\StaffPresence;
 use App\Services\AuditService;
 use App\Services\ChatAttachmentService;
 use App\Services\StaffRegistrationService;
 use App\Services\TicketConversationService;
+use App\Support\TicketFilters;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -42,6 +47,7 @@ class ContactCenterController extends Controller
         private readonly AuditService $audit,
         private readonly TicketConversationService $link,
         private readonly StaffRegistrationService $registrations,
+        private readonly HandoverService $handover,
     ) {}
 
     /** POST /admin/chat/{conversation}/ambil — petugas mengambil alih (AI berhenti menjawab). */
@@ -57,6 +63,86 @@ class ContactCenterController extends Controller
         $this->audit->safe('chat.taken', $conversation, "Percakapan #{$conversation->id} diambil {$request->user()->name}.");
 
         return back()->with('success', 'Percakapan Anda tangani.');
+    }
+
+    /** POST /admin/chat/{conversation}/teruskan — serahkan ke petugas lain dengan catatan. */
+    public function transfer(Request $request, ChatConversation $conversation): RedirectResponse
+    {
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+
+        $data = $request->validate([
+            'ke' => ['required', 'integer', Rule::exists('users', 'id')],
+            'catatan' => ['required', 'string', 'max:500'],
+            'dari' => ['nullable', 'integer'],
+        ], ['catatan.required' => 'Tulis catatan singkat supaya rekan tidak perlu bertanya ulang ke warga.'], ['ke' => 'petugas tujuan']);
+
+        $to = User::query()->findOrFail($data['ke']);
+        $this->handover->transfer($conversation, $request->user(), $to, trim($data['catatan']), $data['dari'] ?? null);
+
+        return back()->with('success', "Percakapan diteruskan ke {$to->name}.");
+    }
+
+    /**
+     * POST /admin/kehadiran — detak petugas di panel. Mengembalikan rekan lain
+     * yang sedang membuka percakapan yang sama (penanda tabrakan).
+     */
+    public function presence(Request $request, StaffPresence $presence): JsonResponse
+    {
+        $this->requireFeature(Feature::PesanMasuk, Level::Lihat);
+
+        $data = $request->validate([
+            'percakapan' => ['nullable', 'integer'],
+            'tinggalkan' => ['nullable', 'integer'],
+        ]);
+        if (isset($data['tinggalkan'])) {
+            $presence->leave($request->user(), (int) $data['tinggalkan']);
+        }
+
+        return response()->json(['lain' => $presence->beat($request->user(), isset($data['percakapan']) ? (int) $data['percakapan'] : null)]);
+    }
+
+    /** GET /admin/petugas-layanan — rekan untuk dialog Istirahat (beban kerja + status). */
+    public function staff(Request $request): JsonResponse
+    {
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        $me = $request->user();
+
+        return response()->json([
+            'petugas' => $this->handover->staff()->reject(fn (array $s) => $s['id'] === $me->id)->values(),
+            'dipegang' => ChatConversation::query()->whereNull('closed_at')->where('assigned_to', $me->id)
+                ->where('handled_by', ChatConversation::HANDLED_STAFF)
+                ->whereDoesntHave('ticket', fn ($t) => $t->whereIn('status', TicketFilters::openStatuses()))
+                ->count(),
+        ]);
+    }
+
+    /**
+     * POST /admin/status-layanan — "Sedang Melayani" atau "Istirahat". Saat
+     * istirahat, percakapan yang dipegang dialihkan (lihat HandoverService).
+     */
+    public function serving(Request $request): RedirectResponse
+    {
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+
+        $data = $request->validate([
+            'melayani' => ['required', 'boolean'],
+            'alihkan' => ['nullable', Rule::in(['otomatis', 'pilih', 'antrean'])],
+            'ke' => ['nullable', 'integer', Rule::exists('users', 'id')],
+        ]);
+        $user = $request->user();
+        $serving = (bool) $data['melayani'];
+        $to = isset($data['ke']) ? User::query()->find($data['ke']) : null;
+        $result = $this->handover->setServing($user, $serving, $data['alihkan'] ?? 'otomatis', $to);
+
+        if ($serving) {
+            return back()->with('success', 'Status Anda: Sedang Melayani.');
+        }
+        $parts = array_filter([
+            $result['dialihkan'] ? "{$result['dialihkan']} percakapan dialihkan ke rekan" : null,
+            $result['antrean'] ? "{$result['antrean']} kembali ke antrean" : null,
+        ]);
+
+        return back()->with('success', 'Status Anda: Istirahat.'.($parts ? ' '.ucfirst(implode(', ', $parts)).'.' : ''));
     }
 
     /** POST /admin/chat/{conversation}/tutup — tutup dengan hasil. */
@@ -297,39 +383,19 @@ class ContactCenterController extends Controller
     }
 
     /**
-     * POST /admin/chat/{conversation}/konfirmasi-data — kirim kartu
-     * konfirmasi data ke chat warga ("Data sudah benar" / "Ubah data").
-     * NIK hanya tampil tersamar.
+     * POST /admin/chat/{conversation}/data-pelapor — kirim kartu "Isi data
+     * pelapor" ke chat web warga. Warga mengisi nama, NIK, dan alamatnya
+     * sendiri di halaman data pelapor; WhatsApp memakai link pendaftaran.
      */
-    public function requestConfirmation(Request $request, ChatConversation $conversation): RedirectResponse
+    public function requestReporterData(Request $request, ChatConversation $conversation, ReporterRegistration $registration): RedirectResponse
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
-
-        $request->merge(['nik' => preg_replace('/\D/', '', (string) $request->input('nik')) ?: null]);
-        $data = $request->validate([
-            'nama' => ['required', 'string', 'max:150'],
-            'nik' => ['nullable', 'digits:16'],
-            'lokasi' => ['nullable', 'string', 'max:200'],
-            'kategori' => ['nullable', 'string', 'max:100'],
-            'pengantar' => ['nullable', 'string', 'max:300'],
-        ], [
-            'nama.required' => 'Nama wajib diisi.',
-            'nik.digits' => 'NIK harus 16 digit angka.',
-        ]);
-
-        $rows = array_values(array_filter([
-            ['label' => 'Nama', 'nilai' => trim($data['nama'])],
-            ! empty($data['nik']) ? ['label' => 'NIK', 'nilai' => ChatService::maskNik($data['nik'])] : null,
-            ! empty($data['lokasi']) ? ['label' => 'Lokasi', 'nilai' => trim($data['lokasi'])] : null,
-            ! empty($data['kategori']) ? ['label' => 'Kategori', 'nilai' => trim($data['kategori'])] : null,
-        ]));
-
+        abort_if($conversation->isWhatsApp(), 422, 'Percakapan WhatsApp memakai link pendaftaran.');
         $user = $request->user();
-        $intro = trim((string) ($data['pengantar'] ?? '')) ?: 'Mohon konfirmasi data berikut agar laporan Anda bisa kami teruskan:';
 
         // Sama seperti membalas: percakapan tertutup ditolak, dan mengirim
         // kartu ke percakapan AI / tanpa penanggung jawab berarti mengambil alih.
-        $tookOver = $this->chat->locked($conversation, function (ChatConversation $c) use ($rows, $intro, $user): ?bool {
+        $tookOver = $this->chat->locked($conversation, function (ChatConversation $c) use ($user, $registration): ?bool {
             if ($c->isClosed()) {
                 return null;
             }
@@ -337,7 +403,7 @@ class ContactCenterController extends Controller
             if ($take) {
                 $this->chat->takeOver($c, $user->id);
             }
-            $this->chat->requestConfirmation($c, $rows, $intro, $user->id);
+            $registration->sendToChat($c, $user);
 
             return $take;
         });
@@ -345,11 +411,10 @@ class ContactCenterController extends Controller
             return back()->with('error', self::alreadyClosed($conversation));
         }
         if ($tookOver) {
-            $this->audit->safe('chat.taken', $conversation, "Percakapan #{$conversation->id} diambil {$user->name} dengan mengirim kartu konfirmasi data.");
+            $this->audit->safe('chat.taken', $conversation, "Percakapan #{$conversation->id} diambil {$user->name} dengan mengirim formulir data pelapor.");
         }
-        $this->audit->safe('chat.data_confirmation_requested', $conversation, "Kartu konfirmasi data dikirim ke percakapan #{$conversation->id}.");
 
-        return back()->with('success', 'Kartu konfirmasi data dikirim ke chat warga.');
+        return back()->with('success', 'Formulir data pelapor dikirim ke chat warga.');
     }
 
     /** GET /admin/chat/lampiran/{message} — petugas melihat lampiran chat. */

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Events\ChatTyping;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StartChatRequest;
 use App\Models\ChatConversation;
@@ -114,6 +115,23 @@ class ChatController extends Controller
     }
 
     /** POST /chat/pesan — kirim pesan. */
+    /**
+     * POST /chat/mengetik — tanda warga sedang mengetik untuk petugas.
+     *
+     * Tidak membuat percakapan baru dan tidak menyimpan apa pun. Bila siaran
+     * gagal (Reverb mati), diam saja: fitur ini hanya pelengkap.
+     */
+    public function typing(Request $request): Response
+    {
+        $conversation = $this->current($request, createForUser: false);
+
+        if ($conversation && ! $conversation->isClosed()) {
+            rescue(fn () => ChatTyping::dispatch($conversation->id), report: false);
+        }
+
+        return response()->noContent();
+    }
+
     public function store(Request $request): JsonResponse
     {
         $request->merge(['body' => trim((string) $request->input('body'))]);
@@ -309,41 +327,6 @@ class ChatController extends Controller
         abort_unless($conversation && $message->conversation_id === $conversation->id, 404);
 
         return self::serveAttachment($message, $files);
-    }
-
-    /** POST /chat/konfirmasi/{message} — jawab kartu konfirmasi data dari petugas. */
-    public function answerConfirmation(Request $request, ChatMessage $message): JsonResponse
-    {
-        $request->merge(['perbaikan' => array_merge((array) $request->input('perbaikan', []), [
-            'nik' => preg_replace('/\D/', '', (string) data_get($request->input('perbaikan'), 'nik')) ?: null,
-        ])]);
-        $data = $request->validate([
-            'jawaban' => ['required', 'in:benar,ubah'],
-            'koreksi' => ['nullable', 'string', 'max:500'],
-            'perbaikan' => ['nullable', 'array'],
-            'perbaikan.nama' => ['nullable', 'string', 'max:150'],
-            'perbaikan.nik' => ['nullable', 'digits:16'],
-            'perbaikan.lokasi' => ['nullable', 'string', 'max:200'],
-            'perbaikan.kategori' => ['nullable', 'string', 'max:100'],
-        ], [
-            'perbaikan.nik.digits' => 'NIK harus 16 digit angka.',
-        ]);
-
-        $conversation = $this->current($request, createForUser: false);
-        abort_unless($conversation && $message->conversation_id === $conversation->id && $message->kind() === 'konfirmasi_data', 404);
-
-        if (($message->meta['status'] ?? 'menunggu') !== 'menunggu') {
-            return response()->json(['message' => 'Kartu ini sudah dijawab.'], 422);
-        }
-
-        $this->assistant->reopenIfClosed($conversation);
-        $reply = $this->chat->answerConfirmation($conversation, $message, $data['jawaban'], $data['koreksi'] ?? null, $request->user() ? 'user' : 'guest', $request->user()?->id, $data['perbaikan'] ?? []);
-
-        return response()->json([
-            'kartu' => ChatService::present($message->refresh()),
-            'message' => ChatService::present($reply),
-            'panel' => $this->chat->participantPanel($conversation->refresh()),
-        ]);
     }
 
     /**

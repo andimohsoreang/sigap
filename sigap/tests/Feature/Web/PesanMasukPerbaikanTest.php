@@ -58,11 +58,11 @@ class PesanMasukPerbaikanTest extends TestCase
         $this->assertNotNull($conversation->fresh()->closed_at);
     }
 
-    public function test_data_confirmation_card_is_refused_on_a_closed_conversation(): void
+    public function test_reporter_form_is_refused_on_a_closed_conversation(): void
     {
         $conversation = $this->conversation(['outcome' => 'terjawab_petugas', 'closed_at' => now()]);
 
-        $this->actingAs($this->admin)->post("/admin/chat/{$conversation->id}/konfirmasi-data", ['nama' => 'Siti Aminah'])
+        $this->actingAs($this->admin)->post("/admin/chat/{$conversation->id}/data-pelapor")
             ->assertSessionHas('error');
 
         $this->assertSame(0, ChatMessage::query()->where('conversation_id', $conversation->id)->count());
@@ -195,22 +195,24 @@ class PesanMasukPerbaikanTest extends TestCase
         $this->assertStringContainsString('Andi Petugas dengan membalas', $log->description);
     }
 
-    public function test_replying_to_someone_elses_conversation_is_not_logged_as_take_over(): void
+    public function test_replying_to_someone_elses_conversation_is_refused_and_not_logged_as_take_over(): void
     {
         $other = User::factory()->admin(UserRole::AdminKawasan)->create();
         $conversation = $this->conversation(['assigned_to' => $other->id]);
 
-        $this->actingAs($this->admin)->post("/admin/chat/{$conversation->id}/balas", ['body' => 'Saya bantu jawab.'])->assertSessionHas('success');
+        // Kunci balasan: rekan harus ambil alih dulu.
+        $this->actingAs($this->admin)->post("/admin/chat/{$conversation->id}/balas", ['body' => 'Saya bantu jawab.'])->assertSessionHas('error');
+        $this->assertDatabaseMissing('chat_messages', ['conversation_id' => $conversation->id, 'body' => 'Saya bantu jawab.']);
 
         $this->assertSame($other->id, $conversation->fresh()->assigned_to);
         $this->assertSame(0, ActivityLog::query()->where('action', 'chat.taken')->count());
     }
 
-    public function test_confirmation_card_take_over_is_logged(): void
+    public function test_reporter_form_take_over_is_logged(): void
     {
         $conversation = $this->conversation(['handled_by' => 'ai', 'handoff_at' => null]);
 
-        $this->actingAs($this->admin)->post("/admin/chat/{$conversation->id}/konfirmasi-data", ['nama' => 'Siti Aminah'])->assertSessionHas('success');
+        $this->actingAs($this->admin)->post("/admin/chat/{$conversation->id}/data-pelapor")->assertSessionHas('success');
 
         $this->assertSame($this->admin->id, $conversation->fresh()->assigned_to);
         $this->assertSame(1, ActivityLog::query()->where('action', 'chat.taken')->count());

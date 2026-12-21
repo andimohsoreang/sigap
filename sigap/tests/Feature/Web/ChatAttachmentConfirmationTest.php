@@ -5,6 +5,7 @@ namespace Tests\Feature\Web;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Modules\ContactCenter\ReporterRegistration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -118,99 +119,107 @@ class ChatAttachmentConfirmationTest extends TestCase
             ->assertJsonPath('balasan.0.jenis', 'lampiran_ai');
     }
 
-    public function test_staff_confirmation_card_flow_marks_data_verified(): void
+    /** Isi formulir lewat link dari kartu terakhir di chat. */
+    private function formUrl(): string
     {
-        $conversation = $this->startGuest();
-        $admin = User::factory()->admin()->create();
+        $card = collect($this->getJson('/chat/pesan')->assertOk()->json('messages'))->last(fn ($m) => ($m['jenis'] ?? null) === 'data_pelapor');
 
-        $this->actingAs($admin)->post("/admin/chat/{$conversation->id}/konfirmasi-data", [
-            'nama' => 'Ahmad Sujarwo',
-            'nik' => '7324010101900012',
-            'lokasi' => 'UPT Mahalona SP2, Luwu Timur',
-            'kategori' => 'Pertanahan · Sertifikat',
-        ])->assertSessionHas('success');
-        auth()->logout();
-
-        $card = ChatMessage::query()->where('meta->kind', 'konfirmasi_data')->firstOrFail();
-        $this->assertStringNotContainsString('7324010101900012', json_encode($card->meta).$card->body);
-        $this->assertSame('7324 •••• •••• 0012', collect($card->meta['data'])->firstWhere('label', 'NIK')['nilai']);
-
-        $state = $this->getJson('/chat/pesan')->assertOk();
-        $this->assertSame('menunggu', collect($state->json('messages'))->firstWhere('id', $card->id)['konfirmasi']['status']);
-        $state->assertJsonPath('panel.konfirmasi', 'menunggu');
-
-        $this->postJson("/chat/konfirmasi/{$card->id}", ['jawaban' => 'benar'])
-            ->assertOk()
-            ->assertJsonPath('kartu.konfirmasi.status', 'benar')
-            ->assertJsonPath('message.body', 'Data sudah benar.')
-            ->assertJsonPath('panel.konfirmasi', 'benar');
-        $this->assertNotNull($conversation->fresh()->data_verified_at);
-
-        $this->postJson("/chat/konfirmasi/{$card->id}", ['jawaban' => 'ubah'])->assertStatus(422);
+        return (string) parse_url($card['formulir']['url'], PHP_URL_PATH);
     }
 
-    public function test_guest_can_request_correction(): void
+    /** @return array<string, mixed> */
+    private function biodata(array $extra = []): array
+    {
+        return $extra + [
+            'nama' => 'Ahmad Sujarwo', 'nik' => '7324 0101 0190 0012', 'telepon' => '0812 3456 7890',
+            'provinsi' => 'Sulawesi Selatan', 'kabupaten' => 'Luwu Timur', 'kecamatan' => 'Mangkutana',
+            'hubungan' => 'transmigran', 'kawasan' => 'UPT Mahalona SP2', 'setuju' => true,
+        ];
+    }
+
+    public function test_staff_sends_reporter_form_and_guest_fills_it(): void
     {
         $conversation = $this->startGuest();
         $admin = User::factory()->admin()->create();
-        $this->actingAs($admin)->post("/admin/chat/{$conversation->id}/konfirmasi-data", ['nama' => 'Ahmad', 'lokasi' => 'SP2']);
-        auth()->logout();
-        $card = ChatMessage::query()->where('meta->kind', 'konfirmasi_data')->firstOrFail();
 
-        $this->postJson("/chat/konfirmasi/{$card->id}", ['jawaban' => 'ubah', 'koreksi' => 'Lokasi yang benar SP3'])
-            ->assertOk()
-            ->assertJsonPath('kartu.konfirmasi.status', 'ubah')
-            ->assertJsonPath('message.body', 'Data perlu diubah: Lokasi yang benar SP3');
+        $this->actingAs($admin)->post("/admin/chat/{$conversation->id}/data-pelapor")->assertSessionHas('success');
+        $this->assertSame($admin->id, $conversation->fresh()->assigned_to);
+        auth()->logout();
+
+        $state = $this->getJson('/chat/pesan')->assertOk()->assertJsonPath('panel.data_pelapor', 'menunggu');
+        $card = collect($state->json('messages'))->last();
+        $this->assertSame('menunggu', $card['formulir']['status']);
+
+        $url = $this->formUrl();
+        $this->get($url)->assertOk()->assertInertia(fn ($p) => $p->component('public/pendaftaran')
+            ->where('kanal', 'web')->where('status', 'aktif')->where('awal.nama', 'Siti Aminah')->where('konfirmasi', null));
+
+        $this->post($url, $this->biodata())->assertOk()->assertInertia(fn ($p) => $p->where('status', 'dipakai')->where('kanal', 'web'));
+
+        $conversation->refresh();
+        $this->assertNotNull($conversation->data_verified_at);
+        $this->assertSame('7324010101900012', $conversation->reporter_profile['nik']);
+        $this->getJson('/chat/pesan')
+            ->assertJsonPath('panel.data_pelapor', 'diisi')
+            ->assertJsonFragment(['body' => 'Data pelapor sudah diisi. Terima kasih, petugas akan melanjutkan laporan Anda.']);
+        $this->assertSame('diisi', ChatMessage::query()->where('meta->kind', 'data_pelapor')->firstOrFail()->meta['status']);
+
+        // Petugas melihat NIK tersamar; link tidak ikut ke panel petugas.
+        $this->actingAs($admin);
+        $panel = app(ReporterRegistration::class)->summary($conversation);
+        $this->assertSame('7324••••••••0012', $panel['data_pelapor']['nik']);
+        $this->assertSame('0812 3456 7890', $panel['data_pelapor']['telepon']);
+        $this->assertStringNotContainsString('/data-pelapor/', json_encode(ReporterRegistration::card(ChatMessage::query()->where('meta->kind', 'data_pelapor')->firstOrFail(), withLink: false)));
+
+        // Link sekali pakai.
+        auth()->logout();
+        $this->post($url, $this->biodata())->assertRedirect($url);
+    }
+
+    public function test_new_form_replaces_the_old_one(): void
+    {
+        $conversation = $this->startGuest();
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->post("/admin/chat/{$conversation->id}/data-pelapor");
+        auth()->logout();
+        $old = $this->formUrl();
+
+        $this->actingAs($admin)->post("/admin/chat/{$conversation->id}/data-pelapor");
+        auth()->logout();
+
+        $this->get($old)->assertInertia(fn ($p) => $p->where('status', 'tidak_dikenal'));
+        $statuses = ChatMessage::query()->where('meta->kind', 'data_pelapor')->orderBy('id')->get()->map(fn ($m) => $m->meta['status'])->all();
+        $this->assertSame(['diganti', 'menunggu'], $statuses);
+    }
+
+    public function test_reporter_form_rejects_invalid_nik_and_phone(): void
+    {
+        $conversation = $this->startGuest();
+        $this->actingAs(User::factory()->admin()->create())->post("/admin/chat/{$conversation->id}/data-pelapor");
+        auth()->logout();
+
+        $this->post($this->formUrl(), $this->biodata(['nik' => '1234', 'telepon' => 'abc']))
+            ->assertSessionHasErrors(['nik', 'telepon']);
         $this->assertNull($conversation->fresh()->data_verified_at);
     }
 
-    public function test_guest_can_correct_card_per_field_like_staff_form(): void
+    public function test_other_guest_does_not_get_the_form_link(): void
     {
         $conversation = $this->startGuest();
-        $admin = User::factory()->admin()->create();
-        $this->actingAs($admin)->post("/admin/chat/{$conversation->id}/konfirmasi-data", ['nama' => 'Ahmad', 'lokasi' => 'SP2', 'nik' => '7324010101900012']);
+        $this->actingAs(User::factory()->admin()->create())->post("/admin/chat/{$conversation->id}/data-pelapor");
         auth()->logout();
-        $card = ChatMessage::query()->where('meta->kind', 'konfirmasi_data')->firstOrFail();
-
-        $res = $this->postJson("/chat/konfirmasi/{$card->id}", [
-            'jawaban' => 'ubah',
-            'koreksi' => 'Rumah di blok C',
-            'perbaikan' => ['nama' => 'Ahmad', 'nik' => '7324 0101 0190 0099', 'lokasi' => 'SP3', 'kategori' => 'Pertanahan'],
-        ])->assertOk()->assertJsonPath('kartu.konfirmasi.status', 'ubah');
-
-        $this->assertSame([
-            ['label' => 'NIK', 'lama' => '7324 •••• •••• 0012', 'baru' => '7324 •••• •••• 0099'],
-            ['label' => 'Lokasi', 'lama' => 'SP2', 'baru' => 'SP3'],
-            ['label' => 'Kategori', 'lama' => null, 'baru' => 'Pertanahan'],
-        ], $res->json('kartu.konfirmasi.perbaikan'));
-        $this->assertSame("Data perlu diubah:\nNIK: 7324 •••• •••• 0099\nLokasi: SP3\nKategori: Pertanahan\nCatatan: Rumah di blok C", $res->json('message.body'));
-        $card->refresh();
-        $this->assertStringNotContainsString('7324010101900099', json_encode($card->meta).ChatMessage::query()->latest('id')->value('body'));
-    }
-
-    public function test_correction_rejects_invalid_nik(): void
-    {
-        $conversation = $this->startGuest();
-        $this->actingAs(User::factory()->admin()->create())->post("/admin/chat/{$conversation->id}/konfirmasi-data", ['nama' => 'Ahmad']);
-        auth()->logout();
-        $card = ChatMessage::query()->where('meta->kind', 'konfirmasi_data')->firstOrFail();
-
-        $this->postJson("/chat/konfirmasi/{$card->id}", ['jawaban' => 'ubah', 'perbaikan' => ['nik' => '1234']])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['perbaikan.nik' => 'NIK harus 16 digit angka.']);
-        $this->assertSame('menunggu', $card->fresh()->meta['status']);
-    }
-
-    public function test_other_guest_cannot_answer_card(): void
-    {
-        $conversation = $this->startGuest();
-        $this->actingAs(User::factory()->admin()->create())->post("/admin/chat/{$conversation->id}/konfirmasi-data", ['nama' => 'Ahmad']);
-        auth()->logout();
-        $card = ChatMessage::query()->where('meta->kind', 'konfirmasi_data')->firstOrFail();
 
         $this->flushSession();
         $this->startGuest('Penyusup');
-        $this->postJson("/chat/konfirmasi/{$card->id}", ['jawaban' => 'benar'])->assertNotFound();
+        $this->assertStringNotContainsString('/data-pelapor/', $this->getJson('/chat/pesan')->getContent());
+    }
+
+    public function test_whatsapp_conversation_uses_registration_link_instead(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $conversation = ChatConversation::create(['channel' => 'whatsapp', 'wa_number' => '6281234567890', 'guest_name' => 'Bu Rina', 'handled_by' => ChatConversation::HANDLED_STAFF, 'assigned_to' => $admin->id]);
+
+        $this->actingAs($admin)->post("/admin/chat/{$conversation->id}/data-pelapor")->assertStatus(422);
     }
 
     public function test_pruning_guest_conversation_deletes_its_files(): void

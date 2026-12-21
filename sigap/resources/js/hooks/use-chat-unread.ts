@@ -1,8 +1,9 @@
 import { allows } from '@/lib/fitur';
+import { peringatkan } from '@/lib/peringatan';
 import { type SharedData } from '@/types';
 import { usePage } from '@inertiajs/react';
 import { echo, echoIsConfigured } from '@laravel/echo-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const POLL_MS = 30000;
 
@@ -27,6 +28,22 @@ export function useChatUnread(): number {
     useEffect(() => {
         setCount(chat_unread ?? 0);
     }, [chat_unread]);
+
+    // Pesan warga baru (jumlah belum dibaca naik): bunyi + pemberitahuan browser.
+    const sebelumnya = useRef<number | null>(null);
+    useEffect(() => {
+        const lalu = sebelumnya.current;
+        sebelumnya.current = count;
+        if (!isAdmin || lalu === null || count <= lalu) return;
+        const baru = count - lalu;
+        peringatkan({
+            jenis: 'chat',
+            judul: baru === 1 ? 'Pesan baru dari warga' : `${baru} pesan baru dari warga`,
+            isi: `Ada ${count} pesan belum dibaca di Pesan Masuk.`,
+            url: '/admin/chat',
+            kunci: `chat-${count}`,
+        });
+    }, [count, isAdmin]);
 
     useEffect(() => {
         if (!isAdmin) return;

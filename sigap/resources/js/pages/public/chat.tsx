@@ -7,12 +7,12 @@ import {
     ArrowLeft,
     ArrowUpRight,
     BookOpen,
-    Bot,
     Briefcase,
     Camera,
     Check,
     CheckCheck,
     ChevronRight,
+    ClipboardCheck,
     ClipboardList,
     Clock3,
     Copy,
@@ -33,7 +33,6 @@ import {
     ShieldAlert,
     ShieldCheck,
     Ticket,
-    Timer,
     UserPlus,
     X,
     type LucideIcon,
@@ -58,12 +57,11 @@ import {
     useWaitLabel,
     type Assistant,
     type ChatAttachment,
-    type ChatConfirmation,
     type ChatMessage,
     type ChatState,
     type ChatTourMark,
-    type ConfirmationFix,
     type Identity,
+    type ReporterFormCard,
 } from '@/components/sigap/live-chat-widget';
 import { RecaptchaNotice } from '@/components/sigap/recaptcha-notice';
 import TransiHeader from '@/components/sigap/transi-header';
@@ -109,7 +107,7 @@ interface Panel {
     dimulai_at: string | null;
     diteruskan_at: string | null;
     data_diverifikasi_at: string | null;
-    konfirmasi: 'menunggu' | 'benar' | 'ubah' | null;
+    data_pelapor: 'menunggu' | 'diisi' | null;
     ditutup: boolean;
     petugas: { nama: string; unit: string } | null;
     kontak: string | null;
@@ -198,6 +196,15 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
 
     const threadRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
+    // Tanda "sedang mengetik" untuk petugas: paling sering tiap 3 detik, tanpa isi teks.
+    const typingSentAt = useRef(0);
+    const notifyTyping = (text: string) => {
+        if (!conversationId || text.trim() === '') return;
+        const now = Date.now();
+        if (now - typingSentAt.current < 3000) return;
+        typingSentAt.current = now;
+        void postJson('/chat/mengetik', {}).catch(() => undefined);
+    };
     const pendingSent = useRef(false);
 
     const withAi = Boolean(assistant?.aktif && assistant.mode === 'ai');
@@ -296,6 +303,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                     setMessages((prev) => merge(prev, [data.message, ...(data.balasan ?? [])]));
                     if (data.conversation_id) setConversationId(data.conversation_id);
                     if (data.asisten) setAssistant(data.asisten);
+                    typingSentAt.current = 0;
                     void load();
                     return true;
                 }
@@ -449,27 +457,6 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
         } finally {
             setSending(false);
         }
-    };
-
-    const answerCard = async (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string, perbaikan?: ConfirmationFix): Promise<boolean> => {
-        try {
-            const res = await postJson(`/chat/konfirmasi/${card.id}`, { jawaban, koreksi: koreksi ?? null, perbaikan: perbaikan ?? null });
-            const data = (await res.json().catch(() => ({}))) as {
-                kartu?: ChatMessage;
-                message?: ChatMessage;
-                panel?: Panel;
-                errors?: Record<string, string[]>;
-            };
-            if (res.ok && data.kartu && data.message) {
-                setMessages((prev) => merge(prev, [data.kartu!, data.message!]));
-                if (data.panel) setPanel(data.panel);
-                return true;
-            }
-            setError(Object.values(data.errors ?? {})[0]?.[0] ?? 'Jawaban belum tersimpan. Coba lagi.');
-        } catch {
-            setError('Tidak ada koneksi. Coba lagi.');
-        }
-        return false;
     };
 
     const submitReferralForm = async (card: ChatMessage, jawaban: string[]): Promise<string | null> => {
@@ -732,7 +719,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                             </div>
                         </MobileTopBar>
 
-                        {(panel?.tiket || panel?.referensi || panel?.konfirmasi || panel?.petugas) && (
+                        {(panel?.tiket || panel?.referensi || panel?.data_pelapor || panel?.petugas) && (
                             <TicketStrip panel={panel} onDetail={() => setSheetOpen(true)} />
                         )}
 
@@ -808,7 +795,6 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                         onRate={rate}
                                         onSatisfy={(m, nilai) => void satisfy(m, nilai)}
                                         onStaff={() => void requestStaff()}
-                                        onAnswer={answerCard}
                                         onReferralForm={submitReferralForm}
                                     />
 
@@ -1076,7 +1062,10 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
                                     id="pesan-chat"
                                     ref={inputRef}
                                     value={input}
-                                    onChange={(e) => setInput(e.target.value)}
+                                    onChange={(e) => {
+                                        setInput(e.target.value);
+                                        notifyTyping(e.target.value);
+                                    }}
                                     autoComplete="off"
                                     disabled={needsIdentity}
                                     maxLength={2000}
@@ -1174,6 +1163,7 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
 /* ------------------------------------------------------------- left panel */
 
 function LeftPanel({ layanan, topics, onTopic }: { layanan: Layanan; topics: typeof TOPICS; onTopic: (q: string) => void }) {
+    const { whatsapp } = usePage<SharedData>().props;
     return (
         <aside
             className="hidden min-h-0 flex-col gap-7 overflow-y-auto px-6 py-7 text-white lg:flex"
@@ -1207,20 +1197,44 @@ function LeftPanel({ layanan, topics, onTopic }: { layanan: Layanan; topics: typ
                     TARA Agent AI. Menjawab dari sumber resmi Kementerian Transmigrasi, lalu meneruskan ke petugas bila perlu tindakan.
                 </p>
             </div>
-            <div data-tour="chat.status-layanan" className="flex flex-col gap-3">
-                <p className="text-[11px] font-semibold tracking-[0.12em] text-[#8fa9bf] uppercase">Status layanan</p>
-                {layanan.ai_aktif && <StatusRow icon={Bot} label="TARA" value="Online 24 jam" dot="bg-[#4ade80]" />}
-                <StatusRow
-                    icon={Headset}
-                    label="Petugas"
-                    value={layanan.petugas_tersedia ? `Aktif · s.d. ${layanan.tutup_pukul} WIB` : 'Di luar jam layanan'}
-                    dot={layanan.petugas_tersedia ? 'bg-[#4ade80]' : 'bg-[#f0b100]'}
-                />
-                {layanan.median_menit !== null && (
-                    <StatusRow icon={Timer} label="Rata-rata respons" value={`± ${Math.max(1, layanan.median_menit)} menit`} />
+            <section data-tour="chat.status-layanan" aria-labelledby="jam-layanan" className="flex flex-col">
+                <h2 id="jam-layanan" className="mb-1 text-[13px] font-semibold text-white">
+                    Jam layanan
+                </h2>
+                <dl className="text-[13px]">
+                    {layanan.ai_aktif && <JamRow label="TARA" value="Setiap saat" />}
+                    <JamRow
+                        label="Petugas"
+                        value={layanan.jam_label.split(', ').map((part) => (
+                            <span key={part} className="block whitespace-nowrap">
+                                {part}
+                            </span>
+                        ))}
+                    />
+                    {layanan.median_menit !== null && (
+                        <JamRow label="Rata-rata balasan petugas" value={`± ${Math.max(1, layanan.median_menit)} menit`} />
+                    )}
+                </dl>
+                <p className="mt-2.5 text-[13px] leading-relaxed text-[#bcd0e0]">
+                    {layanan.petugas_tersedia
+                        ? `Petugas sedang bertugas sampai pukul ${layanan.tutup_pukul} WIB.`
+                        : 'Saat ini di luar jam petugas. Pesan Anda tetap dicatat dan dibalas pada hari kerja berikutnya.'}
+                </p>
+                {whatsapp && (
+                    <p className="mt-2 text-[13px] leading-relaxed text-[#bcd0e0]">
+                        Lebih nyaman lewat WhatsApp?{' '}
+                        <a
+                            href={whatsapp.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
+                        >
+                            Chat ke {whatsapp.nomor}
+                        </a>
+                        <span className="block text-xs text-[#8fa9bf]">Dibalas petugas pada jam layanan.</span>
+                    </p>
                 )}
-                {!layanan.petugas_tersedia && <p className="text-xs text-[#8fa9bf]">Jam petugas: {layanan.jam_label}</p>}
-            </div>
+            </section>
             <div data-tour="chat.topik" className="flex flex-col gap-2.5">
                 <p className="text-[11px] font-semibold tracking-[0.12em] text-[#8fa9bf] uppercase">Mulai topik baru</p>
                 {topics.map((t) => (
@@ -1244,15 +1258,11 @@ function LeftPanel({ layanan, topics, onTopic }: { layanan: Layanan; topics: typ
     );
 }
 
-function StatusRow({ icon: Icon, label, value, dot }: { icon: LucideIcon; label: string; value: string; dot?: string }) {
+function JamRow({ label, value }: { label: string; value: ReactNode }) {
     return (
-        <div className="flex items-center gap-2.5 text-[13px]">
-            <Icon className="h-4 w-4 text-[#8fa9bf]" aria-hidden="true" />
-            <span className="flex-1 text-[#e6eef5]">{label}</span>
-            <span className="flex items-center gap-1.5 text-xs font-medium text-white">
-                {dot && <span className={cn('h-2 w-2 rounded-full', dot)} aria-hidden="true" />}
-                {value}
-            </span>
+        <div className="flex items-baseline justify-between gap-4 border-t border-white/10 py-2.5">
+            <dt className="text-[#bcd0e0]">{label}</dt>
+            <dd className="text-right font-medium text-white">{value}</dd>
         </div>
     );
 }
@@ -1376,7 +1386,7 @@ function TicketPanel({ panel, aiAktif }: { panel: Panel | null; aiAktif: boolean
     const [copied, setCopied] = useState(false);
     const t = panel?.tiket ?? null;
 
-    if (!panel || (!t && !panel.referensi && !panel.konfirmasi && !panel.petugas)) {
+    if (!panel || (!t && !panel.referensi && !panel.data_pelapor && !panel.petugas)) {
         return (
             <div className="flex flex-col gap-4">
                 <p className="text-[11px] font-semibold tracking-[0.12em] text-[var(--tcd-text-3,#6d7681)] uppercase">Tiket dari percakapan ini</p>
@@ -1395,18 +1405,13 @@ function TicketPanel({ panel, aiAktif }: { panel: Panel | null; aiAktif: boolean
     const rejected = t?.status === 'ditolak';
     const steps: { label: string; at: string | null; done: boolean; sub?: string | null; danger?: boolean }[] = [
         { label: aiAktif ? 'Laporan diterima TARA' : 'Laporan diterima', at: panel.dimulai_at, done: true },
-        ...(panel.konfirmasi
+        ...(panel.data_pelapor
             ? [
                   {
-                      label: 'Data diverifikasi',
+                      label: 'Data pelapor diisi',
                       at: panel.data_diverifikasi_at,
-                      done: Boolean(panel.data_diverifikasi_at),
-                      sub:
-                          panel.konfirmasi === 'menunggu'
-                              ? 'Menunggu konfirmasi Anda'
-                              : panel.konfirmasi === 'ubah'
-                                ? 'Data sedang diperbaiki'
-                                : null,
+                      done: panel.data_pelapor === 'diisi',
+                      sub: panel.data_pelapor === 'menunggu' ? 'Isi formulir dari petugas di chat' : null,
                   },
               ]
             : []),
@@ -1597,7 +1602,6 @@ function MessageList({
     onRate,
     onSatisfy,
     onStaff,
-    onAnswer,
     onReferralForm,
 }: {
     messages: ChatMessage[];
@@ -1606,7 +1610,6 @@ function MessageList({
     onRate: (m: ChatMessage, helpful: boolean) => void;
     onSatisfy: (m: ChatMessage, nilai: number) => void;
     onStaff: () => void;
-    onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string, perbaikan?: ConfirmationFix) => Promise<boolean>;
     onReferralForm: (m: ChatMessage, answers: string[]) => Promise<string | null>;
 }) {
     // "Tanyakan ke petugas" hanya di jawaban "belum tahu/kurang jelas" yang terakhir.
@@ -1650,7 +1653,6 @@ function MessageList({
                         onRate={onRate}
                         onSatisfy={onSatisfy}
                         onStaff={onStaff}
-                        onAnswer={onAnswer}
                         onReferralForm={onReferralForm}
                     />
                 ),
@@ -1666,7 +1668,6 @@ function MessageRow({
     onRate,
     onSatisfy,
     onStaff,
-    onAnswer,
     onReferralForm,
 }: {
     m: ChatMessage;
@@ -1676,7 +1677,6 @@ function MessageRow({
     onRate: (m: ChatMessage, helpful: boolean) => void;
     onSatisfy: (m: ChatMessage, nilai: number) => void;
     onStaff: () => void;
-    onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string, perbaikan?: ConfirmationFix) => Promise<boolean>;
 }) {
     if (m.sender_type === 'system') {
         return (
@@ -1733,8 +1733,8 @@ function MessageRow({
                     data-tour={marks.includes('jawaban') ? 'chat.jawaban' : undefined}
                     className="rounded-2xl rounded-tl-[4px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] px-3.5 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[var(--tcd-text,#1f2d3a)]"
                 >
-                    {m.konfirmasi ? (
-                        <ConfirmationCard card={m.konfirmasi} onAnswer={onAnswer} mark={marks.includes('konfirmasi')} />
+                    {m.formulir ? (
+                        <ReporterForm body={m.body} card={m.formulir} mark={marks.includes('formulir')} />
                     ) : (
                         !(m.lampiran && m.body.startsWith('📎')) && (fromStaff ? m.body : <AnswerBody text={m.body} />)
                     )}
@@ -1786,197 +1786,38 @@ function AttachmentView({ a, mine = false }: { a: ChatAttachment; mine?: boolean
     );
 }
 
-const FIX_FIELDS: { key: keyof ConfirmationFix; label: string; placeholder: string }[] = [
-    { key: 'nama', label: 'Nama', placeholder: 'Nama lengkap' },
-    { key: 'nik', label: 'NIK', placeholder: '16 digit' },
-    { key: 'lokasi', label: 'Lokasi', placeholder: 'Mis. UPT Mahalona SP2, Luwu Timur' },
-    { key: 'kategori', label: 'Kategori', placeholder: 'Mis. Pertanahan · Sertifikat' },
-];
-
-function ConfirmationCard({
-    card,
-    onAnswer,
-    mark = false,
-}: {
-    card: ChatConfirmation;
-    onAnswer: (card: ChatConfirmation, jawaban: 'benar' | 'ubah', koreksi?: string, perbaikan?: ConfirmationFix) => Promise<boolean>;
-    mark?: boolean;
-}) {
-    const nilai = (label: string) => card.data.find((d) => d.label === label)?.nilai ?? '';
-    // NIK di kartu tersamar, jadi kolomnya kosong: diisi hanya bila NIK-nya salah.
-    const awal: ConfirmationFix = { nama: nilai('Nama'), nik: '', lokasi: nilai('Lokasi'), kategori: nilai('Kategori') };
-    const [editing, setEditing] = useState(false);
-    const [fix, setFix] = useState<ConfirmationFix>(awal);
-    const [koreksi, setKoreksi] = useState('');
-    const [busy, setBusy] = useState(false);
-    const [problem, setProblem] = useState<string | null>(null);
-
-    const nikDigits = fix.nik.replace(/\D/g, '');
-    const changed = FIX_FIELDS.some(({ key }) => fix[key].trim() !== awal[key].trim()) || koreksi.trim() !== '';
-
-    const answer = async (j: 'benar' | 'ubah') => {
-        if (j === 'ubah') {
-            if (nikDigits !== '' && nikDigits.length !== 16) {
-                setProblem('NIK harus 16 digit angka.');
-                return;
-            }
-            if (!changed) {
-                setProblem('Ubah data yang salah atau tulis catatan dulu.');
-                return;
-            }
-        }
-        setProblem(null);
-        setBusy(true);
-        const ok = await onAnswer(card, j, j === 'ubah' ? koreksi : undefined, j === 'ubah' ? { ...fix, nik: nikDigits } : undefined);
-        setBusy(false);
-        if (ok) setEditing(false);
-    };
-
-    const inputCls =
-        'w-full rounded-xl border border-[var(--tcd-border-strong,#d5dee6)] bg-[var(--tcd-surface,#fff)] px-3 py-2 text-sm text-[var(--tcd-text,#1f2d3a)] outline-none focus:border-[var(--tcd-link,var(--t-navy))]';
+/**
+ * Kartu "Isi data pelapor": warga mengisi nama, NIK, dan alamatnya sendiri di
+ * halaman data pelapor, bukan di isi chat.
+ */
+function ReporterForm({ body, card, mark }: { body: string; card: ReporterFormCard; mark: boolean }) {
+    const open = card.status === 'menunggu' && card.url;
+    const note =
+        card.status === 'diisi'
+            ? 'Data pelapor sudah diisi'
+            : card.status === 'menunggu'
+              ? null
+              : 'Formulir ini sudah tidak berlaku. Bila petugas masih memerlukan data Anda, formulir baru akan dikirim di chat ini.';
 
     return (
-        <span data-tour={mark ? 'chat.konfirmasi' : undefined} className="block whitespace-normal">
-            <span className="block">{card.pengantar}</span>
-            {editing ? (
-                <span className="mt-2.5 block rounded-xl border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-muted,#f6f8fa)] p-3">
-                    <span className="block text-xs text-[var(--tcd-text-2,#5b6b7a)]">
-                        Perbaiki data yang salah, lalu kirim. Kolom yang sudah benar biarkan saja.
-                    </span>
-                    <span className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-                        {FIX_FIELDS.map(({ key, label, placeholder }) => (
-                            <span key={key} className="flex flex-col gap-1">
-                                <label htmlFor={`fix-${key}-${card.id}`} className="text-xs font-semibold text-[var(--tcd-text-2,#3d4b59)]">
-                                    {label}
-                                    {key === 'nik' && <span className="font-normal text-[var(--tcd-text-3,#6d7681)]"> (isi bila salah)</span>}
-                                </label>
-                                <input
-                                    id={`fix-${key}-${card.id}`}
-                                    value={fix[key]}
-                                    onChange={(e) => {
-                                        setProblem(null);
-                                        setFix((f) => ({ ...f, [key]: key === 'nik' ? e.target.value.replace(/[^\d ]/g, '') : e.target.value }));
-                                    }}
-                                    inputMode={key === 'nik' ? 'numeric' : undefined}
-                                    maxLength={key === 'nik' ? 19 : key === 'nama' ? 150 : key === 'lokasi' ? 200 : 100}
-                                    placeholder={placeholder}
-                                    autoComplete={key === 'nama' ? 'name' : 'off'}
-                                    className={cn(inputCls, key === 'nik' && 'font-mono tracking-wide')}
-                                />
-                                {key === 'nik' && (
-                                    <span className="text-[11px] text-[var(--tcd-text-3,#6d7681)]">
-                                        {nilai('NIK') ? `Tercatat ${nilai('NIK')}. ` : ''}Petugas hanya melihat NIK tersamar.
-                                    </span>
-                                )}
-                            </span>
-                        ))}
-                    </span>
-                    <span className="mt-2.5 flex flex-col gap-1">
-                        <label htmlFor={`koreksi-${card.id}`} className="text-xs font-semibold text-[var(--tcd-text-2,#3d4b59)]">
-                            Catatan lain <span className="font-normal text-[var(--tcd-text-3,#6d7681)]">(opsional)</span>
-                        </label>
-                        <textarea
-                            id={`koreksi-${card.id}`}
-                            rows={2}
-                            value={koreksi}
-                            onChange={(e) => {
-                                setProblem(null);
-                                setKoreksi(e.target.value);
-                            }}
-                            maxLength={500}
-                            placeholder="Mis. lokasi yang benar di SP3, bukan SP2"
-                            className={inputCls}
-                        />
-                    </span>
-                    {problem && (
-                        <span role="alert" className="mt-2 block text-xs font-medium text-[var(--tcd-danger,#b42318)]">
-                            {problem}
-                        </span>
-                    )}
-                    <span className="mt-2.5 flex justify-end gap-2">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setEditing(false);
-                                setFix(awal);
-                                setKoreksi('');
-                                setProblem(null);
-                            }}
-                            className="rounded-full px-3 py-1.5 text-xs text-[var(--tcd-text-2,#5b6b7a)] hover:bg-[var(--tcd-surface,#fff)]"
-                        >
-                            Batal
-                        </button>
-                        <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void answer('ubah')}
-                            className="rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-                        >
-                            Kirim perbaikan
-                        </button>
-                    </span>
-                </span>
-            ) : (
-                <dl className="mt-2.5 grid gap-2 rounded-xl border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-muted,#f6f8fa)] p-3">
-                    {card.data.map((d) => {
-                        const baru = card.perbaikan?.find((p) => p.label === d.label)?.baru;
-                        return (
-                            <div key={d.label}>
-                                <dt className="text-[11px] text-[var(--tcd-text-2,#5b6b7a)]">{d.label}</dt>
-                                <dd className="text-[13px] font-medium text-[var(--tcd-text,#1f2d3a)]">
-                                    {baru ? (
-                                        <>
-                                            <s className="text-[var(--tcd-text-3,#6d7681)]">{d.nilai}</s> → {baru}
-                                        </>
-                                    ) : (
-                                        d.nilai
-                                    )}
-                                </dd>
-                            </div>
-                        );
-                    })}
-                    {card.perbaikan
-                        ?.filter((p) => !card.data.some((d) => d.label === p.label))
-                        .map((p) => (
-                            <div key={p.label}>
-                                <dt className="text-[11px] text-[var(--tcd-text-2,#5b6b7a)]">{p.label}</dt>
-                                <dd className="text-[13px] font-medium text-[var(--tcd-text,#1f2d3a)]">{p.baru}</dd>
-                            </div>
-                        ))}
-                </dl>
-            )}
-            {card.status === 'menunggu' ? (
-                !editing && (
-                    <span className="mt-2.5 flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void answer('benar')}
-                            className="flex items-center gap-1.5 rounded-full border border-[var(--tcd-link,var(--t-navy))] px-3 py-1.5 text-xs font-semibold text-[var(--tcd-link,var(--t-navy))] hover:bg-[var(--tcd-primary,var(--t-navy))] hover:text-white disabled:opacity-50"
-                        >
-                            <Check className="h-3.5 w-3.5" aria-hidden="true" /> Data sudah benar
-                        </button>
-                        <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => setEditing(true)}
-                            className="rounded-full border border-[var(--tcd-border-strong,#c8d4df)] px-3 py-1.5 text-xs font-semibold text-[var(--tcd-link,var(--t-navy))] hover:border-[var(--tcd-link,var(--t-navy))] disabled:opacity-50"
-                        >
-                            Ubah data
-                        </button>
-                    </span>
-                )
+        <span data-tour={mark ? 'chat.formulir' : undefined} className="block whitespace-normal">
+            <span className="block">{body}</span>
+            {open ? (
+                <a
+                    href={card.url}
+                    className="mt-2.5 flex items-center justify-center gap-1.5 rounded-xl bg-[var(--tcd-primary,var(--t-navy))] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+                >
+                    <ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Isi data pelapor
+                </a>
             ) : (
                 <span
                     className={cn(
-                        'mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
-                        card.status === 'benar'
-                            ? 'bg-[var(--tcd-success-soft,#e7f6ef)] text-[var(--tcd-success,#0d7a5f)]'
-                            : 'bg-[var(--tcd-cream,#f7efe2)] text-[var(--tcd-bronze,#8a6420)]',
+                        'mt-2.5 flex items-start gap-1.5 text-xs font-semibold',
+                        card.status === 'diisi' ? 'text-[var(--tcd-success,#0d7a5f)]' : 'text-[var(--tcd-text-2,#5b6b7a)]',
                     )}
                 >
-                    {card.status === 'benar' ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-                    {card.status === 'benar' ? 'Anda menyatakan data sudah benar' : 'Anda meminta perbaikan data'}
+                    {card.status === 'diisi' && <Check className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                    {note}
                 </span>
             )}
         </span>

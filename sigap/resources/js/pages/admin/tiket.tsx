@@ -6,7 +6,7 @@ import { AlertTriangle, ChevronRight, FilePenLine, X } from 'lucide-react';
 import { DataTable, type DataTableColumn } from '@/components/sigap/data-table';
 import { Button } from '@/components/ui/button';
 import AdminLayout, { ImpactBadge, StatusBadge } from '@/layouts/admin-layout';
-import { OPEN_STATUSES, slaDeadline } from '@/lib/admin-format';
+import { formatDateTime, OPEN_STATUSES, slaDeadline } from '@/lib/admin-format';
 import { PROVINCE_OPTIONS } from '@/lib/provinces';
 import { cn } from '@/lib/utils';
 
@@ -25,9 +25,31 @@ interface TicketRow {
     created_at: string | null;
     tenggat_sla: string | null;
     overdue: boolean;
+    belum_diterima?: { sejak: string; jam: number; unit: string | null; lewat: boolean } | null;
 }
 
-type TabKey = 'semua' | 'aktif' | 'ews' | 'belum' | 'belum_disposisi' | 'dikembalikan' | 'disposisi_lewat' | 'perlu_diterima' | 'tinjau' | 'selesai';
+/** "Belum diterima 5 jam" / "2 hari" untuk disposisi yang masih menunggu unit. */
+function lamaMenunggu(jam: number): string {
+    if (jam < 1) return 'kurang dari 1 jam';
+    if (jam < 24) return `${jam} jam`;
+    const hari = Math.floor(jam / 24);
+    const sisa = jam % 24;
+    return sisa ? `${hari} hari ${sisa} jam` : `${hari} hari`;
+}
+
+type TabKey =
+    | 'semua'
+    | 'aktif'
+    | 'ews'
+    | 'sla_segera'
+    | 'tunda_lewat'
+    | 'belum'
+    | 'belum_disposisi'
+    | 'dikembalikan'
+    | 'disposisi_lewat'
+    | 'perlu_diterima'
+    | 'tinjau'
+    | 'selesai';
 
 interface Props {
     tickets: {
@@ -45,22 +67,24 @@ interface Props {
 }
 
 /** Tab cepat: saringan yang paling sering dipakai petugas saat memilah antrean. */
-/** disposisi = hanya pemilah (akses Disposisi); unit = hanya petugas bidang; pemilah = bukan petugas bidang. */
-const TABS: { key: TabKey; label: string; params: Record<string, string>; disposisi?: boolean; unit?: boolean; pemilah?: boolean }[] = [
+/** disposisi = hanya petugas layanan (akses Disposisi); unit = hanya petugas bidang; layanan = bukan petugas bidang. */
+const TABS: { key: TabKey; label: string; params: Record<string, string>; disposisi?: boolean; unit?: boolean; layanan?: boolean }[] = [
     { key: 'perlu_diterima', label: 'Perlu diterima', params: { status: 'aktif', unit: 'menunggu' }, unit: true },
     { key: 'aktif', label: 'Aktif', params: { status: 'aktif' } },
+    { key: 'sla_segera', label: 'Mendekati tenggat', params: { sla_segera: '1' } },
     { key: 'ews', label: 'Lewat SLA', params: { ews: '1' } },
+    { key: 'tunda_lewat', label: 'Ditunda, jatuh tempo', params: { tunda_lewat: '1' } },
     { key: 'belum_disposisi', label: 'Belum didisposisi', params: { status: 'aktif', unit: 'none' }, disposisi: true },
     { key: 'dikembalikan', label: 'Dikembalikan unit', params: { status: 'aktif', unit: 'kembali' }, disposisi: true },
     { key: 'disposisi_lewat', label: 'Disposisi lewat tenggat', params: { disposisi: 'lewat' }, disposisi: true },
-    { key: 'belum', label: 'Belum ditugaskan', params: { status: 'aktif', petugas: 'none' }, pemilah: true },
+    { key: 'belum', label: 'Belum ditugaskan', params: { status: 'aktif', petugas: 'none' }, layanan: true },
     { key: 'tinjau', label: 'Perlu tinjau ulang', params: { tinjau: '1' } },
     { key: 'selesai', label: 'Selesai', params: { status: 'selesai' } },
     { key: 'semua', label: 'Semua', params: {} },
 ];
-const TAB_KEYS = ['status', 'ews', 'petugas', 'unit', 'tinjau', 'disposisi'];
+const TAB_KEYS = ['status', 'ews', 'sla_segera', 'tunda_lewat', 'petugas', 'unit', 'tinjau', 'disposisi'];
 /** Tab peringatan: jumlahnya diberi warna bahaya bila ada isinya. */
-const ALERT_TABS: TabKey[] = ['ews', 'disposisi_lewat'];
+const ALERT_TABS: TabKey[] = ['ews', 'tunda_lewat', 'disposisi_lewat'];
 
 export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_counts: counts, cakupan }: Props) {
     useLive({ topics: ['tiket'], only: ['tickets', 'tab_counts'] });
@@ -70,7 +94,7 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
         (t) =>
             (!t.disposisi || can('disposisi', 'kelola')) &&
             (!t.unit || bidang) &&
-            (!t.pemilah || !bidang) &&
+            (!t.layanan || !bidang) &&
             // Tab "Dikembalikan" hanya muncul saat ada isinya.
             (t.key !== 'dikembalikan' || counts.dikembalikan > 0 || filters.unit === 'kembali'),
     );
@@ -165,6 +189,18 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
                     {row.original.unit_penangan && (
                         <span className="block text-xs whitespace-nowrap text-[var(--adm-text-3)]">{row.original.unit_penangan}</span>
                     )}
+                    {row.original.belum_diterima && (
+                        <span
+                            data-tour={row.index === 0 ? 'tiket.belum-diterima' : undefined}
+                            title={`Didisposisikan${row.original.belum_diterima.unit ? ` ke ${row.original.belum_diterima.unit}` : ''} ${formatDateTime(row.original.belum_diterima.sejak)}`}
+                            className={cn(
+                                'block text-xs font-semibold whitespace-nowrap',
+                                row.original.belum_diterima.lewat ? 'text-[var(--adm-danger)]' : 'text-[var(--adm-warning)]',
+                            )}
+                        >
+                            Belum diterima {lamaMenunggu(row.original.belum_diterima.jam)}
+                        </span>
+                    )}
                 </span>
             ),
         },
@@ -215,19 +251,21 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
                             data-tour={
                                 t.key === 'perlu_diterima'
                                     ? 'tiket.tab-perlu-diterima'
-                                    : t.key === 'ews'
-                                      ? 'tiket.tab-lewat-sla'
-                                      : t.key === 'belum_disposisi'
-                                        ? 'tiket.tab-belum-disposisi'
-                                        : t.key === 'dikembalikan'
-                                          ? 'tiket.tab-dikembalikan'
-                                          : t.key === 'disposisi_lewat'
-                                            ? 'tiket.tab-disposisi-lewat'
-                                            : t.key === 'belum'
-                                              ? 'tiket.tab-belum-ditugaskan'
-                                              : t.key === 'tinjau'
-                                                ? 'tiket.tab-tinjau'
-                                                : undefined
+                                    : t.key === 'sla_segera'
+                                      ? 'tiket.tab-sla-segera'
+                                      : t.key === 'ews'
+                                        ? 'tiket.tab-lewat-sla'
+                                        : t.key === 'belum_disposisi'
+                                          ? 'tiket.tab-belum-disposisi'
+                                          : t.key === 'dikembalikan'
+                                            ? 'tiket.tab-dikembalikan'
+                                            : t.key === 'disposisi_lewat'
+                                              ? 'tiket.tab-disposisi-lewat'
+                                              : t.key === 'belum'
+                                                ? 'tiket.tab-belum-ditugaskan'
+                                                : t.key === 'tinjau'
+                                                  ? 'tiket.tab-tinjau'
+                                                  : undefined
                             }
                             className={cn(
                                 'flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-[13.5px] font-medium transition-colors',

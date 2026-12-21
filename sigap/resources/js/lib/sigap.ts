@@ -5,6 +5,7 @@ export const STATUS_LABELS: Record<string, string> = {
     baru: 'Menunggu',
     verifikasi: 'Diverifikasi',
     diproses: 'Diproses',
+    ditunda: 'Ditunda',
     selesai: 'Selesai',
     ditolak: 'Ditolak',
 };
@@ -13,6 +14,7 @@ export const STATUS_CLASSES: Record<string, string> = {
     baru: 'bg-amber-100 text-amber-700',
     verifikasi: 'bg-sky-100 text-sky-700',
     diproses: 'bg-blue-100 text-blue-700',
+    ditunda: 'bg-slate-200 text-slate-700',
     selesai: 'bg-emerald-100 text-emerald-700',
     ditolak: 'bg-rose-100 text-rose-700',
 };

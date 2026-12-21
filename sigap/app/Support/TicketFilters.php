@@ -2,12 +2,14 @@
 
 namespace App\Support;
 
+use App\Console\Commands\EwsCheckCommand;
 use App\Enums\TicketImpact;
 use App\Enums\TicketStatus;
 use App\Models\Category;
 use App\Models\Region;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\MatrixService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
@@ -79,6 +81,7 @@ final class TicketFilters
         if ($request->filled('kanal')) {
             TicketIntake::applyKanal($query, $request->string('kanal')->toString());
         }
+        self::applyDemographics($query, $request);
         if ($request->filled('petugas')) {
             $request->string('petugas')->toString() === 'none'
                 ? $query->whereNull('assignee_id')
@@ -95,12 +98,20 @@ final class TicketFilters
             };
         }
         if ($request->boolean('ews')) {
-            $query->whereIn('status', self::openStatuses())
+            $query->whereIn('status', self::slaRunningStatuses())
                 ->whereNotNull('sla_due_at')
                 ->where('sla_due_at', '<', now());
         }
+        if ($request->boolean('sla_segera')) {
+            $query->whereIn('status', self::slaRunningStatuses())
+                ->whereBetween('sla_due_at', [now(), now()->addHours(max(1, EwsCheckCommand::warningHours()))]);
+        }
         if ($request->boolean('tinjau')) {
             $query->needsReview();
+        }
+        // Ditunda dan perkiraan tanggal dilanjutkan sudah lewat.
+        if ($request->boolean('tunda_lewat')) {
+            $query->pausedOverdue();
         }
         if ($range = self::range($periode)) {
             $query->whereBetween('created_at', $range);
@@ -122,8 +133,12 @@ final class TicketFilters
             'impact' => $request->string('impact')->toString(),
             'kanal' => $request->string('kanal')->toString(),
             'petugas' => $request->string('petugas')->toString(),
+            'jk' => self::genderKey($request) ?? '',
+            'usia' => self::ageKey($request) ?? '',
             'unit' => $request->string('unit')->toString(),
             'ews' => $request->boolean('ews') ? '1' : '',
+            'sla_segera' => $request->boolean('sla_segera') ? '1' : '',
+            'tunda_lewat' => $request->boolean('tunda_lewat') ? '1' : '',
             'tinjau' => $request->boolean('tinjau') ? '1' : '',
             'periode' => $periode,
             'sort' => $request->string('sort')->toString(),
@@ -160,6 +175,12 @@ final class TicketFilters
         if ($label = TicketIntake::KANAL[$request->string('kanal')->toString()] ?? null) {
             $chips[] = ['key' => 'kanal', 'label' => 'Kanal: '.$label];
         }
+        if (($jk = self::genderKey($request)) !== null) {
+            $chips[] = ['key' => 'jk', 'label' => 'Jenis kelamin: '.self::GENDER_LABEL[$jk]];
+        }
+        if (($usia = self::ageKey($request)) !== null) {
+            $chips[] = ['key' => 'usia', 'label' => 'Usia: '.($usia === '-' ? 'Tidak diketahui' : MatrixService::AGE_BANDS[$usia][0])];
+        }
         if ($request->filled('petugas')) {
             $name = $request->string('petugas')->toString() === 'none'
                 ? 'Belum ditugaskan'
@@ -177,11 +198,49 @@ final class TicketFilters
         if ($request->boolean('ews')) {
             $chips[] = ['key' => 'ews', 'label' => 'Lewat tenggat SLA'];
         }
+        if ($request->boolean('sla_segera')) {
+            $chips[] = ['key' => 'sla_segera', 'label' => 'Mendekati tenggat SLA'];
+        }
         if ($request->boolean('tinjau')) {
             $chips[] = ['key' => 'tinjau', 'label' => 'Perlu tinjau ulang'];
         }
 
         return $chips;
+    }
+
+    public const GENDER_LABEL = ['L' => 'Laki-laki', 'P' => 'Perempuan', '-' => 'Tidak diketahui'];
+
+    /**
+     * Saringan data pelapor dari kartu Matriks: jk (L/P/-) dan usia (kunci
+     * kelompok usia atau -). "-" = tidak terbaca dari NIK.
+     */
+    public static function applyDemographics($query, Request $request): void
+    {
+        $jk = self::genderKey($request);
+        if ($jk !== null) {
+            $jk === '-' ? $query->whereNull('tickets.reporter_gender') : $query->where('tickets.reporter_gender', $jk);
+        }
+        $usia = self::ageKey($request);
+        if ($usia === '-') {
+            $query->whereNull('tickets.reporter_age');
+        } elseif ($usia !== null) {
+            [, $min, $max] = MatrixService::AGE_BANDS[$usia];
+            $query->whereBetween('tickets.reporter_age', [$min, $max]);
+        }
+    }
+
+    private static function genderKey(Request $request): ?string
+    {
+        $v = $request->string('jk')->toString();
+
+        return array_key_exists($v, self::GENDER_LABEL) ? $v : null;
+    }
+
+    private static function ageKey(Request $request): ?string
+    {
+        $v = $request->string('usia')->toString();
+
+        return $v === '-' || array_key_exists($v, MatrixService::AGE_BANDS) ? $v : null;
     }
 
     /** Tiket dari provinsi ini (provinsi yang dipilih pelapor; tiket lama terisi dari kawasannya). */
@@ -192,6 +251,12 @@ final class TicketFilters
 
     /** @return list<string> */
     public static function openStatuses(): array
+    {
+        return [TicketStatus::Baru->value, TicketStatus::Verifikasi->value, TicketStatus::Diproses->value, TicketStatus::Ditunda->value];
+    }
+
+    /** Status terbuka yang tenggat SLA-nya berjalan (tanpa Ditunda). */
+    public static function slaRunningStatuses(): array
     {
         return [TicketStatus::Baru->value, TicketStatus::Verifikasi->value, TicketStatus::Diproses->value];
     }

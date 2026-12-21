@@ -61,6 +61,26 @@ class ChatAttachmentService
         ];
     }
 
+    /**
+     * Simpan isi berkas (mis. dari .zip ekspor WhatsApp) dengan pemeriksaan
+     * dan pembersihan yang sama seperti unggahan biasa.
+     *
+     * @return array{path: string, nama: string, mime: string, ukuran: int}
+     */
+    public function storeBytes(string $bytes, string $originalName, int $conversationId): array
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'cc-lampiran-');
+        if ($tmp === false || file_put_contents($tmp, $bytes) === false) {
+            throw new \RuntimeException('Lampiran gagal disimpan.');
+        }
+
+        try {
+            return $this->store(new UploadedFile($tmp, basename($originalName), null, null, true), $conversationId);
+        } finally {
+            @unlink($tmp);
+        }
+    }
+
     public function absolutePath(string $path): ?string
     {
         $full = Storage::disk(self::DISK)->path($path);

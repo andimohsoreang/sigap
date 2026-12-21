@@ -7,6 +7,7 @@ enum TicketStatus: string
     case Baru = 'baru';
     case Verifikasi = 'verifikasi';
     case Diproses = 'diproses';
+    case Ditunda = 'ditunda';
     case Selesai = 'selesai';
     case Ditolak = 'ditolak';
 
@@ -16,15 +17,22 @@ enum TicketStatus: string
             self::Baru => 'Menunggu',
             self::Verifikasi => 'Diverifikasi',
             self::Diproses => 'Diproses',
+            self::Ditunda => 'Ditunda',
             self::Selesai => 'Selesai',
             self::Ditolak => 'Ditolak',
         };
     }
 
-    /** Apakah tiket masih berjalan (belum terminal). */
+    /** Apakah tiket masih berjalan (belum terminal). Ditunda tetap terbuka. */
     public function isOpen(): bool
     {
-        return in_array($this, [self::Baru, self::Verifikasi, self::Diproses], true);
+        return in_array($this, [self::Baru, self::Verifikasi, self::Diproses, self::Ditunda], true);
+    }
+
+    /** Tenggat SLA berjalan: tiket terbuka yang tidak sedang ditunda. */
+    public function slaRunning(): bool
+    {
+        return $this->isOpen() && $this !== self::Ditunda;
     }
 
     /**
@@ -32,7 +40,8 @@ enum TicketStatus: string
      *
      *   baru       -> verifikasi | diproses | ditolak
      *   verifikasi -> diproses | selesai | ditolak
-     *   diproses   -> verifikasi | selesai | ditolak
+     *   diproses   -> verifikasi | ditunda | selesai | ditolak
+     *   ditunda    -> diproses | selesai | ditolak (dilanjutkan / ditutup)
      *   selesai    -> diproses            (dibuka kembali)
      *   ditolak    -> verifikasi          (ditinjau ulang)
      *
@@ -43,7 +52,8 @@ enum TicketStatus: string
         return match ($this) {
             self::Baru => [self::Verifikasi, self::Diproses, self::Ditolak],
             self::Verifikasi => [self::Diproses, self::Selesai, self::Ditolak],
-            self::Diproses => [self::Verifikasi, self::Selesai, self::Ditolak],
+            self::Diproses => [self::Verifikasi, self::Ditunda, self::Selesai, self::Ditolak],
+            self::Ditunda => [self::Diproses, self::Selesai, self::Ditolak],
             self::Selesai => [self::Diproses],
             self::Ditolak => [self::Verifikasi],
         };

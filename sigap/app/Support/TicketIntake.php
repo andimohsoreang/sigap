@@ -9,6 +9,8 @@ namespace App\Support;
  * - Chat TARA → petugas : `source = live_chat` (Input Manual dengan sumber
  *   live chat) ATAU tiket ditautkan ke percakapan (`chat_conversations.ticket_id`,
  *   diisi saat petugas menerbitkan tiket dari Pesan Masuk).
+ * - WhatsApp           : `source = whatsapp`, atau tiket dari percakapan WhatsApp
+ *   yang dicatat & diimpor petugas.
  * - Input manual petugas: `source` terisi (tatap_muka, call_center, surat,
  *   instagram, x, facebook, tiktok, lapor) — hanya Input Manual yang mengisi
  *   kolom ini. `lapor` = aduan yang diteruskan dari SP4N-LAPOR (jenis laporan
@@ -38,6 +40,7 @@ final class TicketIntake
     public const KANAL = [
         'web' => 'Formulir web',
         'chat' => 'Chat TARA → petugas',
+        'whatsapp' => 'WhatsApp Contact Center',
         'medsos' => 'Media sosial (IG, X, FB, TikTok)',
         'call_center' => 'Call center',
         'tatap_muka' => 'Tatap muka',
@@ -49,7 +52,7 @@ final class TicketIntake
     ];
 
     /** Kanal yang selalu ditampilkan walau jumlahnya 0. */
-    public const KANAL_UTAMA = ['web', 'chat', 'medsos', 'call_center', 'tatap_muka', 'surat'];
+    public const KANAL_UTAMA = ['web', 'chat', 'whatsapp', 'medsos', 'call_center', 'tatap_muka', 'surat'];
 
     /** Kanal → pintu masuk. */
     public const KANAL_PINTU = [
@@ -57,6 +60,7 @@ final class TicketIntake
         'internal' => self::PINTU_WEB,
         'kanal' => self::PINTU_WEB,
         'chat' => self::PINTU_CHAT,
+        'whatsapp' => self::PINTU_CHAT,
         'medsos' => self::PINTU_MANUAL,
         'call_center' => self::PINTU_MANUAL,
         'tatap_muka' => self::PINTU_MANUAL,
@@ -73,6 +77,7 @@ final class TicketIntake
         $medsos = "'".implode("', '", self::MEDSOS)."'";
 
         return 'CASE'
+            ." WHEN tickets.source = 'whatsapp' OR EXISTS (SELECT 1 FROM chat_conversations cw WHERE cw.ticket_id = tickets.id AND cw.channel = 'whatsapp') THEN 'whatsapp'"
             ." WHEN tickets.source = 'live_chat' OR EXISTS (SELECT 1 FROM chat_conversations cc WHERE cc.ticket_id = tickets.id) THEN 'chat'"
             ." WHEN tickets.source IN ({$medsos}) THEN 'medsos'"
             ." WHEN tickets.source IN ('call_center', 'tatap_muka', 'surat', 'lapor') THEN tickets.source"

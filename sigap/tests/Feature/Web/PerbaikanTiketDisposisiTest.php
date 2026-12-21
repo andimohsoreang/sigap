@@ -90,7 +90,7 @@ class PerbaikanTiketDisposisiTest extends TestCase
         return $user;
     }
 
-    private function sorter(string $name = 'Pemilah'): User
+    private function sorter(string $name = 'Petugas Layanan'): User
     {
         return $this->withAccess(User::factory()->admin(UserRole::AdminKawasan)->create(['name' => $name]), ['tiket' => 'kelola', 'disposisi' => 'kelola']);
     }
@@ -332,7 +332,7 @@ class PerbaikanTiketDisposisiTest extends TestCase
         $this->actingAs($sorter)->post("/admin/tiket/{$ticket->ticket_no}/disposisi", ['unit_id' => $this->direktorat->id])->assertSessionHasNoErrors();
         $this->actingAs($andi)->post("/admin/tiket/{$ticket->ticket_no}/disposisi/terima")->assertSessionHas('success');
 
-        // Terima: pemilah yang mendisposisikan diberi tahu.
+        // Terima: petugas layanan yang mendisposisikan diberi tahu.
         $diterima = $this->sentEvent('disposisi_diterima');
         $this->assertCount(1, $diterima);
         $this->assertSame([$sorter->id], $diterima[0]['to']);

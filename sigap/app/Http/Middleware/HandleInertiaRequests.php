@@ -9,6 +9,7 @@ use App\Modules\Access\Feature;
 use App\Modules\Access\FeatureAccess;
 use App\Modules\Wbs\WbsService;
 use App\Services\Notifications\AdminNotifications;
+use App\Support\WhatsAppSettings;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -56,6 +57,8 @@ class HandleInertiaRequests extends Middleware
                     'username' => $user->username,
                     'role' => $user->role?->value,
                     'is_admin' => $user->isAdmin(),
+                    // Status petugas layanan: Sedang Melayani / Istirahat.
+                    'melayani' => $user->isAdmin() ? (bool) $user->is_serving : null,
                     // Hak akses fitur panel (fitur => lihat|kelola) untuk menu & tombol.
                     'fitur' => $user->isAdmin() ? (object) FeatureAccess::grants($user) : null,
                     // Cakupan tiket (semua|unit) & unit kerja: label peran, penanda
@@ -88,6 +91,11 @@ class HandleInertiaRequests extends Middleware
                 'enabled' => (bool) config('services.ai.enabled'),
                 'service_hours' => (string) config('services.ai.service_hours.label'),
             ],
+            // Nomor WhatsApp Contact Center (null = tombol WhatsApp disembunyikan).
+            'whatsapp' => fn () => ($number = WhatsAppSettings::number()) ? [
+                'nomor' => $number,
+                'url' => WhatsAppSettings::link('Halo Contact Center Kementerian Transmigrasi, saya ingin bertanya/mengadu.'),
+            ] : null,
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
                 'success' => fn () => $request->session()->get('success'),

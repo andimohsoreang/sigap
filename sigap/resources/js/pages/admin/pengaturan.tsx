@@ -14,7 +14,16 @@ import { type FormEvent, useEffect, useState } from 'react';
 
 interface Props {
     /** null bila admin tidak punya fitur Pengaturan (hanya tab Profil). */
-    settings: { ews_enabled: boolean; citizen_reminder_minutes: number } | null;
+    settings: {
+        ews_enabled: boolean;
+        ews_warning_hours?: number;
+        citizen_reminder_minutes: number;
+        chat_auto_assign?: boolean;
+        chat_reclaim_minutes?: number;
+        disposition_escalation_hours?: number;
+        whatsapp_cc_number?: string;
+        whatsapp_cc_account?: string;
+    } | null;
     /** Target layanan per tingkat dampak (tetap di sistem, hanya dibaca). */
     sla_dampak?: SlaDampak[];
     categories: Category[];
@@ -84,7 +93,16 @@ export default function Pengaturan({
     };
 
     // EWS (target SLA per dampak tetap di sistem, hanya ditampilkan).
-    const sla = useForm({ ews_enabled: settings?.ews_enabled ?? false, citizen_reminder_minutes: String(settings?.citizen_reminder_minutes ?? 15) });
+    const sla = useForm({
+        ews_enabled: settings?.ews_enabled ?? false,
+        ews_warning_hours: String(settings?.ews_warning_hours ?? 24),
+        citizen_reminder_minutes: String(settings?.citizen_reminder_minutes ?? 15),
+        chat_auto_assign: settings?.chat_auto_assign ?? true,
+        chat_reclaim_minutes: String(settings?.chat_reclaim_minutes ?? 5),
+        disposition_escalation_hours: String(settings?.disposition_escalation_hours ?? 4),
+        whatsapp_cc_number: settings?.whatsapp_cc_number ?? '',
+        whatsapp_cc_account: settings?.whatsapp_cc_account ?? '',
+    });
 
     // Profil
     const profil = useForm({
@@ -298,6 +316,145 @@ export default function Pengaturan({
                                             onChange={(v) => sla.setData('ews_enabled', v)}
                                             disabled={!canEdit}
                                         />
+                                        {sla.data.ews_enabled && (
+                                            <div data-tour="pengaturan.ews-dini" className="space-y-1">
+                                                <label htmlFor="ews-dini" className="block text-sm font-medium text-gray-800">
+                                                    Peringatan dini sebelum tenggat SLA habis
+                                                </label>
+                                                <div className="flex items-center gap-2">
+                                                    <input
+                                                        id="ews-dini"
+                                                        type="number"
+                                                        min={0}
+                                                        max={168}
+                                                        value={sla.data.ews_warning_hours}
+                                                        onChange={(e) => sla.setData('ews_warning_hours', e.target.value)}
+                                                        className="h-10 w-24 rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] px-3 tabular-nums"
+                                                    />
+                                                    <span className="text-sm text-gray-700">jam sebelum tenggat</span>
+                                                </div>
+                                                <p className="text-xs text-gray-600">
+                                                    Dicek tiap jam pada hari kerja (07.00–18.00 WIB). Petugas dan unit yang menangani dapat pengingat
+                                                    saat tiket mendekati tenggat, lalu peringatan lagi bila tenggat terlewati. Isi 0 untuk mematikan
+                                                    peringatan dini.
+                                                </p>
+                                                {sla.errors.ews_warning_hours && (
+                                                    <p className="text-xs font-semibold text-rose-600">{sla.errors.ews_warning_hours}</p>
+                                                )}
+                                            </div>
+                                        )}
+                                        <div data-tour="pengaturan.bagi-otomatis" className="space-y-1">
+                                            <ToggleRow
+                                                label="Bagi otomatis percakapan baru ke petugas"
+                                                checked={sla.data.chat_auto_assign}
+                                                onChange={(v) => sla.setData('chat_auto_assign', v)}
+                                                disabled={!canEdit}
+                                            />
+                                            <p className="text-xs text-gray-600">
+                                                Saat jam layanan, chat yang diteruskan asisten langsung diberikan ke petugas yang Sedang Melayani dan
+                                                sedang membuka panel, mulai dari yang percakapannya paling sedikit.
+                                            </p>
+                                            {sla.data.chat_auto_assign && (
+                                                <div className="space-y-1 pt-2">
+                                                    <label htmlFor="ambil-kembali" className="block text-sm font-medium text-gray-800">
+                                                        Pindahkan bila belum dibalas
+                                                    </label>
+                                                    <div className="flex items-center gap-2 text-sm text-gray-700">
+                                                        <input
+                                                            id="ambil-kembali"
+                                                            type="number"
+                                                            min={0}
+                                                            max={120}
+                                                            required
+                                                            value={sla.data.chat_reclaim_minutes}
+                                                            onChange={(e) => sla.setData('chat_reclaim_minutes', e.target.value)}
+                                                            aria-describedby="ambil-kembali-bantuan"
+                                                            className="h-10 w-24 rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] px-3 tabular-nums"
+                                                        />
+                                                        menit setelah dibagikan
+                                                    </div>
+                                                    <p id="ambil-kembali-bantuan" className="text-xs text-gray-600">
+                                                        Chat yang dibagikan otomatis tapi belum dibalas pindah ke petugas lain, atau kembali ke
+                                                        antrean. Isi 0 untuk mematikan.
+                                                    </p>
+                                                    {sla.errors.chat_reclaim_minutes && (
+                                                        <p className="text-xs font-semibold text-rose-600">{sla.errors.chat_reclaim_minutes}</p>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div data-tour="pengaturan.eskalasi" className="space-y-1">
+                                            <label htmlFor="eskalasi" className="block text-sm font-medium text-gray-800">
+                                                Eskalasi disposisi yang belum diterima
+                                            </label>
+                                            <div className="flex items-center gap-2 text-sm text-gray-700">
+                                                <input
+                                                    id="eskalasi"
+                                                    type="number"
+                                                    min={0}
+                                                    max={72}
+                                                    required
+                                                    value={sla.data.disposition_escalation_hours}
+                                                    onChange={(e) => sla.setData('disposition_escalation_hours', e.target.value)}
+                                                    aria-describedby="eskalasi-bantuan"
+                                                    className="h-10 w-24 rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] px-3 tabular-nums"
+                                                />
+                                                jam setelah didisposisikan
+                                            </div>
+                                            <p id="eskalasi-bantuan" className="text-xs text-gray-600">
+                                                Bila unit belum menekan Terima, petugas unit diingatkan dan petugas layanan yang mendisposisikan
+                                                diberi tahu. Bila sesudah itu masih belum diterima, Super Admin diberi tahu. Dicek pada jam layanan.
+                                                Isi 0 untuk mematikan.
+                                            </p>
+                                            {sla.errors.disposition_escalation_hours && (
+                                                <p className="text-xs font-semibold text-rose-600">{sla.errors.disposition_escalation_hours}</p>
+                                            )}
+                                        </div>
+                                        <div data-tour="pengaturan.whatsapp" className="space-y-1.5">
+                                            <label htmlFor="wa-cc" className="block text-sm font-medium text-gray-800">
+                                                Nomor WhatsApp Contact Center
+                                            </label>
+                                            <input
+                                                id="wa-cc"
+                                                inputMode="tel"
+                                                value={sla.data.whatsapp_cc_number}
+                                                onChange={(e) => sla.setData('whatsapp_cc_number', e.target.value)}
+                                                disabled={!canEdit}
+                                                placeholder="0812-3456-7890"
+                                                aria-describedby="wa-cc-bantuan"
+                                                className="h-10 w-full max-w-xs rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] px-3 font-mono"
+                                            />
+                                            <p id="wa-cc-bantuan" className="text-xs text-gray-600">
+                                                Satu nomor untuk semua alur WhatsApp, dibuka di perangkat tertaut petugas dan unit. Dipakai untuk
+                                                tombol "Chat lewat WhatsApp" di situs dan pesan konfirmasi pendaftaran. Kosongkan untuk menyembunyikan
+                                                tombolnya.
+                                            </p>
+                                            {sla.errors.whatsapp_cc_number && (
+                                                <p className="text-xs font-semibold text-rose-600">{sla.errors.whatsapp_cc_number}</p>
+                                            )}
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <label htmlFor="wa-cc-akun" className="block text-sm font-medium text-gray-800">
+                                                Nama akun WhatsApp Contact Center di ekspor chat
+                                            </label>
+                                            <input
+                                                id="wa-cc-akun"
+                                                value={sla.data.whatsapp_cc_account}
+                                                onChange={(e) => sla.setData('whatsapp_cc_account', e.target.value)}
+                                                disabled={!canEdit}
+                                                maxLength={80}
+                                                placeholder="Terisi otomatis saat impor pertama"
+                                                aria-describedby="wa-cc-akun-bantuan"
+                                                className="h-10 w-full max-w-xs rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] px-3"
+                                            />
+                                            <p id="wa-cc-akun-bantuan" className="text-xs text-gray-600">
+                                                Nama ini tidak bisa dipilih sebagai warga saat impor chat, jadi petugas tidak keliru. Tulis persis
+                                                seperti di berkas ekspor.
+                                            </p>
+                                            {sla.errors.whatsapp_cc_account && (
+                                                <p className="text-xs font-semibold text-rose-600">{sla.errors.whatsapp_cc_account}</p>
+                                            )}
+                                        </div>
                                         <div data-tour="pengaturan.pengingat-warga" className="space-y-1.5">
                                             <label htmlFor="pengingat-warga" className="block text-sm font-medium text-gray-800">
                                                 Ingatkan petugas bila warga belum membalas

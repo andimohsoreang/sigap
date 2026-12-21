@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use RuntimeException;
 
 /**
@@ -51,6 +53,44 @@ final class Nik
     public static function looksLikeNik(string $value): bool
     {
         return (bool) preg_match('/^\d{16}$/', trim($value));
+    }
+
+    /**
+     * Jenis kelamin dan usia dari NIK. Digit 7-12 NIK = tanggal lahir DDMMYY;
+     * untuk perempuan tanggalnya ditambah 40. Hanya untuk rekap statistik:
+     * NIK diisi warga dan tidak dicek ke Dukcapil. Null bila NIK tidak memuat
+     * tanggal lahir yang sah.
+     *
+     * @return array{jenis_kelamin: 'L'|'P', usia: int}|null
+     */
+    public static function demographics(?string $nik, ?CarbonInterface $at = null): ?array
+    {
+        $nik = self::normalize($nik);
+
+        if ($nik === null || ! self::looksLikeNik($nik)) {
+            return null;
+        }
+
+        $day = (int) substr($nik, 6, 2);
+        $month = (int) substr($nik, 8, 2);
+        $yy = (int) substr($nik, 10, 2);
+        $female = $day > 40;
+        $day = $female ? $day - 40 : $day;
+        $at = $at ?? now();
+        // Dua digit tahun: lebih dari tahun berjalan berarti abad lalu.
+        $year = $yy > (int) $at->format('y') ? 1900 + $yy : 2000 + $yy;
+
+        if (! checkdate($month, $day, $year)) {
+            return null;
+        }
+
+        $age = Carbon::create($year, $month, $day)->diffInYears($at);
+
+        if ($age < 0 || $age > 120) {
+            return null;
+        }
+
+        return ['jenis_kelamin' => $female ? 'P' : 'L', 'usia' => (int) floor($age)];
     }
 
     private static function normalize(?string $nik): ?string

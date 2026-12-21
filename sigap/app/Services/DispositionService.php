@@ -5,11 +5,13 @@ namespace App\Services;
 use App\Enums\TicketStatus;
 use App\Models\Ticket;
 use App\Models\TicketDisposition;
+use App\Models\TicketReply;
 use App\Models\Unit;
 use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\FeatureAccess;
 use App\Modules\Access\Level;
+use App\Support\TicketFilters;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -17,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Disposisi tiket ke Unit Kerja oleh pemilah, yaitu admin dengan fitur
+ * Disposisi tiket ke Unit Kerja oleh petugas layanan, yaitu admin dengan fitur
  * Disposisi tingkat Kelola (PRD-UNIT-KERJA F2).
  *
  * Aturan:
@@ -140,7 +142,7 @@ class DispositionService
             'unit' => $accepted->unit?->code,
         ]);
 
-        // Pemilah yang mendisposisikan tahu tiketnya sudah dipegang unit.
+        // Petugas layanan yang mendisposisikan tahu tiketnya sudah dipegang unit.
         $assigner = $accepted->assigner;
         if ($assigner !== null && $assigner->id !== $actor->id && $assigner->is_active && $assigner->isAdmin()) {
             try {
@@ -157,8 +159,86 @@ class DispositionService
     }
 
     /**
+     * Rekan satu unit yang dapat menerima tiket ini: admin aktif berakses Kelola
+     * Tiket yang cakupannya meliputi tiket (selain penanggung jawab sekarang).
+     *
+     * @return Collection<int, array{id: int, nama: string, aktif: int}>
+     */
+    public function colleagues(Ticket $ticket): Collection
+    {
+        if ($ticket->unit_id === null) {
+            return collect();
+        }
+        $feature = $ticket->is_internal ? Feature::TiketInternal : Feature::Tiket;
+        $candidates = User::query()->where('is_active', true)->orderBy('name')->get()
+            ->filter(fn (User $u) => $u->id !== $ticket->assignee_id
+                && $u->isAdmin()
+                && $u->canFeature($feature, Level::Kelola)
+                && FeatureAccess::ticketScope($u) === FeatureAccess::SCOPE_UNIT
+                && FeatureAccess::coversTicket($u, $ticket));
+        $load = Ticket::query()->whereIn('assignee_id', $candidates->modelKeys())
+            ->whereIn('status', TicketFilters::openStatuses())
+            ->selectRaw('assignee_id, count(*) as n')->groupBy('assignee_id')->pluck('n', 'assignee_id');
+
+        return $candidates->map(fn (User $u) => ['id' => $u->id, 'nama' => $u->name, 'aktif' => (int) ($load[$u->id] ?? 0)])->values();
+    }
+
+    /**
+     * Pindahkan tiket yang sudah diterima unit ke rekan satu unit. Langsung
+     * berlaku; catatan disimpan sebagai catatan internal tiket.
+     */
+    public function transferToColleague(Ticket $ticket, User $actor, User $to, string $note): void
+    {
+        if (! $this->colleagues($ticket)->contains('id', $to->id)) {
+            throw ValidationException::withMessages(['ke' => "{$to->name} bukan rekan unit yang dapat menangani tiket ini."]);
+        }
+
+        $from = DB::transaction(function () use ($ticket, $actor, $to, $note) {
+            /** @var Ticket $locked */
+            $locked = Ticket::query()->whereKey($ticket->getKey())->lockForUpdate()->firstOrFail();
+            $active = TicketDisposition::query()->where('ticket_id', $locked->id)->active()->lockForUpdate()->first();
+
+            if ($active === null || $active->status !== TicketDisposition::STATUS_ACCEPTED) {
+                throw ValidationException::withMessages(['ke' => 'Tiket baru bisa dipindahkan setelah disposisinya diterima unit.']);
+            }
+            if ($locked->assignee_id === $to->id) {
+                throw ValidationException::withMessages(['ke' => "{$to->name} sudah menangani tiket ini."]);
+            }
+            $from = $locked->assignee?->name;
+            // accepted_by ikut pindah supaya "Kembalikan" melepas penanggung jawab yang baru.
+            $active->update(['accepted_by' => $to->id]);
+            $locked->forceFill(['assignee_id' => $to->id])->save();
+            TicketReply::create([
+                'ticket_id' => $locked->id,
+                'author_id' => $actor->id,
+                'body' => 'Dipindahkan '.($from ? "dari {$from} " : '')."ke {$to->name}. Catatan: {$note}",
+                'is_public' => false,
+            ]);
+            $ticket->setRawAttributes($locked->getAttributes(), true);
+
+            return $from;
+        });
+        $this->handlerChanged($ticket, $to->id);
+
+        $this->audit->safe('ticket.transferred', $ticket, "Tiket {$ticket->ticket_no} dipindahkan {$actor->name} ke {$to->name}.", [
+            'dari' => $from,
+            'catatan' => $note,
+        ]);
+        if ($to->id !== $actor->id) {
+            try {
+                $this->notifications->notify(
+                    $this->notifications->ticketPayload($ticket, 'tiket_dipindahkan', "{$actor->name} memindahkan tiket ini kepada Anda. Catatan: {$note}"),
+                    $to,
+                );
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+    }
+
+    /**
      * Petugas unit mengembalikan disposisi (mis. bukan kewenangan unitnya):
-     * tiket kembali ke antrean pemilah dengan alasan, lalu pemilah diberi tahu.
+     * tiket kembali ke antrean petugas layanan dengan alasan, lalu petugas layanan diberi tahu.
      */
     public function giveBack(Ticket $ticket, User $actor, string $reason): void
     {
@@ -178,7 +258,7 @@ class DispositionService
                 'return_reason' => self::clean($reason),
             ]);
             $changes = ['unit_id' => null, 'disposed_at' => null];
-            // Penanggung jawab dari unit itu dilepas; tiket kembali ke pemilah.
+            // Penanggung jawab dari unit itu dilepas; tiket kembali ke petugas layanan.
             if ($active->accepted_by !== null && $locked->assignee_id === $active->accepted_by) {
                 $changes['assignee_id'] = null;
             }
@@ -278,7 +358,7 @@ class DispositionService
                 'closed_by' => $actor->id,
                 'return_reason' => self::clean($reason),
             ]);
-            // Tiket kembali ke antrean pemilah: petugas unit dilepas.
+            // Tiket kembali ke antrean petugas layanan: petugas unit dilepas.
             $locked->forceFill(['unit_id' => null, 'disposed_at' => null, 'assignee_id' => null])->save();
             $ticket->setRawAttributes($locked->getAttributes(), true);
 
@@ -339,7 +419,7 @@ class DispositionService
 
     /**
      * Tiket berjalan yang disposisi aktifnya melewati tenggat unit (tab
-     * "Disposisi lewat tenggat" untuk pemilah).
+     * "Disposisi lewat tenggat" untuk petugas layanan).
      */
     public static function scopeOverdue($query)
     {

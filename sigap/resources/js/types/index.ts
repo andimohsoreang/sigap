@@ -41,6 +41,8 @@ export interface SharedData {
         enabled: boolean;
         service_hours: string;
     };
+    /** Nomor WhatsApp Contact Center (null bila belum diatur). */
+    whatsapp?: { nomor: string; url: string } | null;
     /** Total pesan chat belum dibaca petugas (hanya admin; null untuk lainnya). */
     chat_unread?: number | null;
     /** Rujukan portal milik admin ini yang perlu tindakan (badge menu Rujukan). */
@@ -67,6 +69,8 @@ export interface User {
     is_admin?: boolean;
     /** Hak akses fitur panel admin: fitur => 'lihat' | 'kelola' (null untuk non-admin). */
     fitur?: Record<string, FeatureLevel> | null;
+    /** Status petugas layanan: Sedang Melayani (true) / Istirahat (false). */
+    melayani?: boolean | null;
     email_verified_at: string | null;
     created_at: string;
     updated_at: string;

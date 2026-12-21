@@ -2,7 +2,9 @@
     $meta = is_array($payload['meta'] ?? null) ? $payload['meta'] : [];
 @endphp
 <x-mail::message>
-# {{ $payload['heading'] ?? 'Perkembangan tiket Contact Center' }}
+# {{ $payload['heading'] ?? 'Perkembangan pengaduan Anda' }}
+
+Yth. Bapak/Ibu {{ $payload['nama'] ?? 'Pelapor' }},
 
 {{ $payload['intro'] ?? '' }}
 
@@ -13,22 +15,19 @@
 @endif
 
 @if (count($meta))
-<x-mail::table>
-| Keterangan | Nilai |
-|---|---|
-@foreach ($meta as $label => $value)
-| {{ $label }} | {{ $value }} |
-@endforeach
-</x-mail::table>
+<x-mail::rincian :items="$meta" :kode="['Nomor tiket', 'Kode akses']" />
 @endif
 
 @isset($payload['cta_url'])
-<x-mail::button :url="config('app.url') . $payload['cta_url']">
-{{ $payload['cta_label'] ?? 'Lacak tiket' }}
+<x-mail::button :url="rtrim(config('app.url'), '/') . $payload['cta_url']">
+{{ $payload['cta_label'] ?? 'Lacak pengaduan' }}
 </x-mail::button>
 @endisset
 
-Surel ini dikirim otomatis. Jangan membalas surel ini; gunakan live chat di situs Contact Center bila ada pertanyaan.
+@if (isset($meta['Kode akses']))
+Simpan nomor tiket dan kode akses ini. Keduanya dipakai untuk melacak pengaduan tanpa perlu masuk akun.
+@endif
 
-{{ config('app.name') }} · Kementerian Transmigrasi Republik Indonesia
+Hormat kami,<br>
+**Contact Center Kementerian Transmigrasi**
 </x-mail::message>

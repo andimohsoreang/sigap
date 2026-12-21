@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Unit;
+use App\Services\PublicChannels;
 use Illuminate\Database\Seeder;
 
 /**
@@ -12,8 +13,10 @@ use Illuminate\Database\Seeder;
  * Transmigrasi 2025–2029, Tabel 16 "Detail Struktur Organisasi Kementerian
  * Transmigrasi" (hal. 79–81), yang merujuk Perpres 172/2024, dan bagan
  * struktur organisasi kementerian (tanpa nama pejabat). Staf Ahli Menteri
- * dan Balai (UPT) tidak dimasukkan karena tidak menangani pengaduan; unit di luar tabel itu
- * ditambahkan Super Admin lewat halaman Unit Kerja.
+ * tidak dimasukkan karena tidak menangani pengaduan. Empat Balai (UPT) di
+ * bawah Pusbang SDM ditambahkan sesuai rapat 16 Desember 2026 agar aduan
+ * bisa didisposisikan langsung ke balai (data dari PublicChannels::BALAI).
+ * Unit lain ditambahkan Super Admin lewat halaman Unit Kerja.
  *
  * Aman dijalankan ulang: unit yang kodenya sudah ada tidak disentuh, sehingga
  * suntingan Super Admin tidak tertimpa.
@@ -36,7 +39,13 @@ class UnitSeeder extends Seeder
             'level' => $data['level'],
             'parent_id' => $parent?->id,
             'sort' => $sort,
+            'email' => $data['email'] ?? null,
+            'cakupan_tiket' => $data['cakupan_tiket'] ?? 'semua',
         ]);
+
+        if (isset($data['fitur']) && $unit->wasRecentlyCreated) {
+            $unit->forceFill(['fitur' => $data['fitur']])->save();
+        }
 
         foreach ($data['children'] ?? [] as $i => $child) {
             $this->plant($child, $unit, $i + 1);
@@ -103,8 +112,30 @@ class UnitSeeder extends Seeder
             ],
             // Tiga Pusat bergaris komando langsung ke Menteri; ke Sekjen hanya pembinaan administratif.
             ['code' => 'PUS-STRAJAK', 'name' => 'Pusat Strategi Kebijakan Transmigrasi', 'short_name' => 'Pusstrajak', 'level' => $e2],
-            ['code' => 'PUS-BANGSDM', 'name' => 'Pusat Pengembangan Sumber Daya Manusia Transmigrasi', 'short_name' => 'Pusbang SDM', 'level' => $e2],
+            ['code' => 'PUS-BANGSDM', 'name' => 'Pusat Pengembangan Sumber Daya Manusia Transmigrasi', 'short_name' => 'Pusbang SDM', 'level' => $e2, 'children' => self::balai()],
             ['code' => 'PUS-DATIN', 'name' => 'Pusat Data dan Informasi Transmigrasi', 'short_name' => 'Pusdatin', 'level' => $e2],
         ];
+    }
+
+    public const BALAI_FITUR = ['tiket' => 'kelola', 'pesan_masuk' => 'kelola'];
+
+    /**
+     * Empat Balai (UPT) Pusbang SDM. Cakupan tiket "unit": balai hanya melihat
+     * tiket yang didisposisikan ke balainya. Hak akses unit: hanya Manajemen
+     * Tiket dan Pesan Masuk (Super Admin bisa menambah lewat Unit Kerja).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function balai(): array
+    {
+        return array_map(fn (array $b): array => [
+            'code' => 'BALAI-'.strtoupper($b['kode']),
+            'name' => $b['nama'],
+            'short_name' => $b['singkat'],
+            'level' => Unit::LEVEL_BALAI,
+            'email' => $b['email'] ?? null,
+            'cakupan_tiket' => 'unit',
+            'fitur' => self::BALAI_FITUR,
+        ], PublicChannels::BALAI);
     }
 }

@@ -8,6 +8,7 @@ import { TUR as adminRujukan } from './admin-rujukan';
 import { TUR as adminSambutan } from './admin-sambutan';
 import { TUR as adminTiket } from './admin-tiket';
 import { TUR as adminWbs } from './admin-wbs';
+import { TUR as adminWhatsApp } from './admin-whatsapp';
 import { TUR as akunWarga } from './akun-warga';
 import { TUR as publikChat } from './publik-chat';
 import { TUR as publikHalaman } from './publik-halaman';
@@ -21,6 +22,7 @@ export const SEMUA_TUR: Tur[] = [
     ...adminMatriks,
     ...adminTiket,
     ...adminPesanMasuk,
+    ...adminWhatsApp,
     ...adminRujukan,
     ...adminWbs,
     ...adminPengetahuan,

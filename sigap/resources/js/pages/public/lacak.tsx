@@ -66,6 +66,7 @@ const PILL: Record<string, string> = {
     baru: 'bg-[var(--tcd-info-soft,#e8f1fa)] text-[var(--tcd-info,#0b5fa5)]',
     verifikasi: 'bg-[var(--tcd-info-soft,#e8f0f7)] text-[var(--tcd-link,#003d68)]',
     diproses: 'bg-[var(--tcd-warning-soft,#fdf3e1)] text-[var(--tcd-warning,#9a5b00)]',
+    ditunda: 'bg-[var(--tcd-neutral-soft,#eef1f4)] text-[var(--tcd-neutral,#475467)]',
     selesai: 'bg-[var(--tcd-success-soft,#e7f4ef)] text-[var(--tcd-success,#0d7a5f)]',
     ditolak: 'bg-[var(--tcd-danger-soft,#fdecea)] text-[var(--tcd-danger,#b42318)]',
 };
@@ -266,12 +267,14 @@ function StatusCard({ data, kode }: { data: TicketData; kode: string }) {
 
     const rejected = data.status === 'ditolak';
     const internal = data.is_internal === true;
-    const current = Math.max(0, STEPS.indexOf(data.status as (typeof STEPS)[number]));
+    // Ditunda tetap di tahap Diproses, dengan label Ditunda.
+    const paused = data.status === 'ditunda';
+    const current = paused ? STEPS.indexOf('diproses') : Math.max(0, STEPS.indexOf(data.status as (typeof STEPS)[number]));
     const steps = rejected
         ? REJECTED_STEPS.map((s, i) => ({ key: s.key, label: s.label, done: i === 0, now: false, failed: i === 1 }))
         : STEPS.map((s, i) => ({
               key: s,
-              label: t(statusLabel(s)),
+              label: t(paused && s === 'diproses' ? 'Ditunda' : statusLabel(s)),
               done: i < current || data.status === 'selesai',
               now: i === current && data.status !== 'selesai',
               failed: false,

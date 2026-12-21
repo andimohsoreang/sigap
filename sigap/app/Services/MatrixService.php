@@ -109,6 +109,7 @@ class MatrixService
                 'total' => $all,
             ],
             'dampak' => $this->impactRows($period, $now),
+            'demografi' => $this->demographics($period),
             'kanal' => $this->kanalRows($byKanal),
             'kawasan' => $this->provinceCards($byProvince),
             'provinsi' => $this->provinceRows($byProvince, $this->locations($period)),
@@ -209,7 +210,8 @@ class MatrixService
      */
     private function aggregate(Builder $query, ?string $group, CarbonInterface $now): Collection
     {
-        $open = "'".implode("', '", TicketFilters::openStatuses())."'";
+        // EWS hanya untuk tiket yang tenggatnya berjalan (Ditunda tidak dihitung).
+        $open = "'".implode("', '", TicketFilters::slaRunningStatuses())."'";
         $done = TicketStatus::Selesai->value;
 
         $columns = [];
@@ -284,7 +286,7 @@ class MatrixService
     {
         $overdue = (clone $period)
             ->reorder()
-            ->whereIn('status', TicketFilters::openStatuses())
+            ->whereIn('status', TicketFilters::slaRunningStatuses())
             ->whereNotNull('sla_due_at')
             ->where('sla_due_at', '<', $now)
             ->toBase()
@@ -539,13 +541,101 @@ class MatrixService
                     'respons_jam' => $impact->responseHours(),
                     'selesai_hari' => $impact->resolveDays(),
                     'tiket' => $m['total'],
-                    'berjalan' => $m['counts']['baru'] + $m['counts']['verifikasi'] + $m['counts']['diproses'],
+                    'berjalan' => $m['counts']['baru'] + $m['counts']['verifikasi'] + $m['counts']['diproses'] + $m['counts']['ditunda'],
                     'lewat' => $m['ews'],
                     'tepat' => $m['tepat'],
                     'selesai' => $m['selesai_sla'],
                 ];
             })
             ->all();
+    }
+
+    /** Kelompok usia pelapor (tahun, saat melapor). */
+    public const AGE_BANDS = [
+        'u20' => ['Di bawah 20', 0, 19],
+        'u30' => ['20–29', 20, 29],
+        'u40' => ['30–39', 30, 39],
+        'u50' => ['40–49', 40, 49],
+        'u60' => ['50–59', 50, 59],
+        'u60p' => ['60 ke atas', 60, 200],
+    ];
+
+    /**
+     * Pelapor per jenis kelamin dan kelompok usia, dihitung per orang (bukan
+     * per tiket). Diturunkan dari NIK yang diisi pelapor; tanpa NIK yang sah
+     * masuk "Tidak diketahui".
+     *
+     * @return array{jenis_kelamin: list<array{key: string, label: string, total: int}>, usia: list<array{key: string, label: string, total: int}>, dari_nik: int, total: int}
+     */
+    /**
+     * Isi unduhan CSV Matriks: angka utama, rekap per kanal/kategori/provinsi/
+     * petugas, dampak, dan data pelapor untuk periode dan saringan yang sama.
+     *
+     * @param  array{0: CarbonInterface, 1: CarbonInterface}|null  $range
+     * @return array<string, mixed>
+     */
+    public function exportData(Builder $scope, ?array $range): array
+    {
+        $now = now();
+        $period = (clone $scope)->when($range, fn (Builder $q) => $q->whereBetween('created_at', $range));
+        $all = $this->aggregate($period, null, $now)->first() ?? $this->emptyMetrics();
+        $byKanal = $this->aggregate($period, TicketIntake::kanalSql(), $now);
+        $byProvince = $this->aggregate($period, 'tickets.province', $now);
+        $selesai = (clone $period)->where('status', TicketStatus::Selesai->value);
+        $resolutionHours = $this->stats->averageHours($selesai, 'created_at', 'resolved_at');
+
+        $rekap = [];
+        foreach (self::SUMBU as $sumbu => $label) {
+            $rekap[$label] = $this->matrixRows($period, $sumbu, $now, $byKanal, $byProvince);
+        }
+
+        return [
+            'total' => $all,
+            'respons_jam' => $this->stats->averageResponseHours($period),
+            'penyelesaian_hari' => $resolutionHours === null ? null : round($resolutionHours / 24, 1),
+            'rekap' => $rekap,
+            'dampak' => $this->impactRows($period, $now),
+            'demografi' => $this->demographics($period),
+        ];
+    }
+
+    public function demographicsFor(Builder $scope, ?array $range): array
+    {
+        return $this->demographics((clone $scope)->when($range, fn (Builder $q) => $q->whereBetween('created_at', $range)));
+    }
+
+    /** @return array{jenis_kelamin: list<array{key: string, label: string, total: int}>, usia: list<array{key: string, label: string, total: int}>, dari_nik: int, total: int} */
+    private function demographics(Builder $period): array
+    {
+        $count = 'COUNT(DISTINCT '.self::PELAPOR_SQL.')';
+
+        $gender = (clone $period)->toBase()->reorder()
+            ->selectRaw("COALESCE(tickets.reporter_gender, '-') as k, {$count} as n")
+            ->groupBy('k')->pluck('n', 'k');
+
+        $ageCase = collect(self::AGE_BANDS)
+            ->map(fn (array $b, string $key) => "WHEN tickets.reporter_age BETWEEN {$b[1]} AND {$b[2]} THEN '{$key}'")
+            ->implode(' ');
+        $age = (clone $period)->toBase()->reorder()
+            ->selectRaw("CASE {$ageCase} ELSE '-' END as k, {$count} as n")
+            ->groupBy('k')->pluck('n', 'k');
+
+        $total = (int) (clone $period)->toBase()->reorder()->selectRaw("{$count} as n")->value('n');
+        $known = (int) (clone $period)->toBase()->reorder()->whereNotNull('tickets.reporter_gender')->selectRaw("{$count} as n")->value('n');
+
+        return [
+            'jenis_kelamin' => [
+                ['key' => 'L', 'label' => 'Laki-laki', 'total' => (int) ($gender['L'] ?? 0)],
+                ['key' => 'P', 'label' => 'Perempuan', 'total' => (int) ($gender['P'] ?? 0)],
+                ['key' => '-', 'label' => 'Tidak diketahui', 'total' => (int) ($gender['-'] ?? 0)],
+            ],
+            'usia' => [
+                ...collect(self::AGE_BANDS)->map(fn (array $b, string $key) => ['key' => $key, 'label' => $b[0], 'total' => (int) ($age[$key] ?? 0)])->values()->all(),
+                ['key' => '-', 'label' => 'Tidak diketahui', 'total' => (int) ($age['-'] ?? 0)],
+            ],
+            'dari_nik' => $known,
+            'total' => $total,
+        ];
     }
 
     /** 24 → "1×24 jam", 72 → "3×24 jam", 120 → "5 hari". */
@@ -733,7 +823,7 @@ class MatrixService
     {
         return (clone $period)
             ->reorder()
-            ->whereIn('status', TicketFilters::openStatuses())
+            ->whereIn('status', TicketFilters::slaRunningStatuses())
             ->whereNotNull('sla_due_at')
             ->where('sla_due_at', '<', $now)
             ->with(['category:id,name', 'region:id,name', 'assignee:id,name'])

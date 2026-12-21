@@ -1,0 +1,218 @@
+/* Tema surel Contact Center Kementerian Transmigrasi.
+   Diinline otomatis oleh Laravel; hanya pakai CSS yang aman untuk klien surel. */
+
+body, body *:not(html):not(style):not(br):not(tr):not(code) {
+    box-sizing: border-box;
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', Helvetica, Arial, sans-serif;
+    position: relative;
+}
+
+body {
+    -webkit-text-size-adjust: none;
+    background-color: #eef2f4;
+    color: #1f2d33;
+    height: 100%;
+    line-height: 1.5;
+    margin: 0;
+    padding: 0;
+    width: 100% !important;
+}
+
+p, ul, ol, blockquote { line-height: 1.6; text-align: left; }
+a { color: #0e5b72; }
+a img { border: none; }
+
+h1 {
+    color: #0b3a4a;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.35;
+    margin-top: 0;
+    margin-bottom: 12px;
+    text-align: left;
+}
+
+h2 { color: #0b3a4a; font-size: 16px; font-weight: 700; margin-top: 0; text-align: left; }
+h3 { color: #0b3a4a; font-size: 14px; font-weight: 700; margin-top: 0; text-align: left; }
+
+p {
+    color: #33454c;
+    font-size: 15px;
+    margin-top: 0;
+    margin-bottom: 14px;
+}
+
+p.sub { font-size: 12px; }
+img { max-width: 100%; }
+
+/* Tata letak */
+.wrapper {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #eef2f4;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.content {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+/* Kepala */
+.header { padding: 28px 0 0; text-align: center; }
+
+.brand {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    background-color: #0e5b72;
+    border-top: 4px solid #c3a167;
+    border-radius: 10px 10px 0 0;
+    margin: 0 auto;
+    width: 570px;
+}
+
+.brand-cell { padding: 18px 28px; text-align: left; }
+.brand-logo { height: 40px; width: 40px; vertical-align: middle; }
+.brand-name { color: #ffffff; font-size: 17px; font-weight: 700; letter-spacing: 0.2px; line-height: 1.2; margin: 0; }
+.brand-sub { color: #cfe3ea; font-size: 12px; line-height: 1.3; margin: 2px 0 0; }
+
+/* Badan */
+.body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #eef2f4;
+    border-bottom: 1px solid #eef2f4;
+    border-top: 1px solid #eef2f4;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.inner-body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    background-color: #ffffff;
+    border: 1px solid #dde5e8;
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+    margin: 0 auto;
+    padding: 0;
+    width: 570px;
+}
+
+.inner-body a { word-break: break-all; }
+
+.subcopy { border-top: 1px solid #e4eaec; margin-top: 24px; padding-top: 20px; }
+.subcopy p { color: #5b6e75; font-size: 12px; }
+
+/* Kaki */
+.footer {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    margin: 0 auto;
+    padding: 0;
+    text-align: center;
+    width: 570px;
+}
+
+.footer p { color: #6b7d84; font-size: 12px; line-height: 1.6; text-align: center; margin-bottom: 6px; }
+.footer a { color: #0e5b72; text-decoration: underline; }
+
+/* Rincian (kunci–nilai) */
+.rincian {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #f5f8f9;
+    border: 1px solid #e1e8eb;
+    border-radius: 8px;
+    margin: 6px 0 22px;
+    width: 100%;
+}
+
+.rincian td { border-bottom: 1px solid #e6ecee; font-size: 14px; padding: 10px 14px; vertical-align: top; }
+.rincian tr:last-child td { border-bottom: 0; }
+.rincian .label { color: #5b6e75; width: 38%; }
+.rincian .nilai { color: #1f2d33; font-weight: 600; }
+.rincian .kode { font-family: 'JetBrains Mono', Menlo, Consolas, monospace; letter-spacing: 0.5px; }
+
+/* Tabel markdown (cadangan) */
+.table table {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 20px auto;
+    width: 100%;
+}
+
+.table th { border-bottom: 1px solid #e4eaec; color: #5b6e75; font-size: 13px; margin: 0; padding-bottom: 8px; text-align: left; }
+.table td { color: #33454c; font-size: 14px; line-height: 18px; margin: 0; padding: 8px 0; }
+
+.content-cell { max-width: 100vw; padding: 28px 30px 30px; }
+
+/* Tombol */
+.action {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 24px auto 26px;
+    padding: 0;
+    text-align: center;
+    width: 100%;
+    float: unset;
+}
+
+.button {
+    -webkit-text-size-adjust: none;
+    border-radius: 8px;
+    color: #ffffff;
+    display: inline-block;
+    font-size: 15px;
+    font-weight: 700;
+    overflow: hidden;
+    text-decoration: none;
+}
+
+.button-blue, .button-primary {
+    background-color: #0e5b72;
+    border-bottom: 12px solid #0e5b72;
+    border-left: 24px solid #0e5b72;
+    border-right: 24px solid #0e5b72;
+    border-top: 12px solid #0e5b72;
+}
+
+.button-green, .button-success {
+    background-color: #1f7a4d;
+    border-bottom: 12px solid #1f7a4d;
+    border-left: 24px solid #1f7a4d;
+    border-right: 24px solid #1f7a4d;
+    border-top: 12px solid #1f7a4d;
+}
+
+.button-red, .button-error {
+    background-color: #b42318;
+    border-bottom: 12px solid #b42318;
+    border-left: 24px solid #b42318;
+    border-right: 24px solid #b42318;
+    border-top: 12px solid #b42318;
+}
+
+/* Kutipan (alasan / tanggapan petugas) */
+.panel { border-left: 4px solid #c3a167; margin: 4px 0 22px; }
+.panel-content { background-color: #fbf7ef; color: #33454c; padding: 14px 16px; }
+.panel-content p { color: #33454c; font-size: 15px; margin-bottom: 0; }
+.panel-item { padding: 0; }
+.panel-item p:last-of-type { margin-bottom: 0; padding-bottom: 0; }
+
+.break-all { word-break: break-all; }

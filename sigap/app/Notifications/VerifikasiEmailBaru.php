@@ -16,10 +16,9 @@ class VerifikasiEmailBaru extends VerifikasiEmail
     {
         return (new MailMessage)
             ->subject('[Contact Center] Konfirmasi email baru akun Anda')
-            ->greeting('Halo!')
+            ->greeting('Verifikasi email baru Anda')
             ->line('Alamat email ini diminta menjadi email akun Contact Center Kementerian Transmigrasi. Klik tombol di bawah untuk memakainya.')
             ->action('Pakai email ini', $url)
-            ->line('Tautan ini berlaku 60 menit. Sebelum tautan diklik, akun tetap memakai email lama. Bila Anda tidak merasa meminta perubahan ini, abaikan surel ini.')
-            ->salutation('Salam, Tim Contact Center');
+            ->line('Tautan ini berlaku 60 menit. Sebelum tautan diklik, akun tetap memakai email lama. Bila Anda tidak merasa meminta perubahan ini, abaikan surel ini.');
     }
 }

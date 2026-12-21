@@ -43,12 +43,12 @@ export const TUR: Tur[] = [
                 syarat: (c) => c.aiAktif,
                 opsional: true,
                 judul: 'Tiga angka 30 hari',
-                teks: '"Selesai tanpa petugas" adalah porsi percakapan yang tuntas dijawab asisten. "Waktu tunggu petugas" adalah nilai tengah lama warga menunggu sejak diteruskan sampai balasan pertama petugas.',
+                teks: 'Di bawah daftar, "Tanpa petugas" adalah porsi percakapan yang tuntas dijawab asisten. "Tunggu petugas" adalah nilai tengah lama warga menunggu sejak diteruskan sampai balasan pertama petugas.',
             },
             {
                 sorot: 'pesan.tabs',
                 judul: 'Tab antrean petugas',
-                teks: '"Menunggu" berisi percakapan yang pesan terakhir warganya belum dibalas petugas. Setelah dibalas, percakapan pindah ke "Dibalas" sampai warga menulis lagi.',
+                teks: '"Perlu dibalas" (merah) berisi percakapan yang pesan terakhir warganya belum dibalas petugas, yang paling lama menunggu di atas. Setelah dibalas, percakapan pindah ke "Dibalas" sampai warga menulis lagi.',
             },
             {
                 sorot: 'pesan.tabs',
@@ -118,7 +118,7 @@ export const TUR: Tur[] = [
                 opsional: true,
                 hp: { sorot: 'pesan.tombol-detail' },
                 judul: 'Ringkasan dan alasan diteruskan',
-                teks: 'Baca "Ringkasan asisten" dan "Alasan diteruskan" sebelum membalas; kontak, riwayat tiket, dan rujukan warga juga ada di sini. Bila bagian ini tertutup, buka dengan tombol panah di kepala percakapan.',
+                teks: 'Baca "Ringkasan asisten" dan "Alasan diteruskan" sebelum membalas; kontak, riwayat tiket, dan rujukan warga juga ada di sini. Bila panel ini tertutup, buka dengan tombol "Detail" di kepala percakapan.',
             },
             {
                 sorot: 'pesan.catatan-ai',
@@ -130,7 +130,7 @@ export const TUR: Tur[] = [
                 sorot: 'pesan.utas',
                 opsional: true,
                 judul: 'Isi percakapan',
-                teks: 'Jawaban asisten bertanda ikon robot beserta sumbernya, balasan petugas berlabel "Petugas", dan pesan sistem tampil di tengah. Kartu konfirmasi data dan jawaban kepuasan warga juga muncul di sini.',
+                teks: 'Jawaban asisten bertanda ikon robot beserta sumbernya, balasan petugas berlabel "Petugas", dan pesan sistem tampil di tengah. Kartu formulir data pelapor dan jawaban kepuasan warga juga muncul di sini.',
             },
             {
                 sorot: 'pesan.balas',
@@ -151,7 +151,7 @@ export const TUR: Tur[] = [
                 syarat: kelola,
                 opsional: true,
                 judul: 'Tindak lanjut',
-                teks: 'Setiap percakapan ditutup dengan satu hasil lewat tombol di bagian ini. Arti tiap tombol dijelaskan di tur "Tombol tindak lanjut".',
+                teks: 'Langkah berikutnya punya satu tombol utama; angka 1-2-3 menunjukkan posisinya. Tindakan lain ada di panel kanan, atau di menu "Lainnya" bila layar sempit.',
             },
         ],
     },
@@ -183,10 +183,10 @@ export const TUR: Tur[] = [
                 teks: 'Khusus tamu: "Lupa kata sandi" mencocokkan NIK dan nomor HP terdaftar, "Daftarkan akun" membuat akun dari NIK dan nama. Warga menerima tombol di chat untuk membuat kata sandinya sendiri, berlaku 72 jam.',
             },
             {
-                sorot: 'pesan.konfirmasi-data',
+                sorot: 'pesan.data-pelapor',
                 opsional: true,
-                judul: 'Minta konfirmasi data',
-                teks: '"Minta konfirmasi data" mengirim kartu berisi nama, NIK tersamar, lokasi, dan kategori ke chat warga. Warga menjawab dengan tombol "Data sudah benar" atau "Ubah data".',
+                judul: 'Kirim formulir data pelapor',
+                teks: 'Tombol ini mengirim kartu "Isi data pelapor" ke chat. Warga mengisi nama, NIK, dan alamatnya sendiri, jadi data pribadi tidak lewat isi chat.',
             },
             {
                 sorot: 'pesan.aksi-tiket',
@@ -241,14 +241,14 @@ export const TUR: Tur[] = [
             },
             {
                 sorot: 'pesan.tabs',
-                judul: 'Buka tab "Menunggu"',
+                judul: 'Buka tab "Perlu dibalas"',
                 teks: 'Tab ini memuat percakapan yang pesan terakhir warganya belum dibalas petugas. Angkanya adalah pekerjaan yang menunggu sekarang.',
             },
             {
                 sorot: 'pesan.baris-pertama',
                 opsional: true,
                 judul: 'Lihat lama menunggunya',
-                teks: 'Waktu yang tebal berwarna kuning menunjukkan sejak kapan percakapan diteruskan ke petugas. Dahulukan yang paling lama, lalu klik barisnya untuk membuka percakapan.',
+                teks: 'Waktu tebal di kanan menunjukkan lama warga menunggu: oranye, lalu merah setelah 10 menit. Dahulukan yang paling lama, lalu klik barisnya untuk membuka percakapan.',
             },
             {
                 sorot: 'pesan.detail',
@@ -277,7 +277,7 @@ export const TUR: Tur[] = [
         kode: 'K-PESAN-02',
         jenis: 'kasus',
         judul: 'Aduan layak jadi tiket: verifikasi dan disposisi',
-        ringkas: 'Konfirmasi data pelapor, periksa isian, pilih unit kerja, lalu kawal sampai selesai.',
+        ringkas: 'Minta data pelapor, periksa isian, pilih unit kerja, lalu kawal sampai selesai.',
         versi: 1,
         durasi: '3 menit',
         kelompok: KELOMPOK,
@@ -293,9 +293,9 @@ export const TUR: Tur[] = [
                 teks: 'Alasan diteruskan "Aduan" berarti asisten menilai pesan warga perlu ditindaklanjuti unit kerja. Pastikan memang butuh penanganan, bukan pertanyaan yang cukup dijawab di chat.',
             },
             {
-                sorot: 'pesan.konfirmasi-data',
-                judul: 'Pastikan data pelapor',
-                teks: 'Sebelum tiket terbit, tekan "Minta konfirmasi data" agar warga memeriksa nama, lokasi, dan kategorinya. Setelah warga menekan "Data sudah benar", waktu konfirmasinya tercatat di bagian ini.',
+                sorot: 'pesan.data-pelapor',
+                judul: 'Minta data pelapor',
+                teks: 'Sebelum tiket terbit, kirim formulir data pelapor ke chat. Setelah warga mengisinya, langkah kedua tercentang dan datanya tampil di panel Detail.',
             },
             {
                 sorot: 'pesan.aksi-tiket',
@@ -550,7 +550,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'pesan.tabs',
                 judul: 'Pantau beban antrean',
-                teks: 'Angka di tiap tab menunjukkan beban saat ini. "Menunggu" yang menumpuk berarti petugas perlu bantuan.',
+                teks: 'Angka di tiap tab menunjukkan beban saat ini. "Perlu dibalas" yang menumpuk berarti petugas perlu bantuan.',
             },
             {
                 sorot: 'pesan.daftar',

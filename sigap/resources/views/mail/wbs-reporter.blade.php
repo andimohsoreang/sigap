@@ -1,15 +1,18 @@
 <x-mail::message>
-# Pembaruan laporan WBS
+# Ada pembaruan laporan WBS Anda
 
-Ada pembaruan pada laporan WBS Anda. Buka halaman Pantau Laporan dengan nomor dan kode akses Anda.
+Yth. Pelapor,
 
-Nomor laporan: {{ $nomor }}
+Laporan Whistleblowing System (WBS) Anda mendapat pembaruan dari Inspektorat Jenderal. Demi kerahasiaan, isi laporan tidak dicantumkan di surel ini.
+
+<x-mail::rincian :items="['Nomor laporan' => $nomor]" :kode="['Nomor laporan']" />
 
 <x-mail::button :url="$url">
-Pantau Laporan
+Pantau laporan
 </x-mail::button>
 
-Surel ini dikirim otomatis dan tidak memuat isi laporan. Jangan membalas surel ini.
+Buka halaman Pantau Laporan dengan nomor laporan dan kode akses yang Anda simpan saat melapor.
 
-{{ config('app.name') }} · Kementerian Transmigrasi Republik Indonesia
+Hormat kami,<br>
+**Inspektorat Jenderal Kementerian Transmigrasi**
 </x-mail::message>

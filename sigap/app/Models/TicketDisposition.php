@@ -45,6 +45,8 @@ class TicketDisposition extends Model
         'accepted_at',
         'closed_at',
         'return_reason',
+        'escalation_level',
+        'escalated_at',
     ];
 
     protected function casts(): array
@@ -53,6 +55,8 @@ class TicketDisposition extends Model
             'due_at' => 'datetime',
             'accepted_at' => 'datetime',
             'closed_at' => 'datetime',
+            'escalated_at' => 'datetime',
+            'escalation_level' => 'integer',
         ];
     }
 

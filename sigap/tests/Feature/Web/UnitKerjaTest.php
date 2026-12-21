@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Ticket;
 use App\Models\Unit;
 use App\Models\User;
+use App\Modules\Access\FeatureAccess;
 use Database\Seeders\MasterSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -39,7 +40,17 @@ class UnitKerjaTest extends TestCase
         $biroHukum = Unit::query()->where('code', 'SETJEN-HUKUM')->firstOrFail();
         $this->assertSame('Biro Hukum', $biroHukum->name);
         $this->assertSame('SETJEN', $biroHukum->parent->code);
-        $this->assertSame(0, Unit::query()->where('code', 'PUS-BANGSDM')->firstOrFail()->children()->count());
+        // Rapat 16 Des 2026: empat Balai (UPT) masuk daftar disposisi, di bawah Pusbang SDM.
+        $balai = Unit::query()->where('code', 'PUS-BANGSDM')->firstOrFail()->children()->orderBy('sort')->get();
+        $this->assertSame(['BALAI-YOGYAKARTA', 'BALAI-DENPASAR', 'BALAI-PEKANBARU', 'BALAI-BANJARMASIN'], $balai->pluck('code')->all());
+        $this->assertSame([Unit::LEVEL_BALAI], $balai->pluck('level')->unique()->values()->all());
+        $this->assertSame(['unit'], $balai->pluck('cakupan_tiket')->unique()->values()->all());
+        $this->assertSame('bppmt.denpasar@transmigrasi.go.id', $balai[1]->email);
+        // Balai hanya menangani tiket dan chat: menu lain tidak tampil.
+        $this->assertSame(UnitSeeder::BALAI_FITUR, $balai[1]->fitur);
+        $petugas = User::factory()->admin(UserRole::AdminKawasan)->create(['unit_id' => $balai[1]->id]);
+        $this->assertSame(['tiket' => 'kelola', 'pesan_masuk' => 'kelola'], FeatureAccess::grants($petugas->fresh()));
+        $this->assertContains('Balai Pelatihan dan Pemberdayaan Masyarakat Transmigrasi Denpasar', array_column(Unit::activeTree(), 'name'));
         $this->assertFalse(Unit::query()->where('code', 'like', 'UPT-%')->exists());
 
         Unit::query()->where('code', 'SETJEN-HUKUM')->update(['name' => 'Biro Hukum (disunting)']);
@@ -76,7 +87,7 @@ class UnitKerjaTest extends TestCase
                 ->where('units.1.depth', 1)
                 ->where('units.1.petugas', 1)
                 ->where('units.2.code', 'ITJEN')
-                ->has('levels', 3));
+                ->has('levels', 4));
     }
 
     public function test_super_admin_creates_updates_and_deactivates_unit_with_audit(): void

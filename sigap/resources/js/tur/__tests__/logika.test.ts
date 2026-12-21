@@ -40,7 +40,7 @@ const superAdmin = buatKonteks(
     props({ id: 1, role: 'super_admin', is_admin: true, fitur: { tiket: 'kelola', pesan_masuk: 'kelola', wbs: 'kelola' }, cakupan_tiket: 'semua' }),
     DESKTOP,
 );
-const pemilah = buatKonteks(
+const petugasLayanan = buatKonteks(
     props({ id: 2, role: 'admin_kawasan', is_admin: true, fitur: { tiket: 'kelola', disposisi: 'kelola' }, cakupan_tiket: 'semua' }),
     DESKTOP,
 );
@@ -83,21 +83,21 @@ describe('buatKonteks', () => {
 
     it('super admin dan admin lain dibedakan dari peran', () => {
         expect(superAdmin.peran).toBe('super_admin');
-        expect(pemilah.peran).toBe('admin');
+        expect(petugasLayanan.peran).toBe('admin');
         expect(petugasUnit.peran).toBe('admin');
     });
 
     it('boleh() mengikuti checklist: Kelola mencakup Lihat', () => {
-        expect(pemilah.boleh('tiket')).toBe(true);
-        expect(pemilah.boleh('tiket', 'kelola')).toBe(true);
-        expect(pemilah.boleh('wbs')).toBe(false);
+        expect(petugasLayanan.boleh('tiket')).toBe(true);
+        expect(petugasLayanan.boleh('tiket', 'kelola')).toBe(true);
+        expect(petugasLayanan.boleh('wbs')).toBe(false);
         expect(petugasUnit.boleh('tiket', 'lihat')).toBe(true);
         expect(petugasUnit.boleh('tiket', 'kelola')).toBe(false);
     });
 
     it('cakupan tiket hanya untuk admin', () => {
         expect(petugasUnit.cakupanTiket).toBe('unit');
-        expect(pemilah.cakupanTiket).toBe('semua');
+        expect(petugasLayanan.cakupanTiket).toBe('semua');
         expect(buatKonteks(props({ id: 9, role: 'warga', is_admin: false, cakupan_tiket: 'unit' }), DESKTOP).cakupanTiket).toBeNull();
     });
 
@@ -180,19 +180,19 @@ describe('pemilihan tur per konteks', () => {
         expect(kode(turUntuk(daftar, tamu))).toEqual(['F-LACAK-01']);
         expect(kode(turUntuk(daftar, warga))).toEqual(['F-LACAK-01']);
         expect(kode(turUntuk(daftar, superAdmin))).toEqual(['S-ADMIN-SUPER', 'F-TIKET-01', 'K-TIKET-01', 'T-TIKET-01']);
-        expect(kode(turUntuk(daftar, pemilah))).toEqual(['S-ADMIN-LAYANAN', 'F-TIKET-01', 'K-TIKET-01', 'T-TIKET-01']);
+        expect(kode(turUntuk(daftar, petugasLayanan))).toEqual(['S-ADMIN-LAYANAN', 'F-TIKET-01', 'K-TIKET-01', 'T-TIKET-01']);
         expect(kode(turUntuk(daftar, petugasUnit))).toEqual(['F-TIKET-01', 'T-TIKET-01']);
     });
 
     it('per halaman: hanya yang halamannya cocok', () => {
-        expect(kode(turDiHalaman(daftar, pemilah, '/admin/tiket?status=baru'))).toEqual([
+        expect(kode(turDiHalaman(daftar, petugasLayanan, '/admin/tiket?status=baru'))).toEqual([
             'S-ADMIN-LAYANAN',
             'F-TIKET-01',
             'K-TIKET-01',
             'T-TIKET-01',
         ]);
-        expect(kode(turDiHalaman(daftar, pemilah, '/admin/rujukan'))).toEqual(['S-ADMIN-LAYANAN']);
-        expect(kode(turDiHalaman(daftar, pemilah, '/lacak'))).toEqual([]);
+        expect(kode(turDiHalaman(daftar, petugasLayanan, '/admin/rujukan'))).toEqual(['S-ADMIN-LAYANAN']);
+        expect(kode(turDiHalaman(daftar, petugasLayanan, '/lacak'))).toEqual([]);
     });
 
     it('tur rusak atau `untuk` yang melempar galat dibuang, tidak menjatuhkan', () => {
@@ -234,22 +234,22 @@ describe('pemilihan tur per konteks', () => {
     });
 
     it('tawaran: satu tur, belum selesai atau dilewati, belum ditunda', () => {
-        const diHalaman = turDiHalaman(daftar, pemilah, '/admin/tiket');
-        expect(pilihTawaran(diHalaman, pemilah, {}, [])?.kode).toBe('F-TIKET-01');
-        expect(pilihTawaran(diHalaman, pemilah, { 'F-TIKET-01': { status: 'berjalan', versi: 1, langkah: 1 } }, [])?.kode).toBe('F-TIKET-01');
-        expect(pilihTawaran(diHalaman, pemilah, { 'F-TIKET-01': { status: 'selesai', versi: 1, langkah: 1 } }, [])).toBeNull();
-        expect(pilihTawaran(diHalaman, pemilah, { 'F-TIKET-01': { status: 'dilewati', versi: 1, langkah: 0 } }, [])).toBeNull();
-        expect(pilihTawaran(diHalaman, pemilah, {}, ['F-TIKET-01'])).toBeNull();
+        const diHalaman = turDiHalaman(daftar, petugasLayanan, '/admin/tiket');
+        expect(pilihTawaran(diHalaman, petugasLayanan, {}, [])?.kode).toBe('F-TIKET-01');
+        expect(pilihTawaran(diHalaman, petugasLayanan, { 'F-TIKET-01': { status: 'berjalan', versi: 1, langkah: 1 } }, [])?.kode).toBe('F-TIKET-01');
+        expect(pilihTawaran(diHalaman, petugasLayanan, { 'F-TIKET-01': { status: 'selesai', versi: 1, langkah: 1 } }, [])).toBeNull();
+        expect(pilihTawaran(diHalaman, petugasLayanan, { 'F-TIKET-01': { status: 'dilewati', versi: 1, langkah: 0 } }, [])).toBeNull();
+        expect(pilihTawaran(diHalaman, petugasLayanan, {}, ['F-TIKET-01'])).toBeNull();
         // Versi naik tidak membuat tur selesai ditawarkan lagi.
         const naik = diHalaman.map((t) => (t.kode === 'F-TIKET-01' ? { ...t, versi: 3 } : t));
-        expect(pilihTawaran(naik, pemilah, { 'F-TIKET-01': { status: 'selesai', versi: 1, langkah: 1 } }, [])).toBeNull();
+        expect(pilihTawaran(naik, petugasLayanan, { 'F-TIKET-01': { status: 'selesai', versi: 1, langkah: 1 } }, [])).toBeNull();
     });
 
     it('tips: sekali, hanya bila elemennya terlihat', () => {
-        const diHalaman = turDiHalaman(daftar, pemilah, '/admin/tiket');
-        expect(pilihTips(diHalaman, {}, () => true, pemilah)?.kode).toBe('T-TIKET-01');
-        expect(pilihTips(diHalaman, {}, () => false, pemilah)).toBeNull();
-        expect(pilihTips(diHalaman, { 'T-TIKET-01': { status: 'berjalan', versi: 1, langkah: 0 } }, () => true, pemilah)).toBeNull();
+        const diHalaman = turDiHalaman(daftar, petugasLayanan, '/admin/tiket');
+        expect(pilihTips(diHalaman, {}, () => true, petugasLayanan)?.kode).toBe('T-TIKET-01');
+        expect(pilihTips(diHalaman, {}, () => false, petugasLayanan)).toBeNull();
+        expect(pilihTips(diHalaman, { 'T-TIKET-01': { status: 'berjalan', versi: 1, langkah: 0 } }, () => true, petugasLayanan)).toBeNull();
     });
 });
 
@@ -266,7 +266,7 @@ describe('susunLangkah', () => {
                 langkah('Akhir'),
             ],
         });
-        expect(judul(t, pemilah)).toEqual(['Daftar', 'Ubah status', 'Akhir']);
+        expect(judul(t, petugasLayanan)).toEqual(['Daftar', 'Ubah status', 'Akhir']);
         expect(judul(t, petugasUnit)).toEqual(['Daftar', 'Hanya unit', 'Akhir']);
         expect(susunLangkah(t, petugasUnit).map((l) => l.asal)).toEqual([0, 2, 3]);
     });
@@ -293,8 +293,8 @@ describe('susunLangkah', () => {
                 langkah('Cari', { sorot: 'tiket.cari', hp: 'sama' }),
             ],
         });
-        expect(susunLangkah(t, pemilah).map((l) => l.sorot)).toEqual(['menu.tiket', 'tiket.tabel', 'tiket.cari']);
-        expect(susunLangkah(t, hp(pemilah)).map((l) => l.sorot)).toEqual(['tiket.kartu', 'tiket.cari']);
+        expect(susunLangkah(t, petugasLayanan).map((l) => l.sorot)).toEqual(['menu.tiket', 'tiket.tabel', 'tiket.cari']);
+        expect(susunLangkah(t, hp(petugasLayanan)).map((l) => l.sorot)).toEqual(['tiket.kartu', 'tiket.cari']);
     });
 
     it('opsional: dibuang bila elemennya tidak terlihat di halaman ini', () => {
@@ -307,12 +307,12 @@ describe('susunLangkah', () => {
             ],
         });
         const ada = (s: string) => s !== 'tiket.baris-pertama';
-        expect(judul(t, pemilah, { url: '/admin/tiket', terlihat: ada })).toEqual(['Tabel', 'Akhir']);
-        expect(judul(t, pemilah, { url: '/admin/tiket', terlihat: () => true })).toEqual(['Tabel', 'Baris', 'Akhir']);
+        expect(judul(t, petugasLayanan, { url: '/admin/tiket', terlihat: ada })).toEqual(['Tabel', 'Akhir']);
+        expect(judul(t, petugasLayanan, { url: '/admin/tiket', terlihat: () => true })).toEqual(['Tabel', 'Baris', 'Akhir']);
         // Tanpa pemeriksa elemen (mis. di Pusat Panduan) langkah opsional tetap dihitung.
-        expect(judul(t, pemilah)).toEqual(['Tabel', 'Baris', 'Akhir']);
+        expect(judul(t, petugasLayanan)).toEqual(['Tabel', 'Baris', 'Akhir']);
         // Langkah wajib tetap ada walau elemennya tidak terlihat (tampil di tengah layar).
-        expect(judul(t, pemilah, { url: '/admin/tiket', terlihat: () => false })).toEqual(['Tabel', 'Akhir']);
+        expect(judul(t, petugasLayanan, { url: '/admin/tiket', terlihat: () => false })).toEqual(['Tabel', 'Akhir']);
     });
 
     it('opsional diperiksa terhadap sorot yang berlaku di layar ini (hp.sorot di HP)', () => {
@@ -321,8 +321,8 @@ describe('susunLangkah', () => {
             langkah: [langkah('Baris', { sorot: 'tiket.baris-pertama', hp: { sorot: 'tiket.kartu-pertama' }, opsional: true }), langkah('Akhir')],
         });
         const hanyaKartu = (s: string) => s === 'tiket.kartu-pertama';
-        expect(judul(t, hp(pemilah), { url: '/admin/tiket', terlihat: hanyaKartu })).toEqual(['Baris', 'Akhir']);
-        expect(judul(t, pemilah, { url: '/admin/tiket', terlihat: hanyaKartu })).toEqual(['Akhir']);
+        expect(judul(t, hp(petugasLayanan), { url: '/admin/tiket', terlihat: hanyaKartu })).toEqual(['Baris', 'Akhir']);
+        expect(judul(t, petugasLayanan, { url: '/admin/tiket', terlihat: hanyaKartu })).toEqual(['Akhir']);
     });
 
     it('langkah pertama opsional yang tidak ada: tur mulai dari langkah berikutnya', () => {
@@ -334,7 +334,7 @@ describe('susunLangkah', () => {
                 langkah('Akhir'),
             ],
         });
-        const siap = susunLangkah(t, pemilah, { url: '/admin/chat', terlihat: (s) => s !== 'pesan.kosong' });
+        const siap = susunLangkah(t, petugasLayanan, { url: '/admin/chat', terlihat: (s) => s !== 'pesan.kosong' });
         expect(siap.map((l) => l.asal)).toEqual([1, 2]);
         expect(posisiMulai(t, siap, undefined)).toBe(0);
     });
@@ -356,7 +356,7 @@ describe('susunLangkah', () => {
                 langkah('Kembali', { halaman: '/admin/chat' }),
             ],
         });
-        const siap = susunLangkah(t, pemilah, { url: '/admin/chat', terlihat: () => false });
+        const siap = susunLangkah(t, petugasLayanan, { url: '/admin/chat', terlihat: () => false });
         expect(siap.map((l) => l.halaman)).toEqual([null, '/admin/rujukan', '/admin/rujukan', '/admin/rujukan', '/admin/chat']);
         // Langkah opsional di halaman lain belum bisa diperiksa, jadi tetap ada.
         expect(siap).toHaveLength(5);
@@ -372,7 +372,7 @@ describe('susunLangkah', () => {
             halaman: '/admin/chat',
             langkah: [langkah('Mulai'), langkah('Pindah', { halaman: '/admin/rujukan', syarat: () => false }), langkah('Di rujukan')],
         });
-        expect(susunLangkah(t, pemilah).map((l) => [l.langkah.judul, l.halaman])).toEqual([
+        expect(susunLangkah(t, petugasLayanan).map((l) => [l.langkah.judul, l.halaman])).toEqual([
             ['Mulai', null],
             ['Di rujukan', '/admin/rujukan'],
         ]);
@@ -446,7 +446,7 @@ describe('Pusat Panduan', () => {
     ];
 
     it('urutan: Mulai di sini, Halaman ini, per kelompok, Contoh kasus; tips dan tur kosong tidak ikut', () => {
-        const bagian = bagianPusat(daftar, pemilah, '/admin/tiket');
+        const bagian = bagianPusat(daftar, petugasLayanan, '/admin/tiket');
         expect(bagian.map((b) => [b.judul, b.tur.map((t) => t.kode)])).toEqual([
             ['Mulai di sini', ['S-ADMIN']],
             ['Halaman ini', ['F-TIKET-01', 'K-TIKET-01']],
@@ -457,7 +457,7 @@ describe('Pusat Panduan', () => {
     });
 
     it('bagian tanpa isi tidak ditampilkan; konteks lain mendapat daftarnya sendiri', () => {
-        expect(bagianPusat(daftar, pemilah, '/admin/rujukan').map((b) => b.judul)).toEqual([
+        expect(bagianPusat(daftar, petugasLayanan, '/admin/rujukan').map((b) => b.judul)).toEqual([
             'Mulai di sini',
             'Manajemen Tiket',
             'Pesan Masuk',

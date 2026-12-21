@@ -89,8 +89,8 @@ export const TUR: Tur[] = [
         kode: 'F-PENGATURAN-02',
         jenis: 'fitur',
         judul: 'SLA & EWS',
-        ringkas: 'Membaca target waktu layanan per tingkat dampak dan memahami sakelar peringatan EWS.',
-        versi: 1,
+        ringkas: 'Target waktu layanan, peringatan EWS, peringatan dini, dan eskalasi disposisi.',
+        versi: 2,
         durasi: '2 menit',
         kelompok: 'Pengaturan',
         untuk: lihatPengaturan,
@@ -117,7 +117,19 @@ export const TUR: Tur[] = [
             {
                 sorot: 'pengaturan.ews',
                 judul: 'Peringatan EWS',
-                teks: 'Bila aktif, setiap pagi sistem memeriksa tiket yang lewat tenggat dan mengirim satu ringkasan kepada petugas yang berwenang. Tiap tiket hanya diperingatkan sekali per pelanggaran.',
+                teks: 'Bila aktif, sistem memeriksa tiket tiap jam pada hari kerja dan mengirim satu ringkasan kepada petugas yang berwenang. Tiap tiket hanya diperingatkan sekali per pelanggaran.',
+            },
+            {
+                sorot: 'pengaturan.ews-dini',
+                judul: 'Peringatan dini',
+                teks: 'Berapa jam sebelum tenggat habis petugas diingatkan, bawaannya 24 jam. Isi 0 untuk mematikan peringatan dini; peringatan lewat tenggat tetap jalan.',
+                opsional: true,
+            },
+            {
+                sorot: 'pengaturan.eskalasi',
+                judul: 'Eskalasi disposisi',
+                teks: 'Bila unit belum menerima disposisi dalam batas jam ini, petugas unit dan pengirim disposisi diingatkan, lalu Super Admin bila masih belum diterima. Isi 0 untuk mematikan.',
+                opsional: true,
             },
             {
                 sorot: 'pengaturan.ews',

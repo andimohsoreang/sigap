@@ -30,7 +30,7 @@ export function slaDeadline(iso: string | null, open: boolean): { text: string; 
 }
 
 /** Status tiket yang masih berjalan (tenggat SLA masih berlaku). */
-export const OPEN_STATUSES = ['baru', 'verifikasi', 'diproses'];
+export const OPEN_STATUSES = ['baru', 'verifikasi', 'diproses', 'ditunda'];
 
 /** Label sumber laporan Input Manual (StoreInputManualRequest). */
 export const SOURCE_LABEL: Record<string, string> = {
@@ -38,6 +38,7 @@ export const SOURCE_LABEL: Record<string, string> = {
     call_center: 'Telepon call center',
     surat: 'Surat / pos',
     live_chat: 'Live chat Contact Center',
+    whatsapp: 'WhatsApp Contact Center',
     instagram: 'Instagram',
     x: 'X / Twitter',
     facebook: 'Facebook',

@@ -146,7 +146,7 @@ class MatriksTest extends TestCase
                 // Matriks per kategori (baris Infrastruktur Dasar).
                 ->where('rekap.matriks.rows.0.label', 'Infrastruktur Dasar')
                 ->where('rekap.matriks.rows.0.param', ['category_id' => (string) $this->infra->id])
-                ->where('rekap.matriks.rows.0.counts', ['baru' => 1, 'verifikasi' => 1, 'diproses' => 1, 'selesai' => 0, 'ditolak' => 1])
+                ->where('rekap.matriks.rows.0.counts', ['baru' => 1, 'verifikasi' => 1, 'diproses' => 1, 'ditunda' => 0, 'selesai' => 0, 'ditolak' => 1])
                 ->where('rekap.matriks.rows.0.total', 4)
                 ->where('rekap.matriks.rows.0.ews', 2)
                 ->where('rekap.matriks.rows.0.sla_pct', null)
@@ -237,8 +237,10 @@ class MatriksTest extends TestCase
                 ->where('rekap.matriks.rows.1.key', 'chat')
                 ->where('rekap.matriks.rows.1.param', ['kanal' => 'chat'])
                 ->where('rekap.matriks.rows.1.total', 2)
-                ->where('rekap.matriks.rows.2.key', 'medsos')
-                ->where('rekap.matriks.rows.2.total', 1));
+                ->where('rekap.matriks.rows.2.key', 'whatsapp')
+                ->where('rekap.matriks.rows.2.total', 0)
+                ->where('rekap.matriks.rows.3.key', 'medsos')
+                ->where('rekap.matriks.rows.3.total', 1));
 
         $this->actingAs($admin)
             ->get('/admin/matriks?sumbu=petugas')
@@ -313,8 +315,8 @@ class MatriksTest extends TestCase
                 ->where('rekap.kpi.sla_pct', null)
                 ->where('rekap.kpi.respons_jam', null)
                 ->where('rekap.kpi.penyelesaian_hari', null)
-                // Rekap per kanal: 6 kanal utama tetap tampil walau kosong.
-                ->has('rekap.matriks.rows', 6)
+                // Rekap per kanal: 7 kanal utama tetap tampil walau kosong.
+                ->has('rekap.matriks.rows', 7)
                 ->where('rekap.matriks.rows.0.total', 0)
                 ->where('rekap.matriks.rows.0.pelapor', 0)
                 ->where('rekap.matriks.rows.0.sla_pct', null)
@@ -443,5 +445,108 @@ class MatriksTest extends TestCase
             $this->assertSame(2, $provinsi['Kalimantan Utara']['selesai']);
             $this->assertArrayNotHasKey('Sulawesi Selatan', $provinsi->all());
         });
+    }
+
+    public function test_rekap_counts_reporters_by_gender_and_age_from_nik(): void
+    {
+        $admin = $this->superAdmin();
+        // Laki-laki 35 th (dua tiket, satu orang), perempuan 25 th, NIK tak sah, tanpa NIK.
+        $this->ticket(['reporter_nik' => '7501012304910003']);
+        $this->ticket(['reporter_nik' => '7501012304910003']);
+        $this->ticket(['reporter_nik' => '7501016304010003']);
+        $this->ticket(['reporter_nik' => '7501019913900001']);
+        $this->ticket(['reporter_nik' => null, 'reporter_email' => 'warga@contoh.id']);
+        // Di luar periode: tidak dihitung.
+        $this->ticket(['reporter_nik' => '7501016304010007', 'created_at' => now()->subMonths(2)]);
+
+        $this->actingAs($admin)->get('/admin/matriks')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rekap.demografi.total', 4)
+                ->where('rekap.demografi.dari_nik', 2)
+                ->where('rekap.demografi.jenis_kelamin.0', ['key' => 'L', 'label' => 'Laki-laki', 'total' => 1])
+                ->where('rekap.demografi.jenis_kelamin.1', ['key' => 'P', 'label' => 'Perempuan', 'total' => 1])
+                ->where('rekap.demografi.jenis_kelamin.2', ['key' => '-', 'label' => 'Tidak diketahui', 'total' => 2])
+                ->where('rekap.demografi.usia.1.total', 1)
+                ->where('rekap.demografi.usia.2.total', 1)
+                ->where('rekap.demografi.usia.6.total', 2));
+
+        $t = Ticket::query()->where('reporter_nik_hash', '!=', null)->first();
+        $this->assertNotNull($t->reporter_gender);
+    }
+
+    public function test_gender_and_age_filters_narrow_rekap_and_ticket_list(): void
+    {
+        $admin = $this->superAdmin();
+        $this->ticket(['reporter_nik' => '7501012304910003']); // L, 35
+        $this->ticket(['reporter_nik' => '7501016304010003']); // P, 25
+        $this->ticket(['reporter_nik' => '7501016512900003']); // P, 35
+        $this->ticket(['reporter_nik' => null]);
+
+        $this->actingAs($admin)->get('/admin/matriks?jk=P')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rekap.total', 2)
+                ->where('tickets.meta.total', 2)
+                ->where('filters.jk', 'P')
+                ->where('chips', fn ($chips) => collect($chips)->contains('label', 'Jenis kelamin: Perempuan')));
+
+        $this->actingAs($admin)->get('/admin/matriks?jk=P&usia=u40')
+            ->assertInertia(fn (Assert $page) => $page->where('rekap.total', 1)->where('tickets.meta.total', 1));
+
+        $this->actingAs($admin)->get('/admin/matriks?usia=-')
+            ->assertInertia(fn (Assert $page) => $page->where('rekap.total', 1));
+
+        $this->actingAs($admin)->get('/admin/tiket?jk=L')
+            ->assertInertia(fn (Assert $page) => $page->where('tickets.meta.total', 1));
+
+        // Nilai tak dikenal diabaikan.
+        $this->actingAs($admin)->get('/admin/matriks?jk=X&usia=abc')
+            ->assertInertia(fn (Assert $page) => $page->where('rekap.total', 4)->where('filters.jk', ''));
+    }
+
+    public function test_reporter_data_csv_follows_period_and_filters(): void
+    {
+        $admin = $this->superAdmin();
+        $this->ticket(['reporter_nik' => '7501012304910003']); // L, 35
+        $this->ticket(['reporter_nik' => '7501016304010003']); // P, 25
+        $this->ticket(['reporter_nik' => '7501016304010007', 'created_at' => now()->subMonths(2)]);
+
+        $csv = $this->actingAs($admin)->get('/admin/matriks/data-pelapor.csv?jk=P')
+            ->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8')
+            ->streamedContent();
+
+        $this->assertStringContainsString('Periode,"Oktober 2026"', $csv);
+        $this->assertStringContainsString('Jenis kelamin: Perempuan', $csv);
+        $this->assertStringContainsString('"Jenis kelamin",Perempuan,1,100%', $csv);
+        $this->assertStringContainsString('"Kelompok usia",20–29,1,100%', $csv);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'matriks.demografi_diunduh']);
+
+        // Bukan admin: tidak bisa mengunduh.
+        $warga = User::factory()->create();
+        $this->actingAs($warga)->get('/admin/matriks/data-pelapor.csv')->assertRedirect();
+    }
+
+    public function test_full_rekap_csv_contains_all_axes_and_follows_filters(): void
+    {
+        $admin = $this->superAdmin();
+        $this->seedTickets($admin);
+
+        $csv = $this->actingAs($admin)->get('/admin/matriks/rekap.csv')
+            ->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8')
+            ->streamedContent();
+
+        $this->assertStringContainsString('Periode,"Oktober 2026"', $csv);
+        $this->assertStringContainsString('"Laporan masuk",6', $csv);
+        foreach (['REKAP PER KANAL LAYANAN', 'REKAP PER KATEGORI', 'REKAP PER PROVINSI', 'REKAP PER PETUGAS', 'TINGKAT DAMPAK', 'DATA PELAPOR'] as $bagian) {
+            $this->assertStringContainsString($bagian, $csv);
+        }
+        $this->assertStringContainsString('Pelapor,Laporan,Menunggu,Diverifikasi,Diproses,Ditunda,Selesai,Ditolak', $csv);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'matriks.diunduh']);
+
+        // Saringan kategori ikut: hanya 2 tiket tata kelola lahan.
+        $lahan = $this->actingAs($admin)->get('/admin/matriks/rekap.csv?category_id='.$this->lahan->id)->streamedContent();
+        $this->assertStringContainsString('"Laporan masuk",2', $lahan);
+        $this->assertStringContainsString('Kategori: ', $lahan);
     }
 }

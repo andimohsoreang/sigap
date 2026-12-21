@@ -14,6 +14,7 @@ use App\Models\TicketReply;
 use App\Models\Unit;
 use App\Models\User;
 use App\Modules\ContactCenter\ChatService;
+use App\Modules\WhatsApp\WhatsAppTicket;
 use App\Support\Provinces;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
@@ -87,9 +88,9 @@ class TicketService
      *
      * @throws ValidationException bila transisi tidak diizinkan
      */
-    public function changeStatus(Ticket $ticket, TicketStatus $status, ?User $actor = null, ?string $note = null): Ticket
+    public function changeStatus(Ticket $ticket, TicketStatus $status, ?User $actor = null, ?string $note = null, ?array $pause = null): Ticket
     {
-        $changed = DB::transaction(function () use ($ticket, $status, $actor, $note) {
+        $changed = DB::transaction(function () use ($ticket, $status, $actor, $note, $pause) {
             /** @var Ticket $locked */
             $locked = Ticket::query()->whereKey($ticket->getKey())->lockForUpdate()->firstOrFail();
             $from = $locked->status;
@@ -106,8 +107,39 @@ class TicketService
                 ]);
             }
 
+            // Tiket WhatsApp: percakapan terbaru wajib diimpor sebelum ditutup Selesai.
+            if ($status === TicketStatus::Selesai && app(WhatsAppTicket::class)->needsImport($locked)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Impor dulu chat WhatsApp terbaru dengan warga. Tiket WhatsApp baru bisa diselesaikan setelah percakapannya tercatat.',
+                ]);
+            }
+
             $now = Carbon::now();
             $locked->status = $status;
+
+            if ($status === TicketStatus::Ditunda) {
+                $reason = trim((string) ($pause['reason'] ?? ''));
+                $eta = $pause['eta'] ?? null;
+                if ($reason === '' || $eta === null) {
+                    throw ValidationException::withMessages([
+                        'pause_reason' => 'Tulis alasan penundaan dan perkiraan tanggal dilanjutkan.',
+                    ]);
+                }
+                $locked->paused_at = $now;
+                $locked->pause_reason = mb_substr($reason, 0, 500);
+                $locked->resume_eta = Carbon::parse($eta, 'Asia/Jakarta')->toDateString();
+                $locked->resume_reminded_at = null;
+            } elseif ($from === TicketStatus::Ditunda) {
+                // Lama penundaan tidak dihitung: tenggat SLA digeser sepanjang itu.
+                $seconds = $locked->paused_at ? max(0, (int) $locked->paused_at->diffInSeconds($now, true)) : 0;
+                $locked->paused_seconds = (int) $locked->paused_seconds + $seconds;
+                if ($locked->sla_due_at !== null && $seconds > 0) {
+                    $locked->sla_due_at = $locked->sla_due_at->copy()->addSeconds($seconds);
+                }
+                $locked->paused_at = null;
+                $locked->resume_eta = null;
+                $locked->resume_reminded_at = null;
+            }
 
             if ($status !== TicketStatus::Baru && $locked->responded_at === null) {
                 $locked->responded_at = $now;
@@ -130,6 +162,7 @@ class TicketService
             // Tiket dibuka kembali: pelanggaran SLA berikutnya diberi EWS lagi.
             if ($reopened) {
                 $locked->ews_notified_at = null;
+                $locked->sla_warned_at = null;
 
                 // Tiket duplikat yang dibuka kembali diproses sendiri lagi.
                 if ($locked->duplicate_of_id !== null) {
@@ -140,7 +173,7 @@ class TicketService
             }
 
             // Tiket publik: penanggung jawab hanya dari petugas unit yang menerima
-            // disposisi, sehingga pemilah yang memverifikasi lebih dulu tidak
+            // disposisi, sehingga petugas layanan yang memverifikasi lebih dulu tidak
             // tercatat sebagai Petugas. Tiket internal tanpa disposisi tetap
             // dipegang petugas yang pertama menanganinya.
             if ($actor !== null && $locked->is_internal && $locked->assignee_id === null && $locked->unit_id === null) {
@@ -156,13 +189,27 @@ class TicketService
                 DispositionService::reopenLast($locked);
             }
 
+            $pauseNote = $status === TicketStatus::Ditunda
+                ? 'Alasan: '.rtrim($locked->pause_reason, '.!? ').'. Perkiraan dilanjutkan '.$locked->resume_eta->locale('id')->translatedFormat('j F Y').'.'
+                : null;
+
             TicketHistory::create([
                 'ticket_id' => $locked->id,
                 'from_status' => $from instanceof TicketStatus ? $from->value : $from,
                 'to_status' => $status->value,
                 'actor_id' => $actor?->id,
-                'note' => $note,
+                'note' => trim(implode(' ', array_filter([$pauseNote, $note]))) ?: null,
             ]);
+
+            // Pelapor perlu tahu kenapa tiketnya berhenti sementara.
+            if ($status === TicketStatus::Ditunda) {
+                TicketReply::create([
+                    'ticket_id' => $locked->id,
+                    'author_id' => $actor?->id,
+                    'body' => 'Penanganan pengaduan Anda ditunda sementara. '.$pauseNote,
+                    'is_public' => true,
+                ]);
+            }
 
             // Alasan penolakan ditujukan ke pelapor: disimpan sebagai tanggapan
             // publik agar terlihat di halaman Lacak dan ikut surel status.
@@ -184,7 +231,11 @@ class TicketService
             // Catatan status bersifat internal: notifikasi petugas hanya memuat status barunya.
             $this->broadcastTicket($ticket, 'status', "Status diubah menjadi {$status->label()}.");
             // Pelapor menerima status baru; alasan hanya untuk penolakan.
-            $this->reporters->statusChanged($ticket, $status === TicketStatus::Ditolak && filled($note) ? trim($note) : null);
+            $this->reporters->statusChanged($ticket, match (true) {
+                $status === TicketStatus::Ditolak && filled($note) => trim($note),
+                $status === TicketStatus::Ditunda => $ticket->pause_reason,
+                default => null,
+            });
 
             if ($ticket->status === TicketStatus::Selesai) {
                 try {

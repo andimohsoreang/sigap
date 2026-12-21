@@ -48,6 +48,7 @@ class User extends Authenticatable implements MustVerifyEmail
     /** Nilai default model baru (sama dengan default kolom DB). */
     protected $attributes = [
         'is_active' => true,
+        'is_serving' => true,
     ];
 
     protected $hidden = [
@@ -67,6 +68,10 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'role' => UserRole::class,
             'is_active' => 'boolean',
+            // Status petugas: Sedang Melayani (true) atau Istirahat (false).
+            'is_serving' => 'boolean',
+            'serving_changed_at' => 'datetime',
+            'last_seen_at' => 'datetime',
             // D-01: NIK dienkripsi; login/pencarian memakai nik_hash.
             'nik' => 'encrypted',
         ];

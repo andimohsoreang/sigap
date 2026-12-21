@@ -27,11 +27,10 @@ class AturUlangSandi extends ResetPassword implements ShouldQueue
 
         return (new MailMessage)
             ->subject('[Contact Center] Atur ulang kata sandi')
-            ->greeting('Halo!')
+            ->greeting('Atur ulang kata sandi')
             ->line('Kami menerima permintaan untuk mengatur ulang kata sandi akun Contact Center Anda.')
             ->action('Atur ulang kata sandi', $url)
             ->line("Tautan ini berlaku {$minutes} menit dan hanya dapat dipakai satu kali.")
-            ->line('Bila Anda tidak meminta ini, abaikan surel ini. Kata sandi Anda tidak akan berubah.')
-            ->salutation('Salam, Tim Contact Center');
+            ->line('Bila Anda tidak meminta ini, abaikan surel ini. Kata sandi Anda tidak akan berubah.');
     }
 }

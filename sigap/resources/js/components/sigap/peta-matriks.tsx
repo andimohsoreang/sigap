@@ -21,6 +21,7 @@ const STATUS_WARNA: Record<string, string> = {
     baru: '#c29642',
     verifikasi: '#0093b6',
     diproses: '#003d68',
+    ditunda: '#64748b',
     selesai: '#0d7a5f',
     ditolak: '#b4456c',
 };

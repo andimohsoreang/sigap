@@ -417,4 +417,39 @@ export const TUR: Tur[] = [
             },
         ],
     },
+    {
+        kode: 'F-PANEL-PERINGATAN',
+        jenis: 'fitur',
+        judul: 'Suara dan pemberitahuan browser',
+        ringkas: 'Bunyi saat ada pesan warga atau notifikasi baru, dan pemberitahuan saat tab panel tidak dibuka.',
+        versi: 1,
+        durasi: '1 menit',
+        kelompok: KELOMPOK,
+        untuk: adalahAdmin,
+        halaman: PANEL,
+        mulai: '/admin',
+        tawarkan: false,
+        langkah: [
+            {
+                sorot: 'admin.lonceng',
+                judul: 'Buka lonceng',
+                teks: 'Tekan ikon lonceng. Di bagian bawahnya ada "Peringatan di perangkat ini" untuk mengatur suara dan pemberitahuan browser.',
+                interaktif: true,
+            },
+            {
+                sorot: 'admin.lonceng',
+                judul: 'Suara',
+                teks: 'Sakelar "Suara" di bawah lonceng membuat panel berbunyi saat ada pesan warga atau notifikasi baru. Peringatan penting seperti tenggat SLA memakai tiga nada.',
+            },
+            {
+                sorot: 'admin.lonceng',
+                judul: 'Pemberitahuan browser',
+                teks: 'Nyalakan sakelar "Pemberitahuan browser", lalu pilih "Izinkan" di browser. Pemberitahuan muncul saat tab Contact Center tidak dibuka, dan bila diklik langsung membuka halamannya.',
+            },
+            {
+                judul: 'Perlu diketahui',
+                teks: 'Pilihan ini berlaku per perangkat. Suara baru aktif setelah Anda sekali klik di halaman, dan tab panel harus tetap terbuka walau di latar belakang.',
+            },
+        ],
+    },
 ];

@@ -91,8 +91,8 @@ export const TUR: Tur[] = [
             },
             {
                 sorot: 'matriks.cetak',
-                judul: 'Cetak',
-                teks: 'Tombol "Print" mencetak halaman ini tanpa menu samping. Periode, provinsi, dan saringan yang aktif tercetak di bagian atas.',
+                judul: 'Cetak atau unduh',
+                teks: '"Print" mencetak halaman ini beserta periode dan saringan yang aktif. "Unduh CSV" di sebelahnya menyimpan seluruh rekap untuk Excel, hanya angka tanpa identitas pelapor.',
             },
         ],
     },
@@ -145,6 +145,12 @@ export const TUR: Tur[] = [
                 sorot: 'matriks.peta',
                 judul: 'Saring dari peta',
                 teks: 'Klik provinsi di peta untuk menyaring halaman ke provinsi itu, dan klik lagi untuk kembali ke nasional. Arahkan kursor ke provinsi untuk melihat rinciannya.',
+            },
+            {
+                sorot: 'matriks.demografi',
+                judul: 'Data pelapor',
+                teks: 'Kartu ini membagi pelapor menurut jenis kelamin dan kelompok usia, dihitung per orang dan ikut saringan periode serta provinsi. Keduanya dibaca dari NIK yang diisi pelapor, jadi pelapor tanpa NIK masuk Tidak diketahui.',
+                opsional: true,
             },
         ],
     },

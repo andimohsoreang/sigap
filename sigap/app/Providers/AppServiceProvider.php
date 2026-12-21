@@ -11,6 +11,7 @@ use App\Support\Nik;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -20,6 +21,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Uji email: alihkan semua surel ke satu kotak masuk (bukan produksi).
+        if (! $this->app->isProduction() && filled($to = config('mail.always_to'))) {
+            Mail::alwaysTo($to);
+        }
+
         // D-01: produksi wajib punya NIK_HASH_KEY — gagal jelas saat boot
         // (request web/API), bukan diam-diam memakai APP_KEY. Perintah artisan
         // tetap jalan agar `config:cache`/`key:generate` dapat dipakai.
@@ -58,6 +64,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('chat', fn (Request $request) => [
             Limit::perMinute(20)->by('chat:s:'.$chatKey($request)),
             Limit::perMinute(60)->by('chat:ip:'.$request->ip()),
+        ]);
+        // Tanda "sedang mengetik": klien mengirim paling cepat tiap 3 detik.
+        RateLimiter::for('chat-ketik', fn (Request $request) => [
+            Limit::perMinute(30)->by('chat-ketik:s:'.$chatKey($request)),
+            Limit::perMinute(240)->by('chat-ketik:ip:'.$request->ip()),
         ]);
         RateLimiter::for('chat-mulai', fn (Request $request) => Limit::perMinutes(10, 5)->by('chat-mulai:'.$request->ip()));
         RateLimiter::for('chat-baca', fn (Request $request) => [

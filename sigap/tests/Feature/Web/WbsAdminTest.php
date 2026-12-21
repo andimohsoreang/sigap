@@ -399,7 +399,7 @@ class WbsAdminTest extends TestCase
     public function test_reporter_mail_is_generic_and_mail_failure_does_not_break_the_request(): void
     {
         $html = (new WbsReporterMail('WBS-261212-ABCDEF'))->render();
-        $this->assertStringContainsString('Ada pembaruan pada laporan WBS Anda. Buka halaman Pantau Laporan dengan nomor dan kode akses Anda.', $html);
+        $this->assertStringContainsString('Demi kerahasiaan, isi laporan tidak dicantumkan di surel ini.', $html);
         $this->assertStringContainsString('/wbs/pantau', $html);
         $this->assertStringNotContainsString('SIGAP', $html);
         $this->assertInstanceOf(ShouldQueue::class, new WbsReporterMail('x'));

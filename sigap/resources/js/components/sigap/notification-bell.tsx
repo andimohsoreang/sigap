@@ -1,4 +1,6 @@
+import { PengaturanPeringatan } from '@/components/sigap/pengaturan-peringatan';
 import { formatDateTime } from '@/lib/admin-format';
+import { jenisDariEvent, peringatkan } from '@/lib/peringatan';
 import { cn } from '@/lib/utils';
 import type { SharedData } from '@/types';
 import { router, usePage } from '@inertiajs/react';
@@ -77,6 +79,7 @@ export default function NotificationBell({ buttonClassName }: { buttonClassName?
                     waktu: new Date().toISOString(),
                 };
                 setLive((prev) => [item, ...prev.filter((x) => x.id !== item.id)].slice(0, 20));
+                peringatkan({ jenis: jenisDariEvent(p.event), judul: p.title, isi: p.body, url: item.url, kunci: `notif-${item.id}` });
             });
             cleanup = () => echo().leave(channelName);
         } catch {
@@ -176,6 +179,7 @@ export default function NotificationBell({ buttonClassName }: { buttonClassName?
                                 ))
                             )}
                         </div>
+                        <PengaturanPeringatan />
                     </div>
                 </>
             )}

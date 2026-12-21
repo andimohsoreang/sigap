@@ -1,5 +1,6 @@
 import { ThemeToggle } from '@/components/sigap/accessibility';
 import NotificationBell from '@/components/sigap/notification-bell';
+import { ServingToggle } from '@/components/sigap/serah-terima';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -9,8 +10,10 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useChatUnread } from '@/hooks/use-chat-unread';
+import { useKehadiran } from '@/hooks/use-kehadiran';
 import { useLive } from '@/hooks/use-live';
 import { useFeature, type FeatureKey } from '@/lib/fitur';
+import { pasangPeringatan } from '@/lib/peringatan';
 import { cn } from '@/lib/utils';
 import { TombolPanduanAdmin } from '@/tur/tombol-panduan';
 import { type FeatureLevel, type SharedData } from '@/types';
@@ -268,11 +271,15 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
     useLive({ only: ['chat_unread', 'chat_waiting', 'rujukan_perlu', 'wbs_baru', 'notifikasi'] });
     const [mobileOpen, setMobileOpen] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
+    // Suara + pemberitahuan browser: siapkan audio pada interaksi pertama, klik pemberitahuan membuka halamannya.
+    useEffect(() => pasangPeringatan((u) => router.visit(u)), []);
 
     const isSuper = Boolean(auth?.user?.is_admin && auth?.user?.role === 'super_admin');
     const matches = (match: string) => url === match || url.startsWith(match + '/') || url.startsWith(match + '?');
     const can = useFeature();
     const nav = NAV.filter((n) => (n.superAdminOnly ? isSuper : !n.fitur || can(n.fitur, n.level)));
+    // Petugas layanan yang membuka panel: dasar pembagian otomatis (Pesan Masuk mengirim detaknya sendiri).
+    useKehadiran({ enabled: can('pesan_masuk', 'kelola') && !url.startsWith('/admin/chat'), intervalMs: 60_000 });
     // Menu paling spesifik yang cocok (mis. "Tinjau artikel" di dalam Basis Pengetahuan).
     const current = NAV.filter((n) => matches(n.match)).sort((a, b) => b.match.length - a.match.length)[0];
     const isActive = (match: string) => current?.match === match;
@@ -516,6 +523,7 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                         </nav>
 
                         <div className="ml-auto flex items-center gap-2 md:gap-3">
+                            {can('pesan_masuk', 'kelola') && <ServingToggle serving={auth?.user?.melayani !== false} />}
                             <TombolPanduanAdmin />
                             <div data-tour="admin.tema" className="flex shrink-0">
                                 <ThemeToggle tone="admin" />
@@ -734,6 +742,7 @@ export function StatusBadge({ value, label }: { value?: string | null; label?: s
         baru: 'warning',
         verifikasi: 'info',
         diproses: 'primary',
+        ditunda: 'neutral',
         selesai: 'success',
         ditolak: 'danger',
     };

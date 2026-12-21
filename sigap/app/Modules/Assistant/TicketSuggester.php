@@ -97,7 +97,7 @@ class TicketSuggester
 
         $base = [
             'judul' => Str::limit($summary !== '' ? Str::before($summary, '.') : Str::limit((string) $messages->first(), 100, ''), 120, ''),
-            'uraian' => trim(($summary !== '' ? "Ringkasan asisten: {$summary}\n\n" : '')."Pesan warga di live chat:\n- ".$messages->implode("\n- ")),
+            'uraian' => trim(($summary !== '' ? "Ringkasan asisten: {$summary}\n\n" : '').($conversation->isWhatsApp() ? 'Pesan warga di WhatsApp' : 'Pesan warga di live chat').":\n- ".$messages->implode("\n- ")),
         ];
 
         $ai = Assistant::enabled() ? $this->fromModel($text, $regions, $categories, $conversation->id) : null;

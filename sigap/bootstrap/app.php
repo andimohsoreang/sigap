@@ -32,11 +32,18 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // TECH-SPEC §11.2: scheduler untuk sinkron kanal (stub) & EWS.
         $schedule->command('sigap:sync-channels')->dailyAt('06:00')->timezone($wib)->withoutOverlapping();
-        $schedule->command('sigap:ews-check')->dailyAt('07:00')->timezone($wib)->withoutOverlapping();
+        // Rapat 16 Des 2026: SLA dicek tiap jam pada hari kerja (lewat tenggat + mendekati tenggat).
+        $schedule->command('sigap:ews-check')->timezone($wib)->weekdays()->hourly()->between('7:00', '18:00')->withoutOverlapping();
         $schedule->command('sigap:pengingat-survei')->dailyAt('09:00')->timezone($wib)->withoutOverlapping();
+        // Tiket Ditunda yang lewat perkiraan tanggal dilanjutkan: petugas diingatkan sekali.
+        $schedule->command('cc:tunda-jatuh-tempo')->weekdays()->dailyAt('08:00')->timezone($wib)->withoutOverlapping();
         $schedule->command('sigap:pantau-rujukan')->timezone($wib)->weekdays()->hourly()->between('8:00', '17:00')->withoutOverlapping();
         // Warga belum membalas petugas melewati batas menit di Pengaturan (bawaan 15).
         $schedule->command('cc:warga-belum-membalas')->everyMinute()->withoutOverlapping();
+        // Pembagian otomatis yang belum dibalas melewati batas menit: pindah ke petugas lain.
+        $schedule->command('cc:ambil-kembali')->everyMinute()->withoutOverlapping();
+        // Rapat 16 Des 2026: disposisi yang belum diterima unit dieskalasi (cek jam layanan di dalam).
+        $schedule->command('cc:eskalasi-disposisi')->everyFifteenMinutes()->withoutOverlapping();
         $schedule->command('sigap:cek-portal')->hourly()->timezone($wib)->withoutOverlapping();
         // Artikel terbit yang lewat tanggal tinjau ulang: penulis diingatkan sekali per tanggal.
         $schedule->command('sigap:pengingat-tinjau-pengetahuan')->weekdays()->dailyAt('08:00')->timezone($wib)->withoutOverlapping();
