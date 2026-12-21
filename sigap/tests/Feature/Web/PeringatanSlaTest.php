@@ -43,6 +43,10 @@ class PeringatanSlaTest extends TestCase
         $this->assertNull($far->fresh()->sla_warned_at);
         $this->assertNull($paused->fresh()->sla_warned_at);
         $this->assertSame(1, $admin->notifications()->count());
+        // Keterangan waktu berbahasa Indonesia ("sisa 5 jam"), bukan "5 hours".
+        $isi = $admin->notifications()->first()->data['isi'];
+        $this->assertStringContainsString('jam', $isi);
+        $this->assertDoesNotMatchRegularExpression('/\b(hours?|minutes?|days?)\b/', $isi);
 
         // Satu jam kemudian: tidak dikirim ulang.
         $this->travel(1)->hours();

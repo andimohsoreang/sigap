@@ -95,6 +95,24 @@ class ChatPageTest extends TestCase
             ->assertJsonMissingPath('panel.tiket.reporter_nik');
 
         $this->assertNotNull($this->getJson('/chat/pesan')->json('panel.tiket.diproses_at'));
+        $this->assertNull($this->getJson('/chat/pesan')->json('panel.tiket.ditunda'));
+    }
+
+    public function test_panel_shows_pause_reason_and_estimate_to_citizen(): void
+    {
+        $conversation = $this->startGuest();
+        $ticket = Ticket::factory()->create([
+            'status' => TicketStatus::Ditunda,
+            'paused_at' => now(),
+            'pause_reason' => 'Menunggu data pengukuran dari kabupaten.',
+            'resume_eta' => now()->addDays(14)->toDateString(),
+        ]);
+        $conversation->forceFill(['handled_by' => ChatConversation::HANDLED_STAFF, 'ticket_id' => $ticket->id])->save();
+
+        $this->getJson('/chat/pesan')
+            ->assertJsonPath('panel.tiket.status', 'ditunda')
+            ->assertJsonPath('panel.tiket.ditunda.alasan', 'Menunggu data pengukuran dari kabupaten.')
+            ->assertJsonPath('panel.tiket.ditunda.perkiraan', now()->addDays(14)->toDateString());
     }
 
     public function test_participant_can_end_and_reopen_by_writing_again(): void

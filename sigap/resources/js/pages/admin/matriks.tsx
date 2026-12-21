@@ -537,7 +537,7 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                         ))}
                         <button
                             type="button"
-                            onClick={() => visit({ kanal: '', category_id: '', provinsi: '', region_id: '', petugas: '' })}
+                            onClick={() => visit({ kanal: '', category_id: '', provinsi: '', region_id: '', petugas: '', jk: '', usia: '' })}
                             className="ml-auto text-xs font-semibold text-[var(--acd-link,var(--adm-primary))] hover:underline"
                         >
                             Lepas semua

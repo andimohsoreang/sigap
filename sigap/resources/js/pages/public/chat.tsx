@@ -99,6 +99,8 @@ interface TicketPanelData {
     ditolak_at: string | null;
     selesai_at: string | null;
     target_at: string | null;
+    /** Tiket ditunda unit: alasan dan perkiraan dilanjutkan. */
+    ditunda?: { alasan: string | null; perkiraan: string | null } | null;
     url: string;
 }
 
@@ -1427,11 +1429,19 @@ function TicketPanel({ panel, aiAktif }: { panel: Panel | null; aiAktif: boolean
             ? [{ label: 'Ditolak', at: t?.ditolak_at ?? null, done: true, sub: 'Lihat tanggapan petugas di halaman lacak tiket', danger: true }]
             : [
                   {
-                      label: 'Ditindaklanjuti',
+                      label: t?.ditunda ? 'Ditunda' : 'Ditindaklanjuti',
                       at: t?.diproses_at ?? null,
                       // Masih berjalan sampai tiketnya benar-benar selesai.
                       done,
-                      sub: t?.diproses_at ? 'Sedang diproses' : t?.target_at ? `Target selesai ${tanggalPendek(t.target_at)}` : null,
+                      sub: t?.ditunda
+                          ? [t.ditunda.perkiraan ? `Dilanjutkan sekitar ${tanggalPendek(t.ditunda.perkiraan)}` : null, t.ditunda.alasan]
+                                .filter(Boolean)
+                                .join(' · ')
+                          : t?.diproses_at
+                            ? 'Sedang diproses'
+                            : t?.target_at
+                              ? `Target selesai ${tanggalPendek(t.target_at)}`
+                              : null,
                   },
                   { label: 'Selesai & penilaian', at: t?.selesai_at ?? null, done },
               ]),

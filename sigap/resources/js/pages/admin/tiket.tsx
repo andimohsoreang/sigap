@@ -154,7 +154,7 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
             header: 'Tenggat SLA',
             meta: { label: 'Tenggat SLA' },
             cell: ({ row }) => {
-                const d = slaDeadline(row.original.tenggat_sla, OPEN_STATUSES.includes(row.original.status));
+                const d = slaDeadline(row.original.tenggat_sla, OPEN_STATUSES.includes(row.original.status), row.original.status === 'ditunda');
                 return (
                     <span
                         data-tour={row.index === 0 ? 'tiket.sla-pertama' : undefined}

@@ -2,6 +2,7 @@
 
 namespace App\Modules\ContactCenter;
 
+use App\Enums\TicketStatus;
 use App\Events\ChatMessageSent;
 use App\Events\ChatUnreadChanged;
 use App\Models\AccountActivation;
@@ -449,6 +450,11 @@ class ChatService
                 'ditolak_at' => $ticket->histories->where('to_status', 'ditolak')->last()?->created_at?->toIso8601String(),
                 'selesai_at' => $ticket->resolved_at?->toIso8601String(),
                 'target_at' => $ticket->sla_due_at?->toIso8601String(),
+                // Ditunda: alasan + perkiraan dilanjutkan, sama dengan yang dikirim ke pelapor.
+                'ditunda' => $ticket->status === TicketStatus::Ditunda ? [
+                    'alasan' => $ticket->pause_reason,
+                    'perkiraan' => $ticket->resume_eta?->toDateString(),
+                ] : null,
                 'url' => '/lacak/'.$ticket->ticket_no,
             ] : null,
             'rujukan' => $this->openReferral($conversation),

@@ -19,9 +19,13 @@ export function formatDateTime(value: string | null): string {
 
 const DAY = 86_400_000;
 
-/** Tenggat SLA relatif ("Lewat 3 hari" / "Sisa 5 jam"); hanya untuk tiket yang masih berjalan. */
-export function slaDeadline(iso: string | null, open: boolean): { text: string; tone: 'late' | 'soon' | 'ok' | 'none' } {
+/**
+ * Tenggat SLA relatif ("Lewat 3 hari" / "Sisa 5 jam"); hanya untuk tiket yang masih berjalan.
+ * Tiket Ditunda: SLA berhenti, jadi ditulis "Dijeda" (tenggat bergeser saat dilanjutkan).
+ */
+export function slaDeadline(iso: string | null, open: boolean, paused = false): { text: string; tone: 'late' | 'soon' | 'ok' | 'none' } {
     if (!iso || !open) return { text: '—', tone: 'none' };
+    if (paused) return { text: 'Dijeda', tone: 'ok' };
     const diff = new Date(iso).getTime() - Date.now();
     const abs = Math.abs(diff);
     const span = abs >= DAY ? `${Math.round(abs / DAY)} hari` : `${Math.max(1, Math.round(abs / 3_600_000))} jam`;

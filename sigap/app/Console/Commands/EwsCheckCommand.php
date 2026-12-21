@@ -120,12 +120,12 @@ class EwsCheckCommand extends Command
         $lines = collect();
 
         foreach ($overdue->take(self::DIGEST_LIMIT) as $t) {
-            $late = now()->diffForHumans($t->sla_due_at, true);
+            $late = now()->locale('id')->diffForHumans($t->sla_due_at, true);
             $lines->push("• {$t->ticket_no} — {$t->title} (terlambat {$late})");
             $rows[] = ['nomor' => $t->ticket_no, 'judul' => (string) $t->title, 'ket' => "Terlambat {$late}", 'lewat' => true];
         }
         foreach ($soon->take(self::DIGEST_LIMIT) as $t) {
-            $left = now()->diffForHumans($t->sla_due_at, true);
+            $left = now()->locale('id')->diffForHumans($t->sla_due_at, true);
             $lines->push("• {$t->ticket_no} — {$t->title} (sisa {$left})");
             $rows[] = ['nomor' => $t->ticket_no, 'judul' => (string) $t->title, 'ket' => "Sisa {$left}", 'lewat' => false];
         }

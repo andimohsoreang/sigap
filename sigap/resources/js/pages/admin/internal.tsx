@@ -98,7 +98,7 @@ export default function Internal({ tickets, stats, filters, statuses }: Props) {
             header: 'Tenggat SLA',
             meta: { label: 'Tenggat SLA' },
             cell: ({ row }) => {
-                const d = slaDeadline(row.original.tenggat_sla, OPEN_STATUSES.includes(row.original.status));
+                const d = slaDeadline(row.original.tenggat_sla, OPEN_STATUSES.includes(row.original.status), row.original.status === 'ditunda');
                 return (
                     <span
                         className={cn(

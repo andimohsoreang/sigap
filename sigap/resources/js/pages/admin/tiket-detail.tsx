@@ -256,7 +256,7 @@ export default function TiketDetail({
     const menolak = statusForm.data.status === 'ditolak';
     const menunda = statusForm.data.status === 'ditunda';
     const hariIni = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
-    const sla = slaDeadline(ticket.tenggat_sla, OPEN_STATUSES.includes(ticket.status));
+    const sla = slaDeadline(ticket.tenggat_sla, OPEN_STATUSES.includes(ticket.status), ticket.status === 'ditunda');
 
     const submitStatus = (e: FormEvent) => {
         e.preventDefault();
