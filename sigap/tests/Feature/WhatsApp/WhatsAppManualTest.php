@@ -461,6 +461,10 @@ TXT;
 
         app(TicketService::class)->changeStatus($ticket->fresh(), TicketStatus::Selesai, $this->admin, 'Sertifikat sudah terbit.');
         $this->assertSame(TicketStatus::Selesai, $ticket->fresh()->status);
+
+        // Tiket yang sudah ditutup tidak lagi ditandai "Perlu impor chat".
+        $this->travel(1)->minutes();
+        $this->assertFalse(app(WhatsAppTicket::class)->needsImport($ticket->fresh()));
     }
 
     public function test_kartu_whatsapp_di_detail_tiket(): void
