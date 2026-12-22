@@ -89,8 +89,8 @@ export const EN: Record<string, string> = {
     'Datang ke kantor pusat atau balai transmigrasi, Senin–Jumat 08.00–16.00 WIB.':
         'Visit the head office or a transmigration office, Monday to Friday 08.00 to 16.00 WIB.',
     'Datang langsung atau hubungi kantor terdekat dari lokasi Anda.': 'Visit or contact the office nearest to you.',
-    'Datang langsung atau hubungi kantor terdekat dari lokasi Anda. Setiap kantor menerima pertanyaan dan aduan warga di wilayahnya.':
-        'Visit or contact the office nearest to you. Each office handles questions and complaints from residents in its area.',
+    'Kami siap melayani Anda secara langsung. Silakan datang atau hubungi kantor pusat maupun balai terdekat, dan petugas kami akan membantu menjawab pertanyaan serta menerima pengaduan Anda.':
+        'We are ready to serve you in person. Visit or contact the head office or the nearest center, and our officers will help answer your questions and receive your complaint.',
     'Datang langsung ke kantor terdekat': 'Visit the nearest office',
     'Demi akuntabilitas, dokumen yang sudah dikirim tidak bisa dihapus sendiri. Hubungi petugas lewat chat dan sebutkan nomor tiket Anda.':
         'For accountability, submitted documents cannot be deleted by you. Contact an officer in the chat and mention your ticket number.',
@@ -156,7 +156,7 @@ export const EN: Record<string, string> = {
     'Kanal terhubung': 'Connected channels',
     Kantor: 'Offices',
     'Kantor & Balai': 'Offices',
-    'Kantor & Balai Layanan': 'Service Offices',
+    'Kantor Pusat & Balai Kementerian Transmigrasi': 'Head Office & Centers of the Ministry of Transmigration',
     'Kantor Pusat & Balai Ketransmigrasian': 'Head Office & Transmigration Centers',
     'Kantor Kementerian Transmigrasi & Balai Transmigrasi': 'Ministry of Transmigration Offices & Regional Offices',
     'Kantor Pemerintahan': 'Government Offices',

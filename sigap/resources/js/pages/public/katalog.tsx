@@ -103,10 +103,10 @@ export default function Katalog({ kanal, kantor }: Props) {
             active="katalog"
             breadcrumb={[{ label: 'Beranda', href: '/' }, { label: 'Katalog Pelayanan', href: '/katalog' }, { label: 'Kantor & Balai' }]}
             compact
-            eyebrow={t('Kantor & Balai Layanan')}
+            eyebrow={t('Kantor Pusat & Balai Kementerian Transmigrasi')}
             heading={DIRECTORY_TITLE}
             subtitle={t(
-                'Datang langsung atau hubungi kantor terdekat dari lokasi Anda. Setiap kantor menerima pertanyaan dan aduan warga di wilayahnya.',
+                'Kami siap melayani Anda secara langsung. Silakan datang atau hubungi kantor pusat maupun balai terdekat, dan petugas kami akan membantu menjawab pertanyaan serta menerima pengaduan Anda.',
             )}
             heroAside={
                 <dl className="flex gap-3">
@@ -116,6 +116,42 @@ export default function Katalog({ kanal, kantor }: Props) {
             }
         >
             <div className="mx-auto flex max-w-[1312px] flex-col gap-16 px-4 py-14 sm:px-6 lg:px-16 lg:py-16">
+                <section aria-labelledby="kantor-balai" className="flex flex-col gap-8 lg:gap-14">
+                    <div>
+                        <TaraEyebrow>{t('Kantor Pusat & Balai Ketransmigrasian')}</TaraEyebrow>
+                        <h2
+                            id="kantor-balai"
+                            className="font-heading mt-2 text-[22px] leading-[1.33] font-bold text-[var(--tcd-heading,var(--t-deep))] sm:text-2xl"
+                        >
+                            {t('Datang langsung ke kantor terdekat')}
+                        </h2>
+                    </div>
+                    <KantorAccordion
+                        offices={kantor}
+                        aside={
+                            <div
+                                data-tour="katalog.tanya"
+                                className="hidden flex-col items-start gap-3 rounded-[20px] border border-[var(--tcd-border-warm,#ece6dc)] bg-[var(--tcd-surface,#fff)] p-5 lg:flex"
+                            >
+                                <TaraAvatar className="h-12 w-12" />
+                                <p className="font-heading text-[17px] leading-[1.41] font-bold text-[var(--tcd-heading,var(--t-deep))]">
+                                    {t('Tidak perlu datang langsung?')}
+                                </p>
+                                <p className="text-sm leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
+                                    {t('Sebagian besar urusan bisa selesai lewat chat. TARA akan meneruskan ke balai yang tepat.')}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={(e) => goToChat({ source: e.currentTarget })}
+                                    className="transi-lift mt-1 flex h-11 items-center gap-2 rounded-full bg-[var(--t-gold)] px-5 font-semibold text-[var(--t-deep)] hover:bg-[#d0a552]"
+                                >
+                                    <MessageCircle className="h-4 w-4" aria-hidden="true" /> {t('Tanya TARA')}
+                                </button>
+                            </div>
+                        }
+                    />
+                </section>
+
                 <section aria-labelledby="kanal-resmi" className="flex flex-col gap-5">
                     <TaraEyebrow>
                         <span id="kanal-resmi">{t('Kanal resmi')}</span>
@@ -240,42 +276,6 @@ export default function Katalog({ kanal, kantor }: Props) {
                             <LinkCard icon={LAYANAN_PENGADAAN.icon} item={LAYANAN_PENGADAAN.item} cta={LAYANAN_PENGADAAN.cta} logo={LOGO.lpse} />
                         </article>
                     </div>
-                </section>
-
-                <section aria-labelledby="kantor-balai" className="flex flex-col gap-8 lg:gap-14">
-                    <div>
-                        <TaraEyebrow>{t('Kantor Pusat & Balai Ketransmigrasian')}</TaraEyebrow>
-                        <h2
-                            id="kantor-balai"
-                            className="font-heading mt-2 text-[22px] leading-[1.33] font-bold text-[var(--tcd-heading,var(--t-deep))] sm:text-2xl"
-                        >
-                            {t('Datang langsung ke kantor terdekat')}
-                        </h2>
-                    </div>
-                    <KantorAccordion
-                        offices={kantor}
-                        aside={
-                            <div
-                                data-tour="katalog.tanya"
-                                className="hidden flex-col items-start gap-3 rounded-[20px] border border-[var(--tcd-border-warm,#ece6dc)] bg-[var(--tcd-surface,#fff)] p-5 lg:flex"
-                            >
-                                <TaraAvatar className="h-12 w-12" />
-                                <p className="font-heading text-[17px] leading-[1.41] font-bold text-[var(--tcd-heading,var(--t-deep))]">
-                                    {t('Tidak perlu datang langsung?')}
-                                </p>
-                                <p className="text-sm leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
-                                    {t('Sebagian besar urusan bisa selesai lewat chat. TARA akan meneruskan ke balai yang tepat.')}
-                                </p>
-                                <button
-                                    type="button"
-                                    onClick={(e) => goToChat({ source: e.currentTarget })}
-                                    className="transi-lift mt-1 flex h-11 items-center gap-2 rounded-full bg-[var(--t-gold)] px-5 font-semibold text-[var(--t-deep)] hover:bg-[#d0a552]"
-                                >
-                                    <MessageCircle className="h-4 w-4" aria-hidden="true" /> {t('Tanya TARA')}
-                                </button>
-                            </div>
-                        }
-                    />
                 </section>
             </div>
         </TaraPage>

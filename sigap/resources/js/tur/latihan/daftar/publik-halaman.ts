@@ -1605,7 +1605,7 @@ export const USE_CASE: UseCase[] = [
                 jenis: 'berhasil',
                 judul: 'Membuka rincian kantor lalu mencari arah ke sana',
                 langkah: [
-                    'Buka Katalog Pelayanan dan gulir ke bagian "Datang langsung ke kantor terdekat".',
+                    'Buka Katalog Pelayanan. Bagian "Datang langsung ke kantor terdekat" ada di paling atas.',
                     'Pilih kantor atau balai yang paling dekat, lalu tekan "Lihat detail".',
                     'Baca "Alamat", "Telepon", dan "Jam layanan".',
                     'Tekan "Buka di Google Maps".',
