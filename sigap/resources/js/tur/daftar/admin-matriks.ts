@@ -92,7 +92,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'matriks.cetak',
                 judul: 'Cetak atau unduh',
-                teks: '"Print" mencetak halaman ini beserta periode dan saringan yang aktif. "Unduh CSV" di sebelahnya menyimpan seluruh rekap untuk Excel, hanya angka tanpa identitas pelapor.',
+                teks: '"Print" mencetak halaman ini beserta periode dan saringan yang aktif. "Unduh Excel" menyimpan seluruh rekap per sheet, hanya angka tanpa identitas pelapor; CSV tersedia di sebelahnya.',
             },
         ],
     },

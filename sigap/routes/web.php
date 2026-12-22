@@ -164,6 +164,7 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::get('/', [AdminController::class, 'matriks'])->name('admin.dashboard');
     Route::get('/matriks', [AdminController::class, 'matriks'])->name('admin.matriks');
     Route::get('/matriks/rekap.csv', [AdminController::class, 'matriksCsv'])->name('admin.matriks.rekap');
+    Route::get('/matriks/rekap.xlsx', [AdminController::class, 'matriksXlsx'])->name('admin.matriks.rekap-xlsx');
     Route::get('/matriks/data-pelapor.csv', [AdminController::class, 'matriksDemografiCsv'])->name('admin.matriks.data-pelapor');
     Route::post('/notifikasi/dibaca', [NotifikasiController::class, 'markRead'])->name('admin.notifikasi.dibaca');
 

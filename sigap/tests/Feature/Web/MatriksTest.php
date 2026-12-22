@@ -549,4 +549,54 @@ class MatriksTest extends TestCase
         $this->assertStringContainsString('"Laporan masuk",2', $lahan);
         $this->assertStringContainsString('Kategori: ', $lahan);
     }
+
+    public function test_full_rekap_xlsx_has_one_sheet_per_section_and_follows_filters(): void
+    {
+        $admin = $this->superAdmin();
+        $this->seedTickets($admin);
+
+        $res = $this->actingAs($admin)->get('/admin/matriks/rekap.xlsx')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringContainsString('rekap-matriks-2026-10.xlsx', (string) $res->headers->get('content-disposition'));
+
+        $book = $this->unzip($res->getContent());
+        $this->assertStringContainsString('<sheet name="Ringkasan"', $book['xl/workbook.xml']);
+        foreach (['Per kanal layanan', 'Per kategori', 'Per provinsi', 'Per petugas', 'Dampak', 'Data pelapor'] as $sheet) {
+            $this->assertStringContainsString('name="'.$sheet.'"', $book['xl/workbook.xml']);
+        }
+        $this->assertCount(7, array_filter(array_keys($book), fn ($k) => str_starts_with($k, 'xl/worksheets/sheet')));
+        $this->assertStringContainsString('<t xml:space="preserve">Laporan masuk</t></is></c><c r="B7" s="0"><v>6</v>', $book['xl/worksheets/sheet1.xml']);
+        $this->assertStringContainsString('Oktober 2026', $book['xl/worksheets/sheet1.xml']);
+        $this->assertStringContainsString('state="frozen"', $book['xl/worksheets/sheet2.xml']);
+        $this->assertStringNotContainsString('NIK uji', implode('', $book));
+        $this->assertDatabaseHas('activity_logs', ['action' => 'matriks.diunduh']);
+
+        $lahan = $this->unzip($this->actingAs($admin)->get('/admin/matriks/rekap.xlsx?category_id='.$this->lahan->id)->getContent());
+        $this->assertStringContainsString('<t xml:space="preserve">Laporan masuk</t></is></c><c r="B7" s="0"><v>2</v>', $lahan['xl/worksheets/sheet1.xml']);
+
+        $warga = User::factory()->create();
+        $this->actingAs($warga)->get('/admin/matriks/rekap.xlsx')->assertRedirect();
+    }
+
+    /** @return array<string, string> */
+    private function unzip(string $bytes): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'xt');
+        file_put_contents($path, $bytes);
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($path) === true, 'Berkas bukan zip/xlsx yang sah.');
+        $out = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = $zip->getNameIndex($i);
+            $out[$name] = (string) $zip->getFromIndex($i);
+            if (str_ends_with($name, '.xml') || str_ends_with($name, '.rels')) {
+                $this->assertNotFalse(simplexml_load_string($out[$name]), "XML rusak: {$name}");
+            }
+        }
+        $zip->close();
+        @unlink($path);
+
+        return $out;
+    }
 }

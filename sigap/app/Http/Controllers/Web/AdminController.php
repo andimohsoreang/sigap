@@ -59,6 +59,7 @@ use App\Support\SurveyQuestionnaire;
 use App\Support\TicketFilters;
 use App\Support\TicketIntake;
 use App\Support\WhatsAppSettings;
+use App\Support\XlsxWriter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -247,6 +248,97 @@ class AdminController extends Controller
             }
             fclose($out);
         }, 'rekap-matriks-'.($range ? $range[0]->format('Y-m') : 'semua').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Unduh seluruh rekap Matriks sebagai Excel (.xlsx), isi sama dengan CSV
+     * tetapi tiap bagian di sheet sendiri dengan judul kolom dan baris total.
+     * Hanya angka agregat, tanpa identitas pelapor.
+     */
+    public function matriksXlsx(Request $request, MatrixService $matrix): \Illuminate\Http\Response
+    {
+        $this->requireFeature(Feature::Matriks, Level::Lihat);
+
+        $periode = TicketFilters::periode($request, defaultCurrentMonth: true);
+        $range = TicketFilters::range($periode);
+        $data = $matrix->exportData($this->matriksScope($request), $range);
+        $saringan = collect(TicketFilters::chips($request, $periode))->pluck('label')->implode('; ');
+
+        $this->audit->safe('matriks.diunduh', null, 'Rekap Matriks diunduh (Excel).');
+
+        $t = $data['total'];
+        $pct = fn (int|float|null $p) => $p === null ? '-' : $p / 100;
+        $status = collect(TicketStatus::cases());
+        $periodeLabel = $range ? TicketFilters::monthLabel($range[0]) : 'Semua waktu';
+        $x = new XlsxWriter;
+        $P = XlsxWriter::PERSEN;
+        $D = XlsxWriter::DESIMAL;
+
+        $x->sheet('Ringkasan')->widths([38, 18, 40])
+            ->row(['Rekap Matriks Contact Center Kementerian Transmigrasi'], XlsxWriter::JUDUL, 3)
+            ->row(['Periode', $periodeLabel])
+            ->row(['Saringan', $saringan !== '' ? $saringan : 'Tidak ada'])
+            ->row(['Diunduh', now()->setTimezone('Asia/Jakarta')->format('d-m-Y H:i').' WIB'])
+            ->blank()
+            ->row(['Angka utama', 'Nilai', 'Keterangan'], XlsxWriter::KEPALA)
+            ->row(['Laporan masuk', $t['total']])
+            ->row(['Jumlah pelapor', $t['pelapor'], 'dihitung per orang'])
+            ->row(['Tiket berjalan', $t['counts']['baru'] + $t['counts']['verifikasi'] + $t['counts']['diproses'] + $t['counts']['ditunda']])
+            ->row(['Lewat tenggat SLA', $t['ews']])
+            ->row(['Selesai tepat waktu', [$pct($t['sla_pct']), $P], "{$t['tepat']} dari {$t['selesai_sla']} tiket selesai"])
+            ->row(['Rata-rata respons pertama (jam)', [$data['respons_jam'] ?? '-', $D]])
+            ->row(['Rata-rata lama penyelesaian (hari)', [$data['penyelesaian_hari'] ?? '-', $D]])
+            ->blank()
+            ->row(['Hanya angka agregat, tanpa identitas pelapor. Rincian per kanal, kategori, provinsi, petugas, dampak, dan data pelapor ada di sheet berikutnya.'], XlsxWriter::REDUP, 3);
+
+        $kolom = ['Pelapor', 'Laporan', ...$status->map(fn (TicketStatus $s) => $s->label())->values()->all(), 'Lewat tenggat', 'SLA tepat waktu'];
+        $baris = fn (string $nama, array $m, bool $total = false) => [
+            [$nama, $total ? XlsxWriter::TOTAL : XlsxWriter::NORMAL],
+            ...array_map(fn ($v) => [$v, $total ? XlsxWriter::TOTAL : XlsxWriter::NORMAL], [
+                $m['pelapor'], $m['total'],
+                ...$status->map(fn (TicketStatus $s) => $m['counts'][$s->value] ?? 0)->values()->all(),
+                $m['ews'],
+            ]),
+            [$pct($m['sla_pct']), $total ? XlsxWriter::TOTAL_PERSEN : $P],
+        ];
+        foreach ($data['rekap'] as $judul => $rows) {
+            $x->sheet('Per '.mb_strtolower($judul))
+                ->widths([34, 10, 10, ...array_fill(0, $status->count(), 12), 13, 15])
+                ->row(['Rekap per '.mb_strtolower($judul).' · '.$periodeLabel], XlsxWriter::JUDUL, 4)
+                ->row([$judul, ...$kolom], XlsxWriter::KEPALA)
+                ->freezeRows(2);
+            foreach ($rows as $row) {
+                $x->row($baris($row['label'], $row));
+            }
+            $x->row($baris('Total', $t, true));
+        }
+
+        $x->sheet('Dampak')->widths([18, 16, 10, 12, 14, 22])
+            ->row(['Tingkat dampak · '.$periodeLabel], XlsxWriter::JUDUL, 4)
+            ->row(['Dampak', 'Target', 'Tiket', 'Berjalan', 'Lewat tenggat', 'Selesai tepat waktu'], XlsxWriter::KEPALA)
+            ->freezeRows(2);
+        foreach ($data['dampak'] as $d) {
+            $x->row([$d['label'], $d['target'], $d['tiket'], $d['berjalan'], $d['lewat'], "{$d['tepat']} dari {$d['selesai']}"]);
+        }
+
+        $demo = $data['demografi'];
+        $x->sheet('Data pelapor')->widths([18, 20, 16, 12])
+            ->row(['Data pelapor · '.$periodeLabel], XlsxWriter::JUDUL, 4)
+            ->row(["Dibaca dari NIK yang diisi pelapor, tidak dicek ke Dukcapil. {$demo['dari_nik']} dari {$demo['total']} pelapor punya NIK terbaca."], XlsxWriter::REDUP, 4)
+            ->row(['Bagian', 'Kelompok', 'Jumlah pelapor', 'Persen'], XlsxWriter::KEPALA);
+        foreach (['jenis_kelamin' => 'Jenis kelamin', 'usia' => 'Kelompok usia'] as $key => $bagian) {
+            foreach ($demo[$key] as $row) {
+                $x->row([$bagian, $row['label'], $row['total'], [$demo['total'] > 0 ? $row['total'] / $demo['total'] : 0, $P]]);
+            }
+        }
+
+        $nama = 'rekap-matriks-'.($range ? $range[0]->format('Y-m') : 'semua').'.xlsx';
+
+        return response($x->build(), 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$nama.'"',
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     /** Unduh rekap data pelapor (jenis kelamin dan usia) sesuai periode dan saringan Matriks. */

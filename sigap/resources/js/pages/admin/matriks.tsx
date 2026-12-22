@@ -491,9 +491,12 @@ export default function Matriks({ tickets, rekap, periode, filters, chips, optio
                         </SelectContent>
                     </Select>
                     <Button data-tour="matriks.unduh" asChild size="sm" variant="outline" className="h-10 px-4">
-                        <a href={`/admin/matriks/rekap.csv${qs({ ...filters, sort: '', q: '', status: '', sumbu: '' })}`}>
-                            <Download className="h-4 w-4" aria-hidden="true" /> Unduh CSV
+                        <a href={`/admin/matriks/rekap.xlsx${qs({ ...filters, sort: '', q: '', status: '', sumbu: '' })}`}>
+                            <Download className="h-4 w-4" aria-hidden="true" /> Unduh Excel
                         </a>
+                    </Button>
+                    <Button asChild size="sm" variant="ghost" className="h-10 px-3">
+                        <a href={`/admin/matriks/rekap.csv${qs({ ...filters, sort: '', q: '', status: '', sumbu: '' })}`}>CSV</a>
                     </Button>
                     <Button data-tour="matriks.cetak" size="sm" className="h-10 px-4" onClick={() => window.print()}>
                         <Printer className="h-4 w-4" /> Print
