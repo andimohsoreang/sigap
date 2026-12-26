@@ -140,9 +140,9 @@ class TicketsController extends Controller
         $this->authorize('viewInternal', Ticket::class);
 
         $perPage = min(max($request->integer('per_page', 15), 1), 100);
-        $paginator = Ticket::query()->internal()->with('category')->latest()->paginate($perPage);
-
-        $base = Ticket::query()->internal();
+        // Sama dengan panel web: hanya tiket internal dalam cakupan unit admin.
+        $base = Ticket::query()->visibleTo($request->user())->internal();
+        $paginator = (clone $base)->with('category')->latest()->paginate($perPage);
 
         $topCategory = (clone $base)
             ->select('category_id', DB::raw('count(*) as total'))
@@ -155,7 +155,7 @@ class TicketsController extends Controller
         return response()->json([
             'data' => $paginator->getCollection()->map(fn (Ticket $t) => [
                 'id' => $t->ticket_no,
-                'nama' => $t->reporter_name,
+                'nama' => $t->hidesReporterFrom($request->user()) ? Ticket::maskName($t->reporter_name) : $t->reporter_name,
                 'nip' => $t->reporter_nip,
                 'unit' => $t->reporter_unit,
                 'kategori' => $t->category?->name,

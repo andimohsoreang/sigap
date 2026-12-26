@@ -188,6 +188,27 @@ class Ticket extends Model
             && ! $user?->canFeature($this->is_internal ? Feature::TiketInternal : Feature::Tiket, Level::Kelola);
     }
 
+    /** Telepon tersamar: dua digit awal & akhir saja (sama dengan panel web). */
+    public static function maskPhone(?string $phone): ?string
+    {
+        $phone = trim((string) $phone);
+        $len = mb_strlen($phone);
+
+        return $phone === '' ? null : ($len <= 4 ? str_repeat('*', $len) : mb_substr($phone, 0, 2).str_repeat('*', $len - 4).mb_substr($phone, -2));
+    }
+
+    /** Surel tersamar: huruf pertama + domain. */
+    public static function maskEmail(?string $email): ?string
+    {
+        $email = trim((string) $email);
+        if ($email === '') {
+            return null;
+        }
+        [$local, $domain] = array_pad(explode('@', $email, 2), 2, '');
+
+        return mb_substr($local, 0, 1).'***'.($domain !== '' ? '@'.$domain : '');
+    }
+
     /** Normalisasi nomor tiket dari input pengguna (trim + huruf besar). */
     public static function normalizeNo(?string $ticketNo): string
     {

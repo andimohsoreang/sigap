@@ -17,6 +17,7 @@ use App\Modules\Referral\ReferralService;
 use App\Services\ChatAttachmentService;
 use App\Services\PublicChannels;
 use App\Support\ChatSatisfaction;
+use App\Support\ClientIp;
 use App\Support\Live;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -450,7 +451,7 @@ class ChatController extends Controller
             'kontak.required' => 'Isi nomor WhatsApp atau surel yang Anda tinggalkan di chat.',
         ]);
 
-        $key = 'lanjut-chat:'.$request->ip();
+        $key = 'lanjut-chat:'.ClientIp::key($request);
         if (RateLimiter::tooManyAttempts($key, self::RESUME_ATTEMPTS)) {
             return response()->json(['message' => 'Terlalu banyak percobaan. Coba lagi dalam '.(int) ceil(RateLimiter::availableIn($key) / 60).' menit.'], 429);
         }

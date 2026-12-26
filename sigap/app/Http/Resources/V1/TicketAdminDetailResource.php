@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Models\Ticket;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -17,6 +18,10 @@ class TicketAdminDetailResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        // Sama dengan panel web: identitas pelapor Anonim/Rahasia disamarkan
+        // untuk admin yang hanya punya akses Lihat.
+        $hide = $this->resource->hidesReporterFrom($request->user());
+
         return [
             'nomor' => $this->ticket_no,
             // Kode akses pelacakan — dapat diberikan petugas kepada pelapor.
@@ -32,10 +37,10 @@ class TicketAdminDetailResource extends JsonResource
             'provinsi' => $this->province,
             'kanal' => $this->whenLoaded('channel', fn () => $this->channel?->name),
             'petugas' => $this->whenLoaded('assignee', fn () => $this->assignee?->name),
-            'pelapor' => $this->reporter_name,
+            'pelapor' => $hide ? Ticket::maskName($this->reporter_name) : $this->reporter_name,
             'nik' => $this->maskedNik(),
-            'email' => $this->reporter_email,
-            'telepon' => $this->reporter_phone,
+            'email' => $hide ? Ticket::maskEmail($this->reporter_email) : $this->reporter_email,
+            'telepon' => $hide ? Ticket::maskPhone($this->reporter_phone) : $this->reporter_phone,
             'nip' => $this->reporter_nip,
             'unit' => $this->reporter_unit,
             'lokasi' => $this->location,

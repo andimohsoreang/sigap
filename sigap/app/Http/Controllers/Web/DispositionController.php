@@ -7,6 +7,7 @@ use App\Models\Ticket;
 use App\Models\Unit;
 use App\Models\User;
 use App\Modules\Access\Feature;
+use App\Modules\Access\FeatureAccess;
 use App\Modules\Access\Level;
 use App\Services\DispositionService;
 use Illuminate\Http\RedirectResponse;
@@ -43,6 +44,7 @@ class DispositionController extends Controller
     public function store(Request $request, Ticket $ticket): RedirectResponse
     {
         $this->requireFeature(Feature::Disposisi, Level::Kelola);
+        $this->requireCoverage($request, $ticket);
 
         $data = $request->validate([
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
@@ -74,6 +76,7 @@ class DispositionController extends Controller
     public function destroy(Request $request, Ticket $ticket): RedirectResponse
     {
         $this->requireFeature(Feature::Disposisi, Level::Kelola);
+        $this->requireCoverage($request, $ticket);
 
         $data = $request->validate(['alasan' => ['nullable', 'string', 'max:2000']]);
         $this->dispositions->withdraw($ticket, $request->user(), $data['alasan'] ?? null);
@@ -106,5 +109,15 @@ class DispositionController extends Controller
         return $request->user()->can('view', $ticket->refresh())
             ? back()->with('success', 'Tiket dikembalikan ke antrean petugas layanan.')
             : redirect()->route('admin.tiket')->with('success', "Tiket {$ticket->ticket_no} dikembalikan ke antrean petugas layanan.");
+    }
+
+    /**
+     * Admin bercakupan unit hanya boleh mendisposisikan atau menarik tiket yang
+     * sudah berada dalam cakupannya. Tanpa ini, admin unit A bisa "menarik"
+     * tiket unit B ke unitnya sendiri lalu membuka data pelapornya.
+     */
+    private function requireCoverage(Request $request, Ticket $ticket): void
+    {
+        abort_unless(FeatureAccess::coversTicket($request->user(), $ticket), 403);
     }
 }

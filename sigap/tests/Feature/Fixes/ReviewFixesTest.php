@@ -176,13 +176,15 @@ class ReviewFixesTest extends TestCase
     {
         RateLimiter::clear('login');
 
-        for ($i = 1; $i <= 30; $i++) {
-            $this->withServerVariables(['REMOTE_ADDR' => "10.0.{$i}.1"])
+        // Batas per akun lintas IP 100/jam (dilonggarkan dari 30 agar akun
+        // admin tidak bisa dikunci orang lain; laporan uji penetrasi S4).
+        for ($i = 1; $i <= 100; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.'.intdiv($i, 250).'.'.($i % 250).'.1'])
                 ->postJson('/api/v1/auth/login', ['identifier' => 'Target', 'password' => 'salah-sandi'])
                 ->assertStatus(401);
         }
 
-        // Percobaan ke-31 dari IP baru, identifier sama (beda huruf besar) → ditolak.
+        // Percobaan ke-101 dari IP baru, identifier sama (beda huruf besar) → ditolak.
         $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])
             ->postJson('/api/v1/auth/login', ['identifier' => ' target ', 'password' => 'salah-sandi'])
             ->assertStatus(429);

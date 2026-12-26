@@ -762,6 +762,8 @@ class AdminController extends Controller
         $conversation = $request->integer('percakapan')
             ? ChatConversation::query()->with('user')->find($request->integer('percakapan'))
             : null;
+        // Isi percakapan memuat identitas warga: hanya petugas yang boleh membacanya.
+        abort_if($conversation !== null && ! TicketConversationService::mayView($user, $conversation), 403);
 
         // Percakapan yang sudah jadi tiket atau sudah ditutup tidak bisa diterbitkan lagi.
         if ($conversation !== null && ($refusal = $this->conversationTicketRefusal($conversation))) {
@@ -821,6 +823,7 @@ class AdminController extends Controller
         // tidak menghasilkan tiket ganda untuk satu aduan.
         $conversation = ChatConversation::query()->findOrFail($conversationId);
         $user = $request->user();
+        abort_unless(TicketConversationService::mayView($user, $conversation), 403);
         $portal = $request->validated('portal') ? Portal::query()->where('code', $request->validated('portal'))->firstOrFail() : null;
         $reportType = $request->validated('jenis_rujukan');
         if ($portal !== null && $portal->reportTypeList() !== [] && $portal->reportType($reportType) === null) {
