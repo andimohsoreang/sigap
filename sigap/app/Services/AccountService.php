@@ -248,9 +248,11 @@ class AccountService
      *
      * NIK akun daftar mandiri hanya diketik sendiri, belum dicek siapa pun.
      * Agar orang yang mendaftar dengan NIK orang lain tidak bisa mengambil
-     * laporan orang itu, tiket juga harus memuat email terverifikasi atau
-     * nomor telepon akun. Akun dari petugas (identitas dicek saat chat)
-     * cukup cocok NIK.
+     * laporan orang itu, tiket juga harus memuat email akun yang SUDAH
+     * terverifikasi. Nomor telepon tidak dipakai: nomor diisi bebas saat
+     * daftar dan tidak pernah diverifikasi (uji penetrasi S7). Tiket yang
+     * hanya memuat telepon disambungkan petugas setelah identitas dicek;
+     * akun dari petugas (identitas dicek saat chat) cukup cocok NIK.
      *
      * @return Collection<int, Ticket>
      */
@@ -271,10 +273,11 @@ class AccountService
         }
 
         $email = $user->hasVerifiedEmail() && $user->email ? mb_strtolower($user->email) : null;
-        $phone = self::phoneDigits($user->phone);
+        if ($email === null) {
+            return new Collection;
+        }
 
-        return $tickets->filter(fn (Ticket $t) => ($email !== null && mb_strtolower((string) $t->reporter_email) === $email)
-            || ($phone !== null && self::phoneDigits($t->reporter_phone) === $phone))->values();
+        return $tickets->filter(fn (Ticket $t) => mb_strtolower(trim((string) $t->reporter_email)) === $email)->values();
     }
 
     /** Sambungkan tiket hasil {@see unlinkedTicketsByNik} ke akun. Mengembalikan jumlah tiket. */
@@ -290,17 +293,6 @@ class AccountService
         $this->audit->safe('ticket.linked_by_nik', $user, "{$linked} laporan dengan NIK yang sama disambungkan ke akun.", ['ticket_ids' => $ids]);
 
         return $linked;
-    }
-
-    /** Nomor telepon sebagai angka saja dengan awalan 0 (62xxx dan 0xxx dianggap sama). */
-    private static function phoneDigits(?string $phone): ?string
-    {
-        $digits = preg_replace('/\D+/', '', (string) $phone) ?? '';
-        if (str_starts_with($digits, '62')) {
-            $digits = '0'.substr($digits, 2);
-        }
-
-        return strlen($digits) >= 8 ? $digits : null;
     }
 
     /** Cabut sesi web lain, token "ingat saya" dan token API lain. */

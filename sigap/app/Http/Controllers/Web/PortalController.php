@@ -9,6 +9,7 @@ use App\Modules\Access\Feature;
 use App\Modules\Access\Level;
 use App\Modules\Referral\PortalHealthCheck;
 use App\Services\AuditService;
+use App\Support\PublicUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -144,8 +145,8 @@ class PortalController extends Controller
         $data = $request->validate([
             'code' => ['required', 'string', 'max:40', 'regex:/^[a-z0-9-]+$/', Rule::unique('portals', 'code')->ignore($portal?->id)],
             'name' => ['required', 'string', 'max:100'],
-            'url' => ['required', 'url:https,http', 'max:500'],
-            'action_url' => ['nullable', 'url:https,http', 'max:500'],
+            'url' => ['required', 'url:https,http', 'max:500', self::publicHost()],
+            'action_url' => ['nullable', 'url:https,http', 'max:500', self::publicHost()],
             'action_label' => ['nullable', 'string', 'max:60'],
             'audience' => ['required', Rule::in([Portal::AUDIENCE_PUBLIC, Portal::AUDIENCE_INTERNAL])],
             'purpose' => ['required', 'string', 'max:255'],
@@ -174,5 +175,23 @@ class PortalController extends Controller
         $data['sort'] ??= 0;
 
         return $data;
+    }
+
+    /**
+     * Tolak alamat internal yang jelas (IP privat, localhost, port non-web) saat
+     * disimpan. Cek lengkap berbasis DNS dilakukan sebelum server menghubunginya
+     * ({@see PublicUrl}, uji penetrasi R2).
+     */
+    private static function publicHost(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            $parts = parse_url((string) $value) ?: [];
+            $host = trim(strtolower($parts['host'] ?? ''), '[].');
+            $internalName = $host === 'localhost' || preg_match('/\.(localhost|local|internal|lan)$/', $host);
+            $privateIp = filter_var($host, FILTER_VALIDATE_IP) && ! PublicUrl::isPublicIp($host);
+            if ($internalName || $privateIp || isset($parts['user']) || ! in_array($parts['port'] ?? null, [null, 80, 443], true)) {
+                $fail('Gunakan alamat situs publik (http/https), bukan alamat jaringan internal.');
+            }
+        };
     }
 }

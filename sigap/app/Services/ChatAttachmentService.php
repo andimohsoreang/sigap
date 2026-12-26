@@ -18,6 +18,11 @@ use Illuminate\Support\Str;
  */
 class ChatAttachmentService
 {
+    /** Batas gambar sebelum didekode (R1): 40 MP, sisi terpanjang 12.000 px. */
+    public const MAX_PIXELS = 40_000_000;
+
+    public const MAX_INPUT_SIDE = 12_000;
+
     public const DISK = 'local';
 
     public const MAX_KB = 5120;
@@ -105,6 +110,17 @@ class ChatAttachmentService
             Log::warning('GD tidak tersedia: foto chat disimpan tanpa membuang EXIF.');
 
             return null;
+        }
+
+        // Cek dimensi dari header dulu: GD mendekode seluruh piksel, jadi berkas
+        // 5 MB berukuran 20.000 x 20.000 piksel bisa memakan >1,5 GB memori
+        // (uji penetrasi R1). Foto ponsel terbesar sekitar 50 MP.
+        $size = @getimagesize($file->getRealPath());
+        if ($size === false || $size[0] < 1 || $size[1] < 1) {
+            throw new \InvalidArgumentException('File gambar rusak atau tidak dapat dibaca.');
+        }
+        if ($size[0] * $size[1] > self::MAX_PIXELS || max($size[0], $size[1]) > self::MAX_INPUT_SIDE) {
+            throw new \InvalidArgumentException('Ukuran gambar terlalu besar. Kirim foto dengan resolusi lebih kecil.');
         }
 
         $raw = (string) file_get_contents($file->getRealPath());

@@ -15,6 +15,9 @@ use ZipArchive;
  */
 class DocxTextExtractor
 {
+    /** Batas isi word/document.xml setelah diekstrak (R3). */
+    public const MAX_XML_BYTES = 50 * 1024 * 1024;
+
     private const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
     /**
@@ -28,7 +31,14 @@ class DocxTextExtractor
         if ($zip->open($path) !== true) {
             throw new RuntimeException('DOCX tidak dapat dibuka.');
         }
-        $xml = $zip->getFromName('word/document.xml');
+        // Ukuran asli isi dicek sebelum dibaca: DOCX 20 MB bisa mengembang
+        // menjadi gigabita (zip bomb, uji penetrasi R3).
+        $stat = $zip->statName('word/document.xml');
+        if ($stat !== false && $stat['size'] > self::MAX_XML_BYTES) {
+            $zip->close();
+            throw new RuntimeException('Isi DOCX terlalu besar untuk diproses.');
+        }
+        $xml = $zip->getFromName('word/document.xml', self::MAX_XML_BYTES);
         $zip->close();
         if ($xml === false) {
             throw new RuntimeException('DOCX tidak memuat isi dokumen.');

@@ -1696,6 +1696,11 @@ class AdminController extends Controller
         $this->requireFeature(Feature::LogAktivitas, Level::Lihat);
 
         $query = ActivityLog::query()->with('user');
+        // Jejak WBS (nomor laporan, status, petugas) hanya untuk yang berhak WBS (uji penetrasi R8).
+        $hideWbs = ! FeatureAccess::allows($request->user(), Feature::Wbs, Level::Lihat);
+        if ($hideWbs) {
+            $query->where('action', 'not like', 'wbs.%');
+        }
 
         if ($request->filled('action')) {
             $query->where('action', $request->string('action'));
@@ -1731,7 +1736,8 @@ class AdminController extends Controller
                 'q' => $request->string('q')->toString(),
                 'sort' => $request->string('sort')->toString(),
             ],
-            'actions' => ActivityLog::query()->select('action')->distinct()->orderBy('action')->pluck('action'),
+            'actions' => ActivityLog::query()->when($hideWbs, fn ($q) => $q->where('action', 'not like', 'wbs.%'))
+                ->select('action')->distinct()->orderBy('action')->pluck('action'),
         ]);
     }
 
@@ -2062,13 +2068,20 @@ class AdminController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        // Mengganti surel juga butuh sandi saat ini: surel dipakai untuk atur ulang
+        // sandi, jadi sesi yang tertinggal terbuka tidak boleh bisa mengambil alih
+        // akun lewat surel baru (uji penetrasi R7).
+        $emailChanging = $request->exists('email')
+            && self::normalizeEmail($request->input('email')) !== $user->email;
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['nullable', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
-            'current_password' => ['nullable', 'required_with:password', 'string', 'current_password:web'],
+            'current_password' => [$emailChanging ? 'required' : 'nullable', 'required_with:password', 'string', 'current_password:web'],
             'password' => ['nullable', 'string', 'confirmed', self::adminPasswordRule()],
         ], [
             'current_password.required_with' => 'Masukkan kata sandi saat ini untuk mengganti kata sandi.',
+            'current_password.required' => 'Masukkan kata sandi saat ini untuk mengganti surel.',
             'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
             ...self::emailMessages(),

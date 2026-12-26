@@ -16,6 +16,13 @@ use Illuminate\Validation\Rules\Password;
  */
 class RegisterWargaRequest extends FormRequest
 {
+    /**
+     * Pesan yang sama untuk NIK atau email yang sudah dipakai: formulir tidak
+     * menyebut mana yang terdaftar (uji penetrasi R5). Dibatasi reCAPTCHA dan
+     * limiter `akun`.
+     */
+    public const TAKEN = 'NIK atau email ini tidak bisa dipakai untuk akun baru. Bila Anda sudah punya akun, silakan masuk atau gunakan Lupa kata sandi.';
+
     use VerifiesRecaptcha;
 
     public function authorize(): bool
@@ -44,7 +51,7 @@ class RegisterWargaRequest extends FormRequest
                 'required', 'digits:16',
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if (User::findByNik((string) $value) !== null) {
-                        $fail('NIK ini sudah terdaftar. Silakan masuk, atau gunakan Lupa kata sandi.');
+                        $fail(self::TAKEN);
                     }
                 },
             ],
@@ -66,7 +73,7 @@ class RegisterWargaRequest extends FormRequest
             'nama.required' => 'Nama lengkap wajib diisi.',
             'email.required' => 'Email wajib diisi untuk verifikasi akun dan atur ulang kata sandi.',
             'email.email' => 'Format email tidak valid.',
-            'email.unique' => 'Email sudah dipakai akun lain.',
+            'email.unique' => self::TAKEN,
             'telepon.regex' => 'Nomor telepon harus diawali 08 atau 62.',
             'password.required' => 'Kata sandi wajib diisi.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',

@@ -3,6 +3,7 @@
 namespace App\Modules\Referral;
 
 use App\Models\Portal;
+use App\Support\PublicUrl;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -39,8 +40,14 @@ class PortalHealthCheck
      */
     public function probe(Portal $portal): array
     {
+        // Alamat diisi admin: tolak tujuan internal (SSRF, uji penetrasi R2) dan
+        // jangan ikuti pengalihan, karena pengalihan bisa menuju alamat internal.
+        if (! PublicUrl::isSafe($portal->destination())) {
+            return [false, null];
+        }
+
         try {
-            $status = Http::timeout(8)->connectTimeout(5)->withHeaders(['User-Agent' => 'ContactCenter-PortalCheck/1.0'])
+            $status = Http::timeout(8)->connectTimeout(5)->withoutRedirecting()->withHeaders(['User-Agent' => 'ContactCenter-PortalCheck/1.0'])
                 ->get($portal->destination())->status();
         } catch (\Throwable) {
             return [false, null];

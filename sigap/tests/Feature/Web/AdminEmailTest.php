@@ -82,7 +82,7 @@ class AdminEmailTest extends TestCase
 
         $this->actingAs($admin)->get('/admin/pengaturan')->assertInertia(fn (Assert $page) => $page->where('profil.email', null));
 
-        $this->actingAs($admin)->put('/admin/profil', ['name' => 'Rina', 'email' => 'Rina@Example.com'])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/admin/profil', ['name' => 'Rina', 'email' => 'Rina@Example.com', 'current_password' => 'password'])->assertSessionHasNoErrors();
         $this->assertSame('rina@example.com', $admin->fresh()->email);
 
         // Permintaan tanpa field email tidak menghapus surel yang ada.

@@ -231,7 +231,7 @@ export default function Pengaturan({
                                             autoComplete="current-password"
                                             value={profil.data.current_password}
                                             onChange={(e) => profil.setData('current_password', e.target.value)}
-                                            placeholder="Wajib diisi jika mengganti kata sandi"
+                                            placeholder="Wajib diisi jika mengganti email atau kata sandi"
                                         />
                                     </Field>
                                     <Field label="Kata Sandi Baru" error={profil.errors.password}>

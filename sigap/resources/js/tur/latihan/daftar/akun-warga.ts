@@ -77,7 +77,7 @@ export const USE_CASE: UseCase[] = [
                     'Akun baru tidak dibuat dan tidak ada email yang dikirim.',
                     'Kedua kolom kata sandi dikosongkan lagi, kolom lain tetap terisi.',
                 ],
-                pesan: ['NIK ini sudah terdaftar. Silakan masuk, atau gunakan Lupa kata sandi.'],
+                pesan: ['NIK atau email ini tidak bisa dipakai untuk akun baru. Bila Anda sudah punya akun, silakan masuk atau gunakan Lupa kata sandi.'],
                 pemulihan: [
                     'Tekan "Masuk" di bawah formulir lalu masuk dengan NIK itu.',
                     'Bila lupa kata sandinya, tekan "Lupa kata sandi?" di halaman Masuk.',
@@ -91,7 +91,7 @@ export const USE_CASE: UseCase[] = [
                 sebab: 'isian',
                 langkah: ['Isi "Email" dengan alamat milik akun yang sudah terdaftar.', 'Isi kolom lain dengan benar, lalu tekan "Daftar".'],
                 hasil: ['Pesan galat muncul di bawah kolom "Email".', 'Akun baru tidak dibuat.'],
-                pesan: ['Email sudah dipakai akun lain.'],
+                pesan: ['NIK atau email ini tidak bisa dipakai untuk akun baru. Bila Anda sudah punya akun, silakan masuk atau gunakan Lupa kata sandi.'],
                 pemulihan: ['Pakai alamat email lain. Bila alamat itu memang milik Anda, masuk ke akun yang lama atau pakai "Lupa kata sandi?".'],
                 ubahData: false,
             },

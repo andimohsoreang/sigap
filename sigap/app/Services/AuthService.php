@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use App\Support\Nik;
 use Illuminate\Support\Facades\Auth;
@@ -21,6 +22,9 @@ use Illuminate\Validation\ValidationException;
 class AuthService
 {
     public const DEACTIVATED_MESSAGE = 'Akun Anda dinonaktifkan. Hubungi admin Contact Center.';
+
+    /** Masa berlaku "Ingat saya" untuk peran petugas: 14 hari. */
+    public const ADMIN_REMEMBER_MINUTES = 14 * 24 * 60;
 
     public function __construct(private readonly AuditService $audit) {}
 
@@ -44,7 +48,13 @@ class AuthService
 
         if (! $user || ! $valid || ! $user->is_active) {
             $this->audit->safe('auth.login_failed', $user, 'Login gagal.', [
-                'identifier' => $byNik ? Nik::mask($identifier) : mb_substr($identifier, 0, 50),
+                // Isian yang bukan akun mana pun bisa jadi sandi yang salah kolom:
+                // jangan simpan mentah (uji penetrasi R10).
+                'identifier' => match (true) {
+                    $byNik => Nik::mask($identifier),
+                    $user !== null => mb_substr($identifier, 0, 50),
+                    default => self::maskUnknown($identifier),
+                },
                 'reason' => ! $user ? 'not_found' : (! $valid ? 'bad_password' : 'inactive'),
             ]);
 
@@ -57,6 +67,11 @@ class AuthService
             ]);
         }
 
+        // "Ingat saya" untuk petugas berlaku 14 hari, bukan 400 hari bawaan
+        // Laravel: akun petugas membuka data warga (uji penetrasi R6).
+        if ($remember && $user->role !== UserRole::Warga) {
+            Auth::guard('web')->setRememberDuration(self::ADMIN_REMEMBER_MINUTES);
+        }
         Auth::login($user, $remember);
 
         $this->audit->safe('auth.login', $user, "Login berhasil: {$user->name}.");
@@ -85,5 +100,11 @@ class AuthService
         Hash::check($password, $dummy);
 
         return false;
+    }
+
+    /** "ab*** (9 karakter)": cukup untuk menelusuri pola tanpa menyimpan isian. */
+    private static function maskUnknown(string $identifier): string
+    {
+        return mb_substr($identifier, 0, 2).'*** ('.mb_strlen($identifier).' karakter)';
     }
 }

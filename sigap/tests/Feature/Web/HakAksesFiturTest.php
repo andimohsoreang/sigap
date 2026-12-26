@@ -138,7 +138,7 @@ class HakAksesFiturTest extends TestCase
         $this->actingAs($kawasan)->get('/admin')->assertRedirect('/admin/pengaturan')->assertSessionHas('error');
         $this->actingAs($kawasan)->get('/admin/pengaturan')
             ->assertInertia(fn (Assert $p) => $p->where('can_view', false)->where('settings', null)->where('categories', []));
-        $this->actingAs($kawasan)->put('/admin/profil', ['name' => $kawasan->name, 'email' => 'saya@transmigrasi.go.id'])->assertSessionHasNoErrors();
+        $this->actingAs($kawasan)->put('/admin/profil', ['name' => $kawasan->name, 'email' => 'saya@transmigrasi.go.id', 'current_password' => 'password'])->assertSessionHasNoErrors();
         $this->assertSame('saya@transmigrasi.go.id', $kawasan->fresh()->email);
         $this->actingAs($kawasan)->put('/admin/pengaturan', [])->assertForbidden();
     }

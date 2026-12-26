@@ -56,6 +56,9 @@ class ChatController extends Controller
     /** Percobaan "lanjutkan di perangkat lain" yang gagal per IP per jam. */
     private const RESUME_ATTEMPTS = 6;
 
+    /** Gagal per nomor referensi dari jaringan mana pun, per 24 jam (R4). */
+    private const RESUME_ATTEMPTS_PER_REF = 10;
+
     public function __construct(
         private readonly ChatService $chat,
         private readonly Assistant $assistant,
@@ -451,12 +454,18 @@ class ChatController extends Controller
             'kontak.required' => 'Isi nomor WhatsApp atau surel yang Anda tinggalkan di chat.',
         ]);
 
+        $reference = strtoupper(trim($data['referensi']));
+
+        // Dua penghitung: per jaringan, dan per nomor referensi dari jaringan mana
+        // pun, agar tebakan kontak lewat banyak IP tetap berhenti (uji penetrasi R4).
         $key = 'lanjut-chat:'.ClientIp::key($request);
-        if (RateLimiter::tooManyAttempts($key, self::RESUME_ATTEMPTS)) {
-            return response()->json(['message' => 'Terlalu banyak percobaan. Coba lagi dalam '.(int) ceil(RateLimiter::availableIn($key) / 60).' menit.'], 429);
+        $refKey = 'lanjut-chat:ref:'.sha1($reference);
+        foreach ([[$key, self::RESUME_ATTEMPTS], [$refKey, self::RESUME_ATTEMPTS_PER_REF]] as [$k, $max]) {
+            if (RateLimiter::tooManyAttempts($k, $max)) {
+                return response()->json(['message' => 'Terlalu banyak percobaan. Coba lagi dalam '.(int) ceil(RateLimiter::availableIn($k) / 60).' menit.'], 429);
+            }
         }
 
-        $reference = strtoupper(trim($data['referensi']));
         $conversation = ChatConversation::query()
             ->where('reference', $reference)
             ->whereNull('user_id')
@@ -467,6 +476,7 @@ class ChatController extends Controller
         $stored = (string) ($conversation?->resume_contact ?? $conversation?->contact);
         if (! $conversation || ! self::sameContact($data['kontak'], $stored)) {
             RateLimiter::hit($key, 3600);
+            RateLimiter::hit($refKey, 86400);
 
             return response()->json([
                 'message' => 'Nomor referensi dan kontak tidak cocok. Periksa lagi, atau mulai chat baru dan sebutkan nomor referensi lama Anda.',
@@ -474,6 +484,7 @@ class ChatController extends Controller
         }
 
         RateLimiter::clear($key);
+        RateLimiter::clear($refKey);
         $request->session()->put(self::SESSION_KEY, $conversation->guest_token);
         $request->session()->regenerate();
         $this->rememberGuest($request, $conversation);

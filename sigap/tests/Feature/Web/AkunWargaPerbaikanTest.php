@@ -136,6 +136,7 @@ class AkunWargaPerbaikanTest extends TestCase
         $lain = User::factory()->warga()->create();
 
         $viaEmail = Ticket::factory()->create(['reporter_nik' => '3273010101900011', 'reporter_email' => 'SITI@example.com']);
+        // Telepon akun diisi bebas & tidak diverifikasi: cocok telepon saja tidak cukup (uji penetrasi S7).
         $viaPhone = Ticket::factory()->create(['reporter_nik' => '3273010101900011', 'reporter_phone' => '+62 812-3456-7890']);
         // NIK sama tetapi tanpa email/telepon akun: tidak ikut (NIK daftar mandiri belum dicek).
         $nikSaja = Ticket::factory()->create(['reporter_nik' => '3273010101900011', 'reporter_phone' => '089999999999']);
@@ -145,13 +146,13 @@ class AkunWargaPerbaikanTest extends TestCase
         $nikLain = Ticket::factory()->create(['reporter_nik' => '3273010101900022', 'reporter_email' => 'siti@example.com']);
 
         $this->actingAs($warga)->get('/portal-warga')
-            ->assertInertia(fn (Assert $page) => $page->where('laporan_belum_tersambung', 2)->has('tickets', 0));
+            ->assertInertia(fn (Assert $page) => $page->where('laporan_belum_tersambung', 1)->has('tickets', 0));
 
         $this->actingAs($warga)->post('/portal-warga/tiket/sambungkan')
-            ->assertSessionHas('success', '2 laporan tersambung ke akun Anda.');
+            ->assertSessionHas('success', '1 laporan tersambung ke akun Anda.');
 
         $this->assertSame($warga->id, $viaEmail->fresh()->reporter_id);
-        $this->assertSame($warga->id, $viaPhone->fresh()->reporter_id);
+        $this->assertNull($viaPhone->fresh()->reporter_id);
         $this->assertNull($nikSaja->fresh()->reporter_id);
         $this->assertSame($lain->id, $milikLain->fresh()->reporter_id);
         $this->assertNull($internal->fresh()->reporter_id);
@@ -159,7 +160,7 @@ class AkunWargaPerbaikanTest extends TestCase
         $this->assertDatabaseHas('activity_logs', ['action' => 'ticket.linked_by_nik', 'user_id' => $warga->id]);
 
         $this->actingAs($warga)->get('/portal-warga')
-            ->assertInertia(fn (Assert $page) => $page->where('laporan_belum_tersambung', 0)->has('tickets', 2));
+            ->assertInertia(fn (Assert $page) => $page->where('laporan_belum_tersambung', 0)->has('tickets', 1));
     }
 
     public function test_officer_registered_account_links_by_nik_alone(): void

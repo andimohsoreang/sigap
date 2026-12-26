@@ -116,7 +116,13 @@ class WbsKerahasiaanTest extends TestCase
 
     public function test_activity_log_page_shows_wbs_events_by_number_only(): void
     {
-        $response = $this->actingAs($this->super)->get('/admin/log-aktivitas')->assertOk();
+        // Tanpa hak WBS, jejak WBS tidak tampil sama sekali (uji penetrasi R8).
+        $tanpaWbs = json_encode($this->actingAs($this->super)->get('/admin/log-aktivitas')->assertOk()->viewData('page'));
+        $this->assertStringNotContainsString($this->report->nomor, $tanpaWbs);
+
+        $petugasWbs = User::factory()->admin(UserRole::AdminKawasan)->create();
+        $petugasWbs->forceFill(['fitur' => ['log_aktivitas' => 'lihat', 'wbs' => 'lihat']])->save();
+        $response = $this->actingAs($petugasWbs->fresh())->get('/admin/log-aktivitas')->assertOk();
         $page = json_encode($response->viewData('page'));
 
         $this->assertStringContainsString("Laporan WBS {$this->report->nomor} diterima lewat formulir web.", $page);
