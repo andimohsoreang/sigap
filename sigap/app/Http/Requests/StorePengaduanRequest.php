@@ -76,7 +76,13 @@ class StorePengaduanRequest extends FormRequest
     {
         return [
             'nik' => ['required', 'digits:16'],
-            'nama' => ['required', 'string', 'max:150'],
+            // Tamu: nama hanya huruf & tanda baca nama (sama dengan chat). Nama
+            // ikut tercetak di surel resmi ke alamat yang diisi bebas, jadi tidak
+            // boleh memuat tautan atau URL (uji penetrasi S3). Akun warga memakai
+            // nama dari profilnya.
+            'nama' => array_merge(['required', 'string', 'max:150'], $this->reporterId($this->user()) === null
+                ? ["regex:/^[\\pL\\pM][\\pL\\pM .,'’-]*$/u"]
+                : []),
             'email' => ['nullable', 'email', 'max:150'],
             'telepon' => ['nullable', 'string', 'max:30'],
             'judul' => ['required', 'string', 'max:255'],
@@ -107,6 +113,7 @@ class StorePengaduanRequest extends FormRequest
             'agree.accepted' => 'Centang pernyataan persetujuan Syarat & Ketentuan serta Kebijakan Privasi.',
             'nik.digits' => 'NIK harus 16 digit angka.',
             'nama.required' => 'Nama lengkap wajib diisi.',
+            'nama.regex' => 'Nama hanya boleh berisi huruf, spasi, titik, koma, apostrof, dan tanda hubung.',
             'judul.required' => 'Judul laporan wajib diisi.',
             'uraian.required' => 'Uraian laporan wajib diisi.',
             'uraian.min' => 'Uraian aduan minimal 10 karakter.',

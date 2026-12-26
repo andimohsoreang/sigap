@@ -148,7 +148,14 @@ class PerbaikanUjiPenetrasiTest extends TestCase
         ]))->render();
 
         $this->assertStringNotContainsString('href="https://phishing.invalid', $html);
-        $this->assertStringContainsString('Klik untuk verifikasi', $html);
+        $this->assertStringContainsString('[Klik untuk verifikasi](https://phishing.invalid/masuk)', $html);
+
+        // Produksi memakai templat yang sudah dikompilasi (`artisan optimize`):
+        // render kedua memakai hasil kompilasi pertama dan harus tetap aman.
+        $this->artisan('view:cache');
+        $again = (new ReporterTicketMail(['subject' => 'uji', 'nama' => 'Ani [Login](https://phishing.invalid/x)', 'url' => 'https://contact-center.transmigrasi.go.id/lacak']))->render();
+        $this->assertStringNotContainsString('href="https://phishing.invalid', $again);
+        $this->artisan('view:clear');
     }
 
     public function test_s5_ipv6_addresses_in_one_block_share_a_rate_limit_key(): void
@@ -184,5 +191,21 @@ class PerbaikanUjiPenetrasiTest extends TestCase
             ->post('/masuk', ['identifier' => 'korban', 'password' => 'SandiBenar12345'])
             ->assertRedirect();
         $this->assertAuthenticatedAs($admin);
+    }
+
+    public function test_s3_guest_complaint_name_cannot_carry_a_link(): void
+    {
+        $form = [
+            'provinsi' => 'Jawa Barat', 'agree' => '1', 'nik' => '3273010101900001',
+            'email' => 'korban@example.com', 'judul' => 'Jalan rusak',
+            'uraian' => 'Jalan poros desa rusak berat sejak Januari.', 'impact' => 'tinggi',
+        ];
+
+        $this->post('/pengaduan/baru', $form + ['nama' => 'Budi [Verifikasi](https://phishing.invalid/x)'])->assertSessionHasErrors('nama');
+        $this->post('/pengaduan/baru', $form + ['nama' => 'Budi https://phishing.invalid'])->assertSessionHasErrors('nama');
+        $this->assertSame(0, Ticket::query()->count());
+
+        $this->post('/pengaduan/baru', $form + ['nama' => "Siti Nur'aini, S.Pd."])->assertSessionHasNoErrors();
+        $this->assertSame(1, Ticket::query()->count());
     }
 }

@@ -2,15 +2,15 @@
     $meta = is_array($payload['meta'] ?? null) ? $payload['meta'] : [];
 @endphp
 <x-mail::message>
-# {{ $payload['heading'] ?? 'Perkembangan pengaduan Anda' }}
+# {{ \App\Support\MailText::md($payload['heading'] ?? 'Perkembangan pengaduan Anda') }}
 
-Yth. Bapak/Ibu {{ $payload['nama'] ?? 'Pelapor' }},
+Yth. Bapak/Ibu {{ \App\Support\MailText::md($payload['nama'] ?? 'Pelapor') }},
 
-{{ $payload['intro'] ?? '' }}
+{{ \App\Support\MailText::md($payload['intro'] ?? '') }}
 
 @if (! empty($payload['quote']))
 <x-mail::panel>
-{{ $payload['quote'] }}
+{{ \App\Support\MailText::md($payload['quote']) }}
 </x-mail::panel>
 @endif
 

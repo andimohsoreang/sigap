@@ -19,10 +19,10 @@
     };
 @endphp
 <x-mail::message>
-# {{ $judul }}
+# {{ \App\Support\MailText::md($judul) }}
 
 @if (! empty($payload['daftar']) && is_array($payload['daftar']))
-{{ $payload['ringkasan'] ?? '' }}
+{{ \App\Support\MailText::md($payload['ringkasan'] ?? '') }}
 
 <table class="rincian" width="100%" cellpadding="0" cellspacing="0" role="presentation">
 @foreach ($payload['daftar'] as $row)
@@ -36,7 +36,7 @@
 Dan {{ $payload['sisa'] }} tiket lainnya.
 @endif
 @else
-{{ $payload['body'] ?? '' }}
+{{ \App\Support\MailText::md($payload['body'] ?? '') }}
 @endif
 
 @if (count($meta))

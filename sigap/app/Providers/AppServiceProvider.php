@@ -11,7 +11,6 @@ use App\Support\Live;
 use App\Support\Nik;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
-use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -23,11 +22,6 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Teks dari warga (nama, kutipan aduan) di surel Markdown ditampilkan
-        // apa adanya: `[teks](tautan)` tidak boleh berubah jadi tautan aktif
-        // di surel resmi (celah phishing, laporan uji penetrasi S3).
-        Markdown::withSecuredEncoding();
-
         // Uji email: alihkan semua surel ke satu kotak masuk (bukan produksi).
         if (! $this->app->isProduction() && filled($to = config('mail.always_to'))) {
             Mail::alwaysTo($to);
