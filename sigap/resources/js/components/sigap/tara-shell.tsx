@@ -128,7 +128,10 @@ export function TaraFooter() {
             <div className="mx-auto flex max-w-[1312px] flex-col gap-10 px-4 pt-12 pb-8 sm:px-6 lg:px-16 lg:pt-16">
                 <div className="flex flex-col gap-10 lg:flex-row lg:gap-16">
                     <div className="flex flex-col gap-3 lg:w-[420px]">
-                        <span className="font-heading text-[22px] font-bold text-white">Contact Center</span>
+                        <div className="flex flex-col gap-1">
+                            <span className="font-heading text-[22px] leading-tight font-bold text-white">Contact Center</span>
+                            <span className="text-[15px] font-medium text-[#c8d5e0]">{t('Kementerian Transmigrasi')}</span>
+                        </div>
                         <p className="text-sm text-[var(--t-gold)] italic">“{t('Komitmen Melayani, Menuntaskan Tanpa Henti')}”</p>
                     </div>
                     <div className="grid flex-1 grid-cols-2 gap-6 lg:gap-16">

@@ -169,6 +169,7 @@ export const EN: Record<string, string> = {
     'Kebijakan Privasi': 'Privacy Policy',
     'Kembali ke seluruh Indonesia': 'Back to all of Indonesia',
     'Kementerian Transmigrasi': 'Ministry of Transmigration',
+    'Masih dalam tahap pengembangan': 'Still under development',
     'Kirim pesan langsung ke akun resmi Kementerian Transmigrasi.': "Send a message directly to the Ministry of Transmigration's official accounts.",
     'Klik lagi untuk kembali ke nasional': 'Click again to return to the national view',
     'Klik untuk melihat rincian provinsi ini': "Click to see this province's details",
@@ -359,7 +360,7 @@ export const EN: Record<string, string> = {
         "Didn't find the answer? TARA is ready for other questions and will call an officer if needed.",
     'Tidak mengarang jawaban': 'No made-up answers',
     'Tidak perlu datang langsung?': 'No need to visit in person?',
-    'Tidak perlu tahu harus ke menu mana': 'No need to know which menu to use',
+    'Sarana informasi dan pengaduan Kementerian Transmigrasi': 'Information and complaints service of the Ministry of Transmigration',
     'Tidak. Cukup isi nama lalu mulai chat. Akun baru diperlukan untuk memantau semua laporan Anda di Portal Warga, dan petugas dapat membuatkannya lewat chat.':
         'No. Just enter your name and start chatting. You only need an account to follow all your reports in the Citizen Portal, and an officer can create one for you in the chat.',
     'Tiket Tidak Ditemukan': 'Ticket Not Found',

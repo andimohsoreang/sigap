@@ -145,11 +145,13 @@ export const TUR: Tur[] = [
                 sorot: 'beranda.maklumat',
                 judul: 'Naskah Maklumat Pelayanan',
                 teks: 'Maklumat adalah janji layanan Contact Center kepada penggunanya. Tekan gambarnya untuk membaca naskah dalam ukuran penuh.',
+                opsional: true,
             },
             {
                 sorot: 'beranda.penilaian',
                 judul: 'Cara layanan dinilai',
                 teks: 'Setelah tiket selesai, pelapor mengisi survei 9 unsur pelayanan dengan skala 1 sampai 4. Survei dibuka dari halaman Lacak Tiket dan selesai kurang dari 2 menit.',
+                opsional: true,
             },
             {
                 sorot: 'beranda.ikm',

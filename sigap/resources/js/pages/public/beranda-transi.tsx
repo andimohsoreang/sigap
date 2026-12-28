@@ -138,6 +138,9 @@ const FAQS = [
  * .transi-js dipasang sebelum browser menggambar, jadi tidak ada kedipan;
  * tanpa JS konten tetap terlihat.
  */
+/** Section Maklumat Pelayanan disembunyikan sementara atas permintaan; ubah ke true untuk menampilkannya lagi. */
+const TAMPILKAN_MAKLUMAT = false;
+
 function useReveal(root: React.RefObject<HTMLElement | null>) {
     useLayoutEffect(() => {
         const el = root.current;
@@ -254,7 +257,7 @@ export default function BerandaTransi({
                     <JustType />
                     <Journey />
                     <Program5T />
-                    <MaklumatPelayanan ikm={ikm} />
+                    {TAMPILKAN_MAKLUMAT && <MaklumatPelayanan ikm={ikm} />}
                     <Trust />
                     <Berita all={beritaSemua} />
                     <KanalResmi kanal={kanal} kantor={kantor} />
@@ -442,7 +445,7 @@ function JustType() {
         <section className="bg-[var(--tcd-cream,var(--t-cream))] py-12 sm:py-[72px]">
             <div className="mx-auto flex max-w-[1312px] flex-col gap-6 px-4 sm:items-center sm:gap-7 sm:px-6 lg:px-16">
                 <p data-reveal className="text-xs font-semibold tracking-[0.12em] text-[var(--tcd-bronze,#8b682b)] uppercase sm:text-[13px]">
-                    {tr('Tidak perlu tahu harus ke menu mana')}
+                    {tr('Sarana informasi dan pengaduan Kementerian Transmigrasi')}
                 </p>
                 <h2
                     data-reveal
@@ -785,7 +788,7 @@ function BeritaSection({ all, items }: { all: string; items: BeritaResmi[] | nul
                     ref={track}
                     onScroll={update}
                     aria-busy={items === null}
-                    className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-6 overflow-x-auto px-4 pb-4 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mr-[calc(50%-50vw)] lg:-ml-16 lg:scroll-px-16 lg:pr-16 lg:pl-16 [&::-webkit-scrollbar]:hidden"
+                    className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-6 overflow-x-auto px-4 pb-4 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:-mx-16 lg:scroll-px-16 lg:px-16 [&::-webkit-scrollbar]:hidden"
                 >
                     {items === null
                         ? [0, 1, 2, 3].map((i) => (

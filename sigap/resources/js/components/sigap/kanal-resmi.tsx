@@ -244,7 +244,14 @@ export function SosmedList({ sosmed, className = 'space-y-2' }: { sosmed: KanalP
             })}
             {sosmed.email && <ContactRow href={`mailto:${sosmed.email}`} icon={Mail} title={sosmed.email} hint={t('Email')} />}
             {sosmed.whatsapp && (
-                <ContactRow href={waLink(sosmed.whatsapp)} icon={MessageCircle} title={sosmed.whatsapp} hint={t('Hotline WhatsApp')} highlight />
+                <ContactRow
+                    href={waLink(sosmed.whatsapp)}
+                    icon={MessageCircle}
+                    title={sosmed.whatsapp}
+                    hint={t('Hotline WhatsApp')}
+                    note={t('Masih dalam tahap pengembangan')}
+                    disabled
+                />
             )}
         </ul>
     );
@@ -256,14 +263,39 @@ function ContactRow({
     title,
     hint,
     highlight = false,
+    note,
+    disabled = false,
 }: {
     href: string;
     icon: LucideIcon | typeof XLogo;
     title: string;
     hint: string;
     highlight?: boolean;
+    /** Keterangan tambahan di bawah hint, mis. status layanan. */
+    note?: string;
+    /** Tampilkan tanpa tautan, untuk kanal yang belum dibuka. */
+    disabled?: boolean;
 }) {
     const { t } = useLang();
+
+    if (disabled) {
+        return (
+            <li>
+                <div className="flex items-center gap-3 rounded-[12px] border border-[var(--tcd-border,#e8edf2)] bg-[var(--tcd-muted,#f6f8fa)] px-4 py-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--tcd-muted,#e6ecf1)] text-[var(--tcd-text-2,#5b6b7a)]">
+                        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold text-[var(--tcd-text-2,#4a5a68)]" title={title}>
+                            {t(title)}
+                        </span>
+                        <span className="block text-[13px] text-[var(--tcd-text-2,#5b6b7a)]">{t(hint)}</span>
+                        {note && <span className="mt-0.5 block text-[13px] font-medium text-[var(--tcd-bronze,#8b682b)]">{note}</span>}
+                    </span>
+                </div>
+            </li>
+        );
+    }
 
     return (
         <li>
