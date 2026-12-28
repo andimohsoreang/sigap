@@ -1,3 +1,4 @@
+import { SyaratSandi } from '@/components/sigap/syarat-sandi';
 import { Link, useForm } from '@inertiajs/react';
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, MessageCircleWarning, UserRoundCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -86,13 +87,7 @@ export default function AktivasiAkun({
 
                     <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
                         <div data-tour="akun.aktivasi-sandi">
-                            <AuthField
-                                id="password"
-                                label="Kata sandi"
-                                error={errors.password}
-                                hint="Minimal 8 karakter, berisi huruf dan angka."
-                                large
-                            >
+                            <AuthField id="password" label="Kata sandi" error={errors.password} large>
                                 <div className="relative">
                                     <input
                                         id="password"
@@ -114,6 +109,13 @@ export default function AktivasiAkun({
                                         {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                                     </button>
                                 </div>
+                                <SyaratSandi
+                                    id="password-hint"
+                                    value={data.password}
+                                    konfirmasi={data.password_confirmation}
+                                    tingkat="warga"
+                                    className="text-sm"
+                                />
                             </AuthField>
                         </div>
 

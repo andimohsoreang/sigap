@@ -1,3 +1,4 @@
+import { SyaratSandi } from '@/components/sigap/syarat-sandi';
 import { Link, useForm } from '@inertiajs/react';
 import { LoaderCircle, LockKeyhole } from 'lucide-react';
 import { type FormEvent } from 'react';
@@ -39,7 +40,7 @@ export default function AturUlangSandi({ token, email }: { token: string; email:
                 </div>
 
                 <div data-tour="akun.atur-sandi">
-                    <AuthField id="password" label="Kata Sandi Baru" error={errors.password} hint="Minimal 8 karakter, berisi huruf dan angka.">
+                    <AuthField id="password" label="Kata Sandi Baru" error={errors.password}>
                         <input
                             id="password"
                             type="password"
@@ -50,6 +51,7 @@ export default function AturUlangSandi({ token, email }: { token: string; email:
                             required
                             {...authA11y('password', errors.password, true)}
                         />
+                        <SyaratSandi id="password-hint" value={data.password} konfirmasi={data.password_confirmation} tingkat="warga" />
                     </AuthField>
                 </div>
 

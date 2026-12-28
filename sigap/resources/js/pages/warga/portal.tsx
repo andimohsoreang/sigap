@@ -1,3 +1,4 @@
+import { SyaratSandi } from '@/components/sigap/syarat-sandi';
 import { useLive } from '@/hooks/use-live';
 import { Link, router, useForm } from '@inertiajs/react';
 import { Clock, Download, FilePlus2, FileText, Link2, LogOut, MailCheck, MessageCircle, Phone, Save, Search, Trash2, UserRound } from 'lucide-react';
@@ -373,7 +374,7 @@ function AkunForm({ profile }: { profile: Profile }) {
                             {...fieldA11y('current_password', errors.current_password)}
                         />
                     </Field>
-                    <Field label="Kata Sandi Baru" htmlFor="password" error={errors.password} hint="Minimal 8 karakter, berisi huruf dan angka.">
+                    <Field label="Kata Sandi Baru" htmlFor="password" error={errors.password}>
                         <input
                             id="password"
                             type="password"
@@ -384,6 +385,7 @@ function AkunForm({ profile }: { profile: Profile }) {
                             className={inputClass}
                             {...fieldA11y('password', errors.password, true)}
                         />
+                        <SyaratSandi id="password-hint" value={data.password} konfirmasi={data.password_confirmation} tingkat="warga" />
                     </Field>
                     <Field label="Konfirmasi Kata Sandi" htmlFor="password_confirmation" error={errors.password_confirmation}>
                         <input

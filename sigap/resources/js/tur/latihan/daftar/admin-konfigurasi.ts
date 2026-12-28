@@ -2283,10 +2283,10 @@ export const USE_CASE: UseCase[] = [
                 ],
                 hasil: [
                     'Di bawah "Kata Sandi Baru" muncul pesan galat bawaan kerangka aplikasi dalam bahasa Inggris.',
-                    'Aturan kata sandi tetap tertulis di bawah kolomnya.',
+                    'Daftar syarat di bawah kolom menandai syarat yang belum terpenuhi dengan silang merah.',
                     'Kata sandi tidak berubah.',
                 ],
-                pesan: ['Min. 12 karakter, huruf besar, huruf kecil, angka.'],
+                pesan: ['Minimal 12 karakter'],
                 pemulihan: ['Pakai minimal 12 karakter yang memuat huruf besar, huruf kecil, dan angka.'],
                 ubahData: false,
             },

@@ -1,5 +1,6 @@
 import KanalPublikForm from '@/components/sigap/kanal-publik-form';
 import { type KanalPublik } from '@/components/sigap/kanal-resmi';
+import { SyaratSandi } from '@/components/sigap/syarat-sandi';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -242,7 +243,12 @@ export default function Pengaturan({
                                             onChange={(e) => profil.setData('password', e.target.value)}
                                             placeholder="Kosongkan jika tidak ingin diubah"
                                         />
-                                        <p className="text-xs text-[var(--adm-text-3)]">Min. 12 karakter, huruf besar, huruf kecil, angka.</p>
+                                        <SyaratSandi
+                                            value={profil.data.password}
+                                            konfirmasi={profil.data.password_confirmation}
+                                            tingkat="admin"
+                                            className="pt-1"
+                                        />
                                     </Field>
                                     <Field label="Konfirmasi Kata Sandi Baru" error={profil.errors.password_confirmation}>
                                         <Input

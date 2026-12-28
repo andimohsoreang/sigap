@@ -1,3 +1,4 @@
+import { SyaratSandi } from '@/components/sigap/syarat-sandi';
 import { Link, useForm } from '@inertiajs/react';
 import { FolderOpen, LoaderCircle, Mail, ShieldCheck, UserPlus } from 'lucide-react';
 import { type FormEvent } from 'react';
@@ -131,7 +132,7 @@ export default function Daftar() {
                 </div>
 
                 <div data-tour="daftar.sandi" className="grid gap-5 sm:grid-cols-2">
-                    <AuthField id="password" label="Kata Sandi" required error={errors.password} hint="Minimal 8 karakter, berisi huruf dan angka.">
+                    <AuthField id="password" label="Kata Sandi" required error={errors.password}>
                         <input
                             id="password"
                             type="password"
@@ -141,6 +142,13 @@ export default function Daftar() {
                             className={authInputClass}
                             required
                             {...authA11y('password', errors.password, true)}
+                        />
+                        <SyaratSandi
+                            id="password-hint"
+                            value={data.password}
+                            konfirmasi={data.password_confirmation}
+                            tingkat="warga"
+                            className="sm:grid-cols-1"
                         />
                     </AuthField>
 

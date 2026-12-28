@@ -1,5 +1,6 @@
 import { DataTable, type DataTableColumn } from '@/components/sigap/data-table';
 import { AccessSheet, type CatalogItem, type Grants, summarize, type TicketScope } from '@/components/sigap/feature-access';
+import { SyaratSandi } from '@/components/sigap/syarat-sandi';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -417,13 +418,14 @@ export default function Admins({ admins, roles, units, katalog, bawaan_peran: ba
                                 <UnitSelect value={data.unit_id} onChange={(v) => setData('unit_id', v)} units={units} />
                             </Field>
                         </div>
-                        <Field label="Kata sandi awal" required error={errors.password} hint="Min. 12 karakter, huruf besar, huruf kecil, angka.">
+                        <Field label="Kata sandi awal" required error={errors.password}>
                             <Input
                                 type="password"
                                 autoComplete="new-password"
                                 value={data.password}
                                 onChange={(e) => setData('password', e.target.value)}
                             />
+                            <SyaratSandi value={data.password} tingkat="admin" className="pt-1" />
                         </Field>
                         <div className="flex justify-end gap-2 sm:col-span-2">
                             <Button type="button" variant="outline" onClick={close}>
