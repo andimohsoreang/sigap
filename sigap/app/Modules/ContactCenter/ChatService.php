@@ -11,7 +11,9 @@ use App\Models\ChatMessage;
 use App\Models\Referral;
 use App\Models\Setting;
 use App\Models\Ticket;
+use App\Models\User;
 use App\Modules\Access\Feature;
+use App\Services\Notifications\WebPush;
 use App\Services\NotificationService;
 use App\Support\ChatSatisfaction;
 use App\Support\Provinces;
@@ -85,6 +87,7 @@ class ChatService
                 }
             }
             $this->broadcast(new ChatUnreadChanged($conversation->id));
+            rescue(fn () => WebPush::pesanWarga($conversation), report: true);
         }
 
         return $message;
@@ -547,10 +550,25 @@ class ChatService
     /** Ambil percakapan milik pengguna login (dibuat bila belum ada). */
     public function forUser(int $userId): ChatConversation
     {
-        return ChatConversation::query()->firstOrCreate(
+        $conversation = ChatConversation::query()->firstOrCreate(
             ['user_id' => $userId],
             ['subject' => 'Live Chat', 'last_message_at' => now(), 'handled_by' => self::initialHandler()],
         );
+
+        // Warga yang sudah masuk tidak ditanya asal daerah lagi: diambil dari
+        // kawasan di akunnya, atau dari laporan terakhirnya.
+        if ($conversation->province === null) {
+            $province = User::query()->whereKey($userId)->first()?->region?->province
+                ?? Ticket::query()->where('reporter_id', $userId)->whereNotNull('province')->latest('id')->value('province');
+            if ($province !== null) {
+                $this->fillOrigin($conversation, $province, null);
+                if ($conversation->isDirty()) {
+                    $conversation->save();
+                }
+            }
+        }
+
+        return $conversation;
     }
 
     /** Percakapan tamu berdasarkan token sesi (null bila belum mulai). */

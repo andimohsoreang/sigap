@@ -337,8 +337,8 @@ function WbsFormIsi({ jenis, units, provinsi, status_pelapor: statusPelapor, mak
                             <li>Anda boleh melapor tanpa identitas. Pilihannya ada di bagian 5.</li>
                             <li>
                                 Untuk keluhan layanan umum, misalnya lahan, bantuan, atau fasilitas kawasan, gunakan{' '}
-                                <Link href="/pengaduan/baru" className={linkClass}>
-                                    Formulir Pengaduan
+                                <Link href="/chat" className={linkClass}>
+                                    Chat TARA
                                 </Link>
                                 .
                             </li>

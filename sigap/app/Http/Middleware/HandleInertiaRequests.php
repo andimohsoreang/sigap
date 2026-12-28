@@ -10,6 +10,7 @@ use App\Modules\Access\FeatureAccess;
 use App\Modules\Assistant\CrisisAlert;
 use App\Modules\Wbs\WbsService;
 use App\Services\Notifications\AdminNotifications;
+use App\Services\Notifications\WebPush;
 use App\Support\WhatsAppSettings;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -69,6 +70,8 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             // Badge merah "Kotak Masuk" di sidebar admin (diperbarui live via Reverb).
+            // Kunci publik Web Push; null bila belum dikonfigurasi di server.
+            'push_vapid' => fn () => $user?->isAdmin() ? WebPush::publicKey() : null,
             'chat_unread' => fn () => $user?->canFeature(Feature::PesanMasuk) ? ChatConversation::unreadForAdmins($user) : null,
             // Daftar "Menunggu petugas" di sidebar admin (paling lama menunggu dulu).
             // Satu baris lebih dari yang ditampilkan: tanda "5+" saat antrean lebih panjang.

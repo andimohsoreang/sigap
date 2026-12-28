@@ -105,12 +105,14 @@ export default function WargaPortal({
             }
             heroChildren={
                 <div data-tour="portal.aksi" className="flex flex-wrap gap-3">
-                    <Link
-                        href="/pengaduan/baru"
+                    {/* Pengaduan masyarakat disampaikan lewat Chat TARA. */}
+                    <button
+                        type="button"
+                        onClick={() => goToChat({ question: 'Saya mau menyampaikan pengaduan' })}
                         className="transi-lift font-heading flex h-12 items-center gap-2 rounded-full bg-[var(--t-deep)] px-6 font-bold text-white hover:bg-[var(--tcd-primary,var(--t-navy))]"
                     >
                         <FilePlus2 className="h-5 w-5" aria-hidden="true" /> Buat pengaduan
-                    </Link>
+                    </button>
                     <button type="button" className={outlineButtonClass} onClick={() => goToChat()}>
                         <MessageCircle className="h-4 w-4" aria-hidden="true" /> Chat dengan TARA
                     </button>
@@ -209,12 +211,13 @@ export default function WargaPortal({
                                                 {tickets.length === 0 ? (
                                                     <>
                                                         Belum ada riwayat tiket.{' '}
-                                                        <Link
-                                                            href="/pengaduan/baru"
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => goToChat({ question: 'Saya mau menyampaikan pengaduan' })}
                                                             className="font-semibold text-[var(--tcd-link,var(--t-navy))] hover:underline"
                                                         >
-                                                            Buat pengaduan pertama Anda.
-                                                        </Link>
+                                                            Sampaikan pengaduan pertama Anda lewat Chat TARA.
+                                                        </button>
                                                     </>
                                                 ) : (
                                                     'Tidak ada tiket yang cocok dengan pencarian.'

@@ -85,7 +85,7 @@ final class AdminNotifications
     }
 
     /** Hanya tautan relatif di dalam aplikasi ("/admin/..."), bukan situs luar. */
-    private static function internalUrl(mixed $url): ?string
+    public static function internalUrl(mixed $url): ?string
     {
         return is_string($url) && str_starts_with($url, '/') && ! str_starts_with($url, '//') ? $url : null;
     }

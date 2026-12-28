@@ -45,6 +45,7 @@ export interface SharedData {
     whatsapp?: { nomor: string; url: string } | null;
     /** Total pesan chat belum dibaca petugas (hanya admin; null untuk lainnya). */
     chat_unread?: number | null;
+    push_vapid?: string | null;
     /** Alert krisis yang belum ditangani (bencana, kejahatan, ancaman nyawa). */
     krisis?: { id: number; nama: string; jenis: string; sejak: string | null; url: string }[];
     /** Rujukan portal milik admin ini yang perlu tindakan (badge menu Rujukan). */

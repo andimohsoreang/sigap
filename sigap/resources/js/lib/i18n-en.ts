@@ -73,6 +73,10 @@ export const EN: Record<string, string> = {
     'Chat WhatsApp': 'WhatsApp chat',
     'Chat dengan TARA': 'Chat with TARA',
     baru: 'new',
+    'Mulai Chat TARA': 'Start TARA Chat',
+    'Pengaduan lewat Chat TARA': 'Complaints via TARA Chat',
+    'Sampaikan pengaduan kepada Kementerian Transmigrasi lewat Chat TARA. Petugas layanan memeriksa laporan Anda dan nomor tiket terbit di percakapan yang sama.':
+        'Submit complaints to the Ministry of Transmigration through TARA Chat. Service officers review your report and the ticket number is issued in the same conversation.',
     'Ini nomor laporan WBS. Laporan WBS dipantau di halaman Pantau Laporan WBS dengan nomor laporan dan kode aksesnya.':
         'This is a WBS report number. WBS reports are tracked on the Track WBS Report page with the report number and its access code.',
     'Pantau Laporan WBS': 'Track WBS Report',

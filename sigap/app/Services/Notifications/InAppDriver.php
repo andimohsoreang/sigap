@@ -33,5 +33,13 @@ class InAppDriver implements NotificationChannel
         }
 
         NotificationBroadcast::dispatch($recipient->id, $payload);
+
+        // Perangkat yang berlangganan Web Push ikut menerima walau tab ditutup.
+        WebPush::kirim($recipient, [
+            'judul' => (string) ($payload['title'] ?? 'Notifikasi Contact Center'),
+            'isi' => (string) ($payload['body'] ?? ''),
+            'url' => AdminNotifications::internalUrl($payload['cta_url'] ?? null) ?? '/admin',
+            'tag' => isset($payload['id']) ? 'notif-'.$payload['id'] : null,
+        ]);
     }
 }

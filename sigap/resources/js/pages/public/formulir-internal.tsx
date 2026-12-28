@@ -162,8 +162,8 @@ function InternalForm({ units, categories, tujuan }: Pick<Props, 'units' | 'cate
                         <p>
                             Gunakan formulir ini hanya untuk kendala teknis internal kantor (mis. internet/jaringan mati, listrik padam, perangkat
                             rusak). Untuk pengaduan masyarakat, gunakan{' '}
-                            <Link href="/pengaduan/baru" className="font-semibold text-[var(--tcd-link,var(--t-navy))] underline underline-offset-2">
-                                Formulir Contact Center
+                            <Link href="/chat" className="font-semibold text-[var(--tcd-link,var(--t-navy))] underline underline-offset-2">
+                                Chat TARA
                             </Link>
                             .
                         </p>

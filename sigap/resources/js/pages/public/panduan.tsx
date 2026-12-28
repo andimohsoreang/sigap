@@ -346,8 +346,8 @@ const FITUR_ADMIN: Feature[] = [
                 <strong>Ambil percakapan</strong>, baca ringkasan dari asisten, lalu balas di kolom bawah. Lewat{' '}
                 <strong>Verifikasi &amp; disposisi</strong>, petugas menerbitkan tiket, memilih unit kerja, atau merujuk warga ke portal lain;
                 percakapan tetap terbuka sampai tiketnya selesai. Ada juga <strong>Sudah terjawab</strong>, <strong>Rujuk ke Inspektorat</strong>,{' '}
-                <strong>daftarkan akun</strong>, dan <strong>kirim formulir data pelapor</strong>. Bila warga belum membalas, petugas bisa mengingatkan atau
-                menutup percakapan dengan catatan.
+                <strong>daftarkan akun</strong>, dan <strong>kirim formulir data pelapor</strong>. Bila warga belum membalas, petugas bisa
+                mengingatkan atau menutup percakapan dengan catatan.
             </>
         ),
         shots: [s('a11-pesan-masuk', 'Pesan masuk', 'Pesan Masuk: daftar percakapan, ringkasan asisten, tindakan, dan balasan.')],
@@ -702,7 +702,7 @@ export default function Panduan() {
                                 </p>
                             </div>
                             <Button asChild className="font-heading shrink-0 rounded-full font-bold tracking-wide uppercase md:ml-auto">
-                                <Link href="/pengaduan/baru">
+                                <Link href="/chat">
                                     <FilePen className="h-4 w-4" /> Mulai Pengaduan
                                 </Link>
                             </Button>

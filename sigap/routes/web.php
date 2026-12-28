@@ -18,6 +18,7 @@ use App\Http\Controllers\Web\NotifikasiController;
 use App\Http\Controllers\Web\PengaduanFormController;
 use App\Http\Controllers\Web\PortalController;
 use App\Http\Controllers\Web\PublicController;
+use App\Http\Controllers\Web\PushSubscriptionController;
 use App\Http\Controllers\Web\QuickReplyController;
 use App\Http\Controllers\Web\ReferralController;
 use App\Http\Controllers\Web\ReferralPublicController;
@@ -73,8 +74,9 @@ Route::get('/pedoman-layanan', [PublicController::class, 'guidelines'])->name('p
 Route::get('/syarat-ketentuan', [PublicController::class, 'terms'])->name('syarat');
 Route::get('/kebijakan-privasi', [PublicController::class, 'privacy'])->name('privasi');
 Route::get('/tentang-kami', [PublicController::class, 'aboutUs'])->name('tentang-kami');
-Route::get('/pengaduan/baru', [PengaduanFormController::class, 'create'])->name('pengaduan');
-Route::post('/pengaduan/baru', [PengaduanFormController::class, 'store'])->middleware('throttle:pengaduan')->name('pengaduan.store');
+// Formulir Pengaduan masyarakat bisa ditutup (bawaan: lewat Chat TARA).
+Route::get('/pengaduan/baru', [PengaduanFormController::class, 'create'])->middleware('formulir.pengaduan')->name('pengaduan');
+Route::post('/pengaduan/baru', [PengaduanFormController::class, 'store'])->middleware(['formulir.pengaduan', 'throttle:pengaduan'])->name('pengaduan.store');
 Route::get('/pengaduan/internal', [PengaduanFormController::class, 'createInternal'])->name('pengaduan.internal');
 Route::post('/pengaduan/internal', [PengaduanFormController::class, 'storeInternal'])->middleware('throttle:pengaduan')->name('pengaduan.internal.store');
 
@@ -94,7 +96,7 @@ Route::post('/wbs/pantau/keluar', [WbsController::class, 'keluar'])->name('wbs.p
 Route::redirect('/lacak-tiket', '/lacak', 301);
 Route::post('/lacak-tiket/survei', [PublicController::class, 'storeSurvey'])->middleware(['throttle:lookup', 'throttle:pengaduan'])->name('lacak.survei.legacy');
 Route::redirect('/pengaduan', '/pengaduan/baru', 301);
-Route::post('/pengaduan', [PengaduanFormController::class, 'store'])->middleware('throttle:pengaduan')->name('pengaduan.store.legacy');
+Route::post('/pengaduan', [PengaduanFormController::class, 'store'])->middleware(['formulir.pengaduan', 'throttle:pengaduan'])->name('pengaduan.store.legacy');
 
 // Login/keluar (NIK/username + kata sandi), daftar akun warga & lupa sandi.
 // Aktivasi akun yang didaftarkan petugas dari chat (tautan sekali pakai).
@@ -172,6 +174,9 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::post('/notifikasi/dibaca', [NotifikasiController::class, 'markRead'])->name('admin.notifikasi.dibaca');
     Route::delete('/notifikasi', [NotifikasiController::class, 'destroyAll'])->name('admin.notifikasi.hapus-semua');
     Route::delete('/notifikasi/{id}', [NotifikasiController::class, 'destroy'])->whereUuid('id')->name('admin.notifikasi.hapus');
+    // Web Push: notifikasi tetap muncul walau tab ditutup (per perangkat).
+    Route::post('/push/langganan', [PushSubscriptionController::class, 'store'])->middleware('throttle:30,1')->name('admin.push.simpan');
+    Route::delete('/push/langganan', [PushSubscriptionController::class, 'destroy'])->middleware('throttle:30,1')->name('admin.push.hapus');
 
     Route::get('/tiket', [AdminController::class, 'tickets'])->name('admin.tiket');
     Route::get('/tiket/{ticket:ticket_no}', [AdminController::class, 'showTicket'])->name('admin.tiket.show');

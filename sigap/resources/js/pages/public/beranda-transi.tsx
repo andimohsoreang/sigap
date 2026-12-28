@@ -273,7 +273,6 @@ export default function BerandaTransi({
 /* ------------------------------------------------------------------- hero */
 
 function Hero() {
-    const { whatsapp } = usePage<SharedData>().props;
     const { t: tr } = useLang();
 
     return (
@@ -309,30 +308,6 @@ function Hero() {
                             <Search className="h-5 w-5" aria-hidden="true" /> {tr('Lacak tiket')}
                         </Link>
                     </div>
-                    <p data-tour="beranda.formulir" className="transi-rise text-[15px] text-[#b8c8d6]" style={delay(0.46)}>
-                        {tr('Lebih suka mengisi formulir?')}{' '}
-                        <Link
-                            href="/pengaduan/baru"
-                            className="font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
-                        >
-                            {tr('Isi Formulir Pengaduan')}
-                        </Link>
-                        {whatsapp && (
-                            <>
-                                <br />
-                                {tr('Lebih nyaman lewat WhatsApp?')}{' '}
-                                <a
-                                    href={whatsapp.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    data-tour="beranda.whatsapp"
-                                    className="font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
-                                >
-                                    {tr('Chat ke')} {whatsapp.nomor}
-                                </a>
-                            </>
-                        )}
-                    </p>
                     <ul className="transi-rise flex flex-col gap-2.5 pt-1 text-[15px] text-[#b8c8d6]" style={delay(0.52)}>
                         {[
                             [BookCheck, 'Jawaban dari sumber resmi'],

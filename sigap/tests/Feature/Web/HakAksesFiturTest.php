@@ -312,6 +312,7 @@ class HakAksesFiturTest extends TestCase
             'AdminController@matriks', 'AdminController@pengaturan', 'AdminController@updateOwnProfile',
             // Lonceng notifikasi milik sendiri.
             'NotifikasiController@markRead', 'NotifikasiController@destroy', 'NotifikasiController@destroyAll',
+            'PushSubscriptionController@store', 'PushSubscriptionController@destroy',
         ];
         $checks = '/requireFeature\(|authorize\(\'(view|update|reply|viewInternal|create|updateRegion|respondDisposition)\'|authorizeOwner\(|authorizeHandler\(|TicketConversationService::may(View|Handle)\(/';
 

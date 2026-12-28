@@ -32,6 +32,7 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <!-- Asisten AI mati secara bawaan; tes AI menyalakannya sendiri. -->
         <env name="AI_ENABLED" value="false"/>
+        <env name="FORMULIR_PENGADUAN_AKTIF" value="true"/>
         <env name="AI_DRIVER" value="fake"/>
         <env name="AI_ASYNC" value="false"/>
         <env name="AI_API_KEY" value=""/>

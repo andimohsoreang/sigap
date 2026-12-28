@@ -1,3 +1,4 @@
+import { FORMULIR_PENGADUAN_AKTIF } from '@/lib/formulir-pengaduan';
 import type { KonteksTur, Tur } from '../types';
 
 /**
@@ -13,6 +14,8 @@ const tamu = (c: KonteksTur) => c.peran === 'tamu';
 const warga = (c: KonteksTur) => c.peran === 'warga';
 /** Pengunjung halaman publik: tamu dan warga yang masuk. */
 const publik = (c: KonteksTur) => c.peran === 'tamu' || c.peran === 'warga';
+/** Tur Formulir Pengaduan hanya selama formulirnya dibuka (sekarang lewat Chat TARA). */
+const formulir = (c: KonteksTur) => FORMULIR_PENGADUAN_AKTIF && publik(c);
 /** Formulir internal dipakai pegawai tanpa masuk akun; siapa pun dapat membukanya. */
 const semua = () => true;
 
@@ -38,11 +41,6 @@ export const TUR: Tur[] = [
                 sorot: 'beranda.mulai-chat',
                 judul: 'Bertanya dan melapor lewat chat',
                 teks: 'Contact Center melayani pertanyaan dan pengaduan seputar transmigrasi. Tekan "Mulai chat dengan TARA", lalu petugas ikut membantu di percakapan yang sama bila perlu.',
-            },
-            {
-                sorot: 'beranda.formulir',
-                judul: 'Formulir Pengaduan',
-                teks: 'Bila lebih suka mengisi formulir, tekan "Isi Formulir Pengaduan". Nomor tiket terbit begitu laporan terkirim.',
             },
             {
                 sorot: 'beranda.lacak',
@@ -176,7 +174,7 @@ export const TUR: Tur[] = [
         versi: 1,
         durasi: '3 menit',
         kelompok: 'Formulir Pengaduan',
-        untuk: publik,
+        untuk: formulir,
         halaman: '/pengaduan/baru',
         langkah: [
             {
@@ -236,7 +234,7 @@ export const TUR: Tur[] = [
         versi: 1,
         durasi: '1 menit',
         kelompok: 'Formulir Pengaduan',
-        untuk: publik,
+        untuk: formulir,
         halaman: '/pengaduan/baru',
         tawarkan: false,
         langkah: [
@@ -281,7 +279,7 @@ export const TUR: Tur[] = [
         versi: 1,
         durasi: '3 menit',
         kelompok: 'Formulir Pengaduan',
-        untuk: publik,
+        untuk: formulir,
         halaman: '/pengaduan/baru',
         langkah: [
             {
@@ -345,7 +343,7 @@ export const TUR: Tur[] = [
         versi: 1,
         durasi: '2 menit',
         kelompok: 'Formulir Pengaduan',
-        untuk: publik,
+        untuk: formulir,
         halaman: '/pengaduan/baru',
         langkah: [
             {

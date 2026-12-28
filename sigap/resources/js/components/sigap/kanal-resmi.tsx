@@ -9,9 +9,7 @@ import {
     Instagram,
     Mail,
     Megaphone,
-    MessageCircle,
     Music2,
-    ShieldAlert,
     Youtube,
     type LucideIcon,
 } from 'lucide-react';
@@ -93,7 +91,6 @@ export function activeLinks(kanal: KanalPublik): { key: string; icon: LucideIcon
     return (
         [
             { key: 'lapor', icon: Megaphone, item: kanal.lapor },
-            { key: 'kpk', icon: ShieldAlert, item: kanal.kpk },
             { key: 'internal', icon: Briefcase, item: kanal.internal },
         ] as { key: string; icon: LucideIcon; item: KanalTautan }[]
     ).filter((l): l is { key: string; icon: LucideIcon; item: KanalTautan & { url: string } } => l.item.aktif && Boolean(l.item.url));
@@ -249,16 +246,6 @@ export function SosmedList({ sosmed, className = 'space-y-2' }: { sosmed: KanalP
                 return <ContactRow key={`${a.platform}-${a.url}`} href={a.url} icon={p.icon} title={a.nama} hint={p.label} />;
             })}
             {sosmed.email && <ContactRow href={`mailto:${sosmed.email}`} icon={Mail} title={sosmed.email} hint={t('Email')} />}
-            {sosmed.whatsapp && (
-                <ContactRow
-                    href={waLink(sosmed.whatsapp)}
-                    icon={MessageCircle}
-                    title={samarkanNomor(sosmed.whatsapp)}
-                    hint={t('Hotline WhatsApp')}
-                    note={t('Masih dalam tahap pengembangan')}
-                    disabled
-                />
-            )}
         </ul>
     );
 }

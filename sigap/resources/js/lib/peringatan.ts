@@ -8,6 +8,8 @@
  * - Bila beberapa tab panel terbuka, hanya satu tab yang berbunyi untuk kejadian yang sama.
  */
 
+import { pushAktifDiPerangkat } from '@/lib/web-push';
+
 const KEY_SUARA = 'cc.peringatan.suara';
 const KEY_BROWSER = 'cc.peringatan.browser';
 const KEY_TERAKHIR = 'cc.peringatan.terakhir';
@@ -155,7 +157,8 @@ export function peringatkan(p: Peringatan): void {
 
     if (bunyi && suaraAktif()) bunyikan(p.jenis);
 
-    if (browserAktif()) {
+    // Perangkat yang berlangganan Web Push menerima pemberitahuan dari server; jangan dobel.
+    if (browserAktif() && !pushAktifDiPerangkat()) {
         try {
             const n = new Notification(p.judul, {
                 body: p.isi ?? '',

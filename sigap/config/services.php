@@ -104,4 +104,12 @@ return [
         'timeout' => (int) env('KNOWLEDGE_TIMEOUT', 30),
     ],
 
+    // Web Push (VAPID) untuk notifikasi petugas saat tab ditutup. Kunci dibuat
+    // sekali dengan `php artisan cc:webpush-keys`; kosong = Web Push mati.
+    'webpush' => [
+        'public_key' => env('VAPID_PUBLIC_KEY'),
+        'private_key' => env('VAPID_PRIVATE_KEY'),
+        'subject' => env('VAPID_SUBJECT', 'mailto:'.env('MAIL_FROM_ADDRESS', 'admin@localhost')),
+    ],
+
 ];

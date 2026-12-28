@@ -8,8 +8,9 @@ import { useChatUnread } from '@/hooks/use-chat-unread';
 import { useKehadiran } from '@/hooks/use-kehadiran';
 import { useLive } from '@/hooks/use-live';
 import { useFeature, type FeatureKey } from '@/lib/fitur';
-import { pasangPeringatan } from '@/lib/peringatan';
+import { browserAktif, pasangPeringatan } from '@/lib/peringatan';
 import { cn } from '@/lib/utils';
+import { langganPush } from '@/lib/web-push';
 import { TombolPanduanAdmin } from '@/tur/tombol-panduan';
 import { type FeatureLevel, type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -269,6 +270,18 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
     const [collapsed, setCollapsed] = useState(false);
     // Suara + pemberitahuan browser: siapkan audio pada interaksi pertama, klik pemberitahuan membuka halamannya.
     useEffect(() => pasangPeringatan((u) => router.visit(u)), []);
+    // Web Push: perangkat yang sudah mengizinkan pemberitahuan didaftarkan sekali per sesi browser,
+    // supaya notifikasi tetap muncul walau tab ditutup.
+    const vapid = usePage<SharedData>().props.push_vapid;
+    useEffect(() => {
+        if (!vapid || !browserAktif()) return;
+        try {
+            if (window.sessionStorage.getItem('cc.push.terdaftar') === vapid) return;
+            void langganPush(vapid).then((ok) => ok && window.sessionStorage.setItem('cc.push.terdaftar', vapid));
+        } catch {
+            /* penyimpanan diblokir: abaikan */
+        }
+    }, [vapid]);
 
     const isSuper = Boolean(auth?.user?.is_admin && auth?.user?.role === 'super_admin');
     const matches = (match: string) => url === match || url.startsWith(match + '/') || url.startsWith(match + '?');

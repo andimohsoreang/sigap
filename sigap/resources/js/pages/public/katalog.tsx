@@ -163,17 +163,18 @@ export default function Katalog({ kanal, kantor }: Props) {
                     >
                         <Heading
                             icon={ClipboardPen}
-                            title={t('Formulir Pengaduan Contact Center')}
+                            title={t('Pengaduan lewat Chat TARA')}
                             desc={t(
-                                'Sampaikan pengaduan langsung kepada Kementerian Transmigrasi tanpa perlu membuat akun. Nomor tiket terbit setelah laporan terkirim.',
+                                'Sampaikan pengaduan kepada Kementerian Transmigrasi lewat Chat TARA. Petugas layanan memeriksa laporan Anda dan nomor tiket terbit di percakapan yang sama.',
                             )}
                         />
-                        <Link
-                            href="/pengaduan/baru"
+                        <button
+                            type="button"
+                            onClick={() => goToChat({ question: 'Saya mau menyampaikan pengaduan' })}
                             className="transi-lift flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-6 font-semibold text-white hover:bg-[var(--tcd-primary-hover,#00508a)]"
                         >
-                            {t('Isi Formulir Pengaduan')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </Link>
+                            {t('Mulai Chat TARA')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </button>
                     </article>
 
                     <article

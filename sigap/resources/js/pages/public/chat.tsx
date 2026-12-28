@@ -13,7 +13,6 @@ import {
     CheckCheck,
     ChevronRight,
     ClipboardCheck,
-    ClipboardList,
     Clock3,
     Copy,
     Download,
@@ -24,7 +23,6 @@ import {
     LogIn,
     LogOut,
     Megaphone,
-    MessageCircle,
     MoreVertical,
     Paperclip,
     Phone,
@@ -41,7 +39,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 
 import { openAccessibilityMenu } from '@/components/sigap/accessibility';
 import { GambarPratinjau } from '@/components/sigap/gambar-pratinjau';
-import { external, waLink, type KanalPublik } from '@/components/sigap/kanal-resmi';
+import { external, type KanalPublik } from '@/components/sigap/kanal-resmi';
 import {
     AiExtras,
     AnswerBody,
@@ -139,14 +137,11 @@ function topicsFor(loggedIn: boolean) {
 
 /** Tombol kanal lain di atas kolom pesan; tautan ikut Admin → Pengaturan (kanal_publik). */
 function channelLinks(kanal: KanalPublik): { key: string; label: string; href: string; icon: LucideIcon }[] {
-    // Kanal sendiri di depan: formulir pengaduan dan Lapor Pelanggaran (WBS) dipilih di Katalog Pelayanan.
+    // Pengaduan masyarakat lewat chat ini; dugaan pelanggaran pegawai lewat fitur WBS Contact Center.
     const links: { key: string; label: string; href: string; icon: LucideIcon }[] = [
-        { key: 'katalog', label: 'Formulir Pengaduan & WBS', href: '/katalog', icon: ClipboardList },
+        { key: 'wbs', label: 'Lapor Pelanggaran (WBS)', href: '/wbs', icon: ShieldAlert },
     ];
     if (kanal.lapor.aktif && kanal.lapor.url) links.push({ key: 'lapor', label: 'SP4N-LAPOR!', href: kanal.lapor.url, icon: Megaphone });
-    if (kanal.kpk.aktif && kanal.kpk.url) links.push({ key: 'kpk', label: 'WBS KPK', href: kanal.kpk.url, icon: ShieldAlert });
-    if (kanal.sosmed.aktif && kanal.sosmed.whatsapp)
-        links.push({ key: 'wa', label: 'Hotline WA', href: waLink(kanal.sosmed.whatsapp), icon: MessageCircle });
     if (kanal.internal.aktif && kanal.internal.url) {
         links.push({ key: 'internal', label: 'Aduan Internal Pegawai', href: kanal.internal.url, icon: Briefcase });
     }
@@ -212,7 +207,9 @@ export default function ChatPage({ layanan, kanal }: { layanan: Layanan; kanal: 
 
     const withAi = Boolean(assistant?.aktif && assistant.mode === 'ai');
     // Kartu Kenalan: tamu mengisi nama + provinsi; warga login (atau tamu lama) cukup provinsi.
-    const needsIdentity = loaded && (loggedIn ? Boolean(identity) && !identity?.provinsi : !identity || !identity.provinsi);
+    // Warga yang sudah masuk langsung chat: nama dan asal daerah diambil dari akun/laporannya.
+    // Hanya tamu yang diminta kenalan dulu.
+    const needsIdentity = loaded && !loggedIn && (!identity || !identity.provinsi);
     const staff = panel?.petugas ?? null;
     const closed = Boolean(panel?.ditutup);
     // Diteruskan tetapi petugas tidak sedang membalas: TARA masih menjawab pertanyaan umum.

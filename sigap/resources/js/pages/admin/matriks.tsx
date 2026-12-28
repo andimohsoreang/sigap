@@ -2024,14 +2024,6 @@ function EmptyPanel({ rekap }: { rekap: Rekap }) {
     const can = useFeature();
     const entries: { icon: LucideIcon; title: string; text: string; cta: string; href: string; external?: boolean; fitur?: FeatureKey }[] = [
         {
-            icon: Globe,
-            title: 'Formulir web publik',
-            text: 'Warga mengisi formulir pengaduan di portal; tiket langsung terbit dengan nomor TKT-… untuk dilacak.',
-            cta: 'Buka formulir',
-            href: '/pengaduan/baru',
-            external: true,
-        },
-        {
             icon: FilePenLine,
             title: 'Input manual petugas',
             text: 'Petugas mencatat aduan dari tatap muka, call center, surat, media sosial, atau live chat.',
