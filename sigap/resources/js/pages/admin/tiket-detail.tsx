@@ -1,4 +1,5 @@
 import { TicketChatPanel, type TicketChat } from '@/components/sigap/chat-tiket-panel';
+import { PilihUnit, type PilihanUnit } from '@/components/sigap/pilih-unit';
 import { TransferTicketDialog, type Colleague } from '@/components/sigap/serah-terima';
 import { TicketWhatsAppCard, type TicketWhatsApp } from '@/components/sigap/whatsapp';
 import { Button } from '@/components/ui/button';
@@ -103,7 +104,7 @@ interface Disposisi {
     /** Petugas unit belum menerima, jadi belum bisa menanggapi. */
     perlu_terima: boolean;
     diterima_oleh: string | null;
-    unit_options: { id: number; name: string; depth: number }[];
+    unit_options: PilihanUnit[];
     riwayat: DisposisiItem[];
 }
 
@@ -987,19 +988,13 @@ function DisposisiPanel({
                         <>
                             <div className="space-y-1.5" data-tour="tiketdetail.disposisi-unit">
                                 <Label className="text-[13px] font-semibold text-[var(--adm-text)]">{aktif ? 'Alihkan ke unit' : 'Unit kerja'}</Label>
-                                <Select value={form.data.unit_id} onValueChange={(v) => form.setData('unit_id', v)}>
-                                    <SelectTrigger aria-label="Unit kerja" aria-invalid={Boolean(form.errors.unit_id)}>
-                                        <SelectValue placeholder="Pilih unit" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {disposisi.unit_options.map((u) => (
-                                            <SelectItem key={u.id} value={String(u.id)}>
-                                                {'\u00a0\u00a0'.repeat(u.depth)}
-                                                {u.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <PilihUnit
+                                    units={disposisi.unit_options}
+                                    value={form.data.unit_id}
+                                    onChange={(v) => form.setData('unit_id', v)}
+                                    placeholder="Cari dan pilih unit"
+                                    invalid={Boolean(form.errors.unit_id)}
+                                />
                                 {form.errors.unit_id && <p className="text-xs font-semibold text-[var(--adm-danger)]">{form.errors.unit_id}</p>}
                             </div>
                             <div className="space-y-1.5" data-tour="tiketdetail.disposisi-tenggat">

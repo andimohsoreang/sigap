@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Modules\Access\FeatureAccess;
 use App\Modules\ContactCenter\ReferenceCode;
 use App\Services\ChatAttachmentService;
 use App\Support\TicketFilters;
@@ -64,6 +65,9 @@ class ChatConversation extends Model
         'handled_by',
         'handoff_at',
         'handoff_reason',
+        'crisis_type',
+        'crisis_flagged_at',
+        'crisis_acknowledged_at',
         'data_verified_at',
         'ai_summary',
         'reference',
@@ -89,6 +93,8 @@ class ChatConversation extends Model
             'unread_admin' => 'integer',
             'unread_user' => 'integer',
             'handoff_at' => 'datetime',
+            'crisis_flagged_at' => 'datetime',
+            'crisis_acknowledged_at' => 'datetime',
             'ai_pending_at' => 'datetime',
             'data_verified_at' => 'datetime',
             'closed_at' => 'datetime',
@@ -149,6 +155,19 @@ class ChatConversation extends Model
     }
 
     /** Percakapan yang tiketnya masih berjalan. */
+    /**
+     * Percakapan yang boleh tampil di Pesan Masuk admin ini. Admin bercakupan
+     * semua tiket (petugas layanan, super admin) melihat semua; admin bercakupan
+     * unit hanya melihat percakapan yang tiketnya sudah didisposisikan ke unitnya.
+     * Chat warga yang baru masuk selalu ditangani petugas layanan lebih dulu.
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        $ids = FeatureAccess::ticketUnitIds($user);
+
+        return $ids === null ? $query : $query->whereHas('ticket', fn ($t) => $t->whereIn('unit_id', $ids));
+    }
+
     public function scopeWithOpenTicket(Builder $query): Builder
     {
         return $query->whereHas('ticket', fn ($t) => $t->whereIn('status', TicketFilters::openStatuses()));
@@ -232,9 +251,9 @@ class ChatConversation extends Model
     }
 
     /** Jumlah pesan belum dibaca petugas di seluruh percakapan (badge sidebar). */
-    public static function unreadForAdmins(): int
+    public static function unreadForAdmins(?User $viewer = null): int
     {
-        return (int) static::query()->sum('unread_admin');
+        return (int) static::query()->when($viewer, fn ($q) => $q->visibleTo($viewer))->sum('unread_admin');
     }
 
     /** Lampiran percakapan ikut dihapus saat retensi (D-01). */

@@ -43,7 +43,7 @@ class AkunWargaTest extends TestCase
     {
         Notification::fake();
 
-        $this->post('/daftar', $this->payload())->assertRedirect('/verifikasi-email');
+        $this->post('/daftar', $this->payload())->assertRedirect('/portal-warga');
 
         $user = User::findByNik('3273010101900099');
         $this->assertNotNull($user);
@@ -54,8 +54,12 @@ class AkunWargaTest extends TestCase
         Notification::assertSentTo($user, VerifikasiEmail::class);
         $this->assertDatabaseHas('activity_logs', ['action' => 'account.registered', 'user_id' => $user->id]);
 
-        // Portal tertutup sampai surel diverifikasi.
-        $this->get('/portal-warga')->assertRedirect('/verifikasi-email');
+        // Beranda portal langsung terbuka dengan ajakan verifikasi; aksi lain menunggu verifikasi.
+        $this->get('/portal-warga')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('warga/portal')
+            ->where('perlu_verifikasi', true)
+            ->where('laporan_belum_tersambung', 0));
+        $this->post('/portal-warga/tiket/sambungkan')->assertRedirect('/verifikasi-email');
         $this->get('/verifikasi-email')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('public/verifikasi-email')
             ->where('email', 'si***@example.com'));

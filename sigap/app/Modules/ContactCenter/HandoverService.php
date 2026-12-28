@@ -6,6 +6,7 @@ use App\Models\ChatConversation;
 use App\Models\Setting;
 use App\Models\User;
 use App\Modules\Access\Feature;
+use App\Modules\Access\FeatureAccess;
 use App\Modules\Access\Level;
 use App\Services\AuditService;
 use App\Services\NotificationService;
@@ -53,7 +54,8 @@ class HandoverService
             ->where('is_active', true)
             ->orderBy('name')
             ->get()
-            ->filter(fn (User $u) => $u->isAdmin() && $u->canFeature(Feature::PesanMasuk, Level::Kelola))
+            // Akun unit tidak menerima chat baru: petugas layanan yang menangani lebih dulu.
+            ->filter(fn (User $u) => $u->isAdmin() && $u->canFeature(Feature::PesanMasuk, Level::Kelola) && FeatureAccess::ticketUnitIds($u) === null)
             ->map(fn (User $u) => [
                 'id' => $u->id,
                 'nama' => $u->name,

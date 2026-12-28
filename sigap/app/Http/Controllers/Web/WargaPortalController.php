@@ -68,7 +68,9 @@ class WargaPortalController extends Controller
             ],
             'tickets' => $tickets,
             'kanal_live' => Live::channel('warga', $user->id),
-            'laporan_belum_tersambung' => $this->accounts->unlinkedTicketsByNik($user)->count(),
+            // Surel belum terverifikasi: laporan lama ber-NIK sama belum ditawarkan (S7).
+            'laporan_belum_tersambung' => $user->isVerifiedForPortal() ? $this->accounts->unlinkedTicketsByNik($user)->count() : 0,
+            'perlu_verifikasi' => ! $user->isVerifiedForPortal(),
             'statuses' => collect(TicketStatus::cases())->mapWithKeys(
                 fn (TicketStatus $s) => [$s->value => $s->label()]
             ),

@@ -46,16 +46,16 @@ describe('peringatan petugas', () => {
         expect(suaraAktif()).toBe(false);
     });
 
-    it('pemberitahuan browser hanya muncul saat tab tidak terlihat', () => {
+    it('pemberitahuan browser langsung muncul, baik tab terlihat maupun tidak', () => {
         expect(browserAktif()).toBe(true);
         vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
         peringatkan({ jenis: 'chat', judul: 'Pesan baru', kunci: 'a' });
-        expect(FakeNotification.dibuat).toHaveLength(0);
+        expect(FakeNotification.dibuat).toHaveLength(1);
 
         vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
         peringatkan({ jenis: 'chat', judul: 'Pesan baru', isi: 'Ada 2 pesan', kunci: 'b' });
-        expect(FakeNotification.dibuat).toHaveLength(1);
-        expect(FakeNotification.dibuat[0].judul).toBe('Pesan baru');
+        expect(FakeNotification.dibuat).toHaveLength(2);
+        expect(FakeNotification.dibuat[1].judul).toBe('Pesan baru');
     });
 
     it('kejadian yang sama tidak diproses dua kali (beberapa tab)', () => {

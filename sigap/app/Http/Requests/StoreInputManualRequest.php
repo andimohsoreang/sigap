@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\TicketImpact;
 use App\Enums\UserRole;
 use App\Models\Portal;
+use App\Models\Unit;
 use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\Level;
@@ -147,7 +148,7 @@ class StoreInputManualRequest extends FormRequest
                 'portal' => ['nullable', 'string', Rule::exists('portals', 'code')->where('is_active', true)->where('audience', Portal::AUDIENCE_PUBLIC)->where('track_completion', true)],
                 'jenis_rujukan' => ['nullable', 'string', 'max:150'],
                 'catatan_warga' => ['nullable', 'string', 'max:1000'],
-                'unit_id' => ['nullable', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
+                'unit_id' => ['nullable', 'integer', Rule::exists('units', 'id')->where('is_active', true), Rule::in(array_column(Unit::dispositionOptions(), 'id'))],
                 'catatan_disposisi' => ['nullable', 'string', 'max:2000'],
             ],
             self::JENIS_LAPOR => $jenis + $this->pengaduanRules([self::SOURCE_LAPOR]) + [

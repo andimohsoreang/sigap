@@ -4,6 +4,7 @@ import { ArrowRight, Check, CheckCircle2, MessageCircle, RotateCcw, Search, Sear
 import { type FormEvent, useRef, useState } from 'react';
 
 import TaraPage, { TaraAvatar, TaraPoseImage } from '@/components/sigap/tara-shell';
+import { useChatWarga } from '@/hooks/use-chat-warga';
 import { goToChat } from '@/lib/chat-transition';
 import { useLang } from '@/lib/i18n';
 import { formatDateTime, isLegacyTicketNo, isValidTicketNo, normalizeTicketNo, statusLabel, TICKET_NO_EXAMPLE } from '@/lib/sigap';
@@ -73,6 +74,7 @@ const PILL: Record<string, string> = {
 
 export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false, ticket, kanal_live: kanalLive }: Props) {
     const { t } = useLang();
+    const chatWarga = useChatWarga();
     // Status dan balasan petugas masuk sendiri selama halaman tiket terbuka.
     useLive({ channel: kanalLive, only: ['ticket'], enabled: Boolean(kanalLive) });
 
@@ -188,6 +190,22 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
             heroChildren={searchForm}
         >
             <div className="mx-auto max-w-[1312px] px-4 py-14 sm:px-6 lg:px-16 lg:py-16">
+                {chatWarga.ada_percakapan && (
+                    <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] px-5 py-4">
+                        <span className="text-[15px] text-[var(--tcd-text,#22313f)]">
+                            {chatWarga.belum_dibaca > 0
+                                ? `${t('Petugas membalas chat Anda.')} ${chatWarga.belum_dibaca} ${t('pesan belum dibaca.')}`
+                                : t('Percakapan Anda dengan TARA dan petugas masih tersimpan.')}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={(e) => goToChat({ source: e.currentTarget })}
+                            className="transi-lift relative flex h-11 items-center gap-2 rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-5 font-semibold text-white hover:bg-[var(--tcd-primary-hover,#00508a)]"
+                        >
+                            <MessageCircle className="h-5 w-5" aria-hidden="true" /> {t('Kembali ke chat')}
+                        </button>
+                    </div>
+                )}
                 {notFound && (
                     <section
                         data-tour="lacak.tidak-ditemukan"
@@ -248,9 +266,17 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
                             >
                                 <TaraAvatar className="h-14 w-14" />
                                 <span>
-                                    <span className="font-heading block text-lg font-bold">{t('Ada pertanyaan soal tiket ini?')}</span>
+                                    <span className="font-heading block text-lg font-bold">
+                                        {chatWarga.ada_percakapan ? t('Lanjutkan percakapan Anda') : t('Ada pertanyaan soal tiket ini?')}
+                                    </span>
                                     <span className="mt-0.5 flex items-center gap-1.5 font-semibold text-[var(--t-gold)]">
-                                        {t('Tanya TARA')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                                        {chatWarga.ada_percakapan ? t('Kembali ke chat') : t('Tanya TARA')}
+                                        {chatWarga.belum_dibaca > 0 && (
+                                            <span className="rounded-full bg-[#d92d20] px-2 py-0.5 text-xs font-bold text-white">
+                                                {chatWarga.belum_dibaca} {t('pesan baru')}
+                                            </span>
+                                        )}
+                                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
                                     </span>
                                 </span>
                             </button>

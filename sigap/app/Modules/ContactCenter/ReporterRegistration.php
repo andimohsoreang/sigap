@@ -35,6 +35,26 @@ final class ReporterRegistration
         'umum' => 'Masyarakat umum',
     ];
 
+    public const JENIS_KELAMIN = ['L' => 'Laki-laki', 'P' => 'Perempuan'];
+
+    /** Pendidikan terakhir pelapor. */
+    public const PENDIDIKAN = [
+        'tidak_sekolah' => 'Tidak/belum sekolah',
+        'sd' => 'SD/sederajat',
+        'smp' => 'SMP/sederajat',
+        'sma' => 'SMA/SMK/sederajat',
+        'diploma' => 'Diploma (D1-D4)',
+        's1' => 'Sarjana (S1)',
+        's2' => 'Magister (S2)',
+        's3' => 'Doktor (S3)',
+    ];
+
+    /** Pilihan pekerjaan yang umum; warga boleh menulis pekerjaan lain. */
+    public const PEKERJAAN = [
+        'Petani/pekebun', 'Nelayan', 'Peternak', 'Pedagang/wiraswasta', 'Karyawan swasta', 'PNS/ASN', 'TNI/Polri',
+        'Guru/dosen', 'Buruh harian', 'Ibu rumah tangga', 'Pelajar/mahasiswa', 'Belum/tidak bekerja', 'Pensiunan',
+    ];
+
     /** Jenis pesan kartu formulir di chat web. */
     public const CARD = 'data_pelapor';
 
@@ -146,6 +166,10 @@ final class ReporterRegistration
                 'nik_status' => 'Diisi warga, belum diverifikasi Dukcapil',
                 'surel' => $profile['surel'] ?? null,
                 'telepon' => $profile['telepon'] ?? null,
+                'tanggal_lahir' => $profile['tanggal_lahir'] ?? null,
+                'jenis_kelamin' => self::JENIS_KELAMIN[$profile['jenis_kelamin'] ?? ''] ?? null,
+                'pendidikan' => self::PENDIDIKAN[$profile['pendidikan'] ?? ''] ?? null,
+                'pekerjaan' => $profile['pekerjaan'] ?? null,
                 'wilayah' => implode(', ', array_filter([$profile['desa'] ?? null, $profile['kecamatan'] ?? null, $profile['kabupaten'] ?? null, $profile['provinsi'] ?? null])),
                 'alamat' => $profile['alamat'] ?? null,
                 'hubungan' => self::HUBUNGAN[$profile['hubungan'] ?? ''] ?? null,
@@ -200,6 +224,10 @@ final class ReporterRegistration
                 'nik' => $data['nik'],
                 'surel' => $data['surel'] ?? null,
                 'telepon' => $data['telepon'] ?? null,
+                'tanggal_lahir' => $data['tanggal_lahir'] ?? null,
+                'jenis_kelamin' => $data['jenis_kelamin'] ?? null,
+                'pendidikan' => $data['pendidikan'] ?? null,
+                'pekerjaan' => $data['pekerjaan'] ?? null,
                 'provinsi' => $data['provinsi'],
                 'kabupaten' => $data['kabupaten'],
                 'kecamatan' => $data['kecamatan'] ?? null,

@@ -263,6 +263,7 @@ class DaftarkanWargaDariChatTest extends TestCase
     {
         $warga = User::factory()->warga()->unverified()->create();
 
-        $this->actingAs($warga)->get('/portal-warga')->assertRedirect('/verifikasi-email');
+        $this->actingAs($warga)->get('/portal-warga')->assertOk()->assertInertia(fn ($page) => $page->where('perlu_verifikasi', true));
+        $this->actingAs($warga)->post('/portal-warga/tiket/sambungkan')->assertRedirect('/verifikasi-email');
     }
 }

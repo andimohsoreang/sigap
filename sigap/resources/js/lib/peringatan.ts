@@ -2,8 +2,8 @@
  * Suara dan pemberitahuan browser untuk petugas (rapat 16 Des 2026, poin 12).
  *
  * - Suara dibuat dengan Web Audio (tanpa berkas audio, aman untuk CSP).
- * - Pemberitahuan browser hanya muncul saat tab Contact Center tidak sedang dilihat,
- *   karena saat tab terlihat lonceng dan badge sudah cukup.
+ * - Pemberitahuan browser muncul langsung di browser (mis. pojok layar Chrome), baik saat
+ *   tab Contact Center sedang dilihat maupun tidak, selama izinnya diberikan.
  * - Pilihan disimpan per perangkat (localStorage).
  * - Bila beberapa tab panel terbuka, hanya satu tab yang berbunyi untuk kejadian yang sama.
  */
@@ -62,6 +62,12 @@ export function izinBrowser(): NotificationPermission | 'tidak-didukung' {
 
 export const browserAktif = (): boolean => baca(KEY_BROWSER, true) && izinBrowser() === 'granted';
 export const setBrowserAktif = (v: boolean): void => tulis(KEY_BROWSER, v);
+
+const KEY_TAWARAN = 'cc.peringatan.tawaran-ditutup';
+
+/** Tawaran mengaktifkan pemberitahuan tampil bila izin belum pernah ditanyakan dan belum ditutup. */
+export const perluTawarkanIzin = (): boolean => izinBrowser() === 'default' && !baca(KEY_TAWARAN, false);
+export const tutupTawaranIzin = (): void => tulis(KEY_TAWARAN, true);
 
 /** Minta izin pemberitahuan. Wajib dipanggil dari klik pengguna. */
 export async function mintaIzinBrowser(): Promise<NotificationPermission | 'tidak-didukung'> {
@@ -149,7 +155,7 @@ export function peringatkan(p: Peringatan): void {
 
     if (bunyi && suaraAktif()) bunyikan(p.jenis);
 
-    if (browserAktif() && document.visibilityState !== 'visible') {
+    if (browserAktif()) {
         try {
             const n = new Notification(p.judul, {
                 body: p.isi ?? '',
@@ -168,7 +174,7 @@ export function peringatkan(p: Peringatan): void {
 }
 
 /** Kejadian lonceng yang pantas dibunyikan sebagai "penting". */
-const EVENT_PENTING = new Set(['ews', 'ews_segera', 'disposisi_eskalasi', 'tinjau_ulang', 'rujukan']);
+const EVENT_PENTING = new Set(['krisis', 'ews', 'ews_segera', 'disposisi_eskalasi', 'tinjau_ulang', 'rujukan']);
 const EVENT_CHAT = new Set(['chat_diteruskan', 'chat_dibagikan', 'chat_diambil_kembali', 'warga_membalas']);
 
 export function jenisDariEvent(event: string): JenisPeringatan {

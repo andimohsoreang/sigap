@@ -4,6 +4,7 @@ namespace App\Modules\Assistant;
 
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
+use App\Models\User;
 use App\Modules\ContactCenter\ChatService;
 use App\Modules\ContactCenter\ServiceHours;
 use Illuminate\Support\Str;
@@ -21,9 +22,10 @@ final class Handoff
 
     /**
      * @param  string|null  $notice  pemberitahuan (teks jadi) sebelum pesan serah
+     * @param  bool  $urgent  krisis: tersambung ke petugas juga di luar jam layanan bila ada petugas yang Sedang Melayani
      * @return list<ChatMessage>
      */
-    public function to(ChatConversation $conversation, string $reason, ?string $summary = null, ?string $notice = null): array
+    public function to(ChatConversation $conversation, string $reason, ?string $summary = null, ?string $notice = null, bool $urgent = false): array
     {
         if (! $conversation->isWithAssistant()) {
             return [];
@@ -44,7 +46,10 @@ final class Handoff
 
         $reference = $conversation->reference;
 
-        $messages[] = $this->hours->isOpen()
+        $open = $this->hours->isOpen()
+            || ($urgent && User::query()->where('is_active', true)->where('is_serving', true)->exists());
+
+        $messages[] = $open
             ? $this->chat->send($conversation, AssistantText::get('diteruskan'), 'system', null, [
                 'kind' => 'diteruskan',
                 'referensi' => $reference,

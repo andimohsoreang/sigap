@@ -23,6 +23,8 @@ export const TUR: Tur[] = [
         langkah: [
             {
                 sorot: 'pesan.catat-wa',
+                // Tombol hanya tampil bila nomor WhatsApp Contact Center sudah diatur.
+                opsional: true,
                 judul: 'Catat chat WhatsApp',
                 teks: 'Warga yang menghubungi nomor WhatsApp Contact Center dicatat di sini dengan nama dan nomornya. Sistem memberi kode rujukan, mis. CC-7K2M.',
             },

@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Enums\TicketStatus;
 use App\Events\ChatTyping;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StartChatRequest;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Referral;
+use App\Models\Ticket;
 use App\Modules\Assistant\Assistant;
+use App\Modules\Assistant\CrisisAlert;
 use App\Modules\ContactCenter\ChatService;
 use App\Modules\ContactCenter\ContactCenterStats;
 use App\Modules\ContactCenter\Events\CitizenMessageReceived;
@@ -92,6 +95,55 @@ class ChatController extends Controller
         ]);
     }
 
+    /**
+     * GET /chat/belum-dibaca — ringkasan ringan untuk lencana dan toast di
+     * halaman publik: jumlah balasan petugas yang belum dibuka dan cuplikan
+     * pesan terakhirnya. Tidak menandai pesan sebagai dibaca.
+     */
+    public function unread(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $conversation = $user
+            ? ChatConversation::query()->where('user_id', $user->id)->first()
+            : $this->chat->forGuest($this->guestToken($request));
+
+        $last = null;
+        if ($conversation && $conversation->unread_user > 0) {
+            $last = ChatMessage::query()
+                ->where('conversation_id', $conversation->id)
+                ->where('sender_type', 'admin')
+                ->with('sender:id,name')
+                ->latest('id')
+                ->first(['id', 'body', 'sender_id', 'conversation_id']);
+        }
+
+        // Tiket selesai yang belum disurvei: pop-up pengingat survei kepuasan.
+        $pendingSurvey = Ticket::query()
+            ->where('status', TicketStatus::Selesai)
+            ->whereDoesntHave('survey')
+            ->when(
+                $user,
+                fn ($q) => $q->where('reporter_id', $user->id),
+                fn ($q) => $q->whereNull('reporter_id')->whereKey($conversation?->ticket_id ?? 0),
+            )
+            ->latest('resolved_at')
+            ->limit(3)
+            ->get(['id', 'ticket_no', 'title', 'lookup_token', 'is_internal', 'visibility', 'reporter_id'])
+            ->map(fn (Ticket $t) => ['nomor' => $t->ticket_no, 'judul' => Str::limit((string) $t->title, 80), 'url' => $t->surveyUrl()])
+            ->values();
+
+        return response()->json([
+            'survei_tertunda' => $pendingSurvey,
+            'ada_percakapan' => $conversation !== null && ChatMessage::query()->where('conversation_id', $conversation->id)->exists(),
+            'belum_dibaca' => (int) ($conversation?->unread_user ?? 0),
+            'terakhir' => $last ? [
+                'id' => $last->id,
+                'dari' => $last->sender?->name ?? 'Petugas',
+                'cuplikan' => Str::limit((string) $last->body, 90),
+            ] : null,
+        ]);
+    }
+
     /** POST /chat/mulai — tamu mengisi nama sebelum chat. */
     public function start(StartChatRequest $request): JsonResponse
     {
@@ -163,8 +215,13 @@ class ChatController extends Controller
         // tiket, percakapan yang sedang dipegang petugas. Selebihnya, bila
         // AI_ASYNC aktif, jawaban TARA disiapkan di antrean `ai` dan dikirim
         // lewat Reverb/polling — warga tidak menunggu model (PRD-AI FR-AI-04).
-        $captured = $this->referrals->captureFromChat($conversation, $data['body']);
-        if ($captured !== null) {
+        // Alert krisis (bencana, kejahatan, ancaman nyawa): TARA tidak menjawab
+        // sendiri; percakapan langsung diteruskan ke petugas dan alert menyala.
+        $crisis = app(CrisisAlert::class)->inspect($conversation, $message);
+        $captured = $crisis === null ? $this->referrals->captureFromChat($conversation, $data['body']) : null;
+        if ($crisis !== null) {
+            $replies = $crisis;
+        } elseif ($captured !== null) {
             $replies = [$captured];
         } elseif (config('services.ai.async') && $this->assistant->needsModel($conversation, $message)) {
             $conversation->forceFill(['ai_pending_at' => now()])->save();

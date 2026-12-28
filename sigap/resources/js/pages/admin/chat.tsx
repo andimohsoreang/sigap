@@ -1,4 +1,4 @@
-import { QuickReplyManager, fillQuickReply, type QuickReply } from '@/components/sigap/balasan-cepat';
+import { QuickReplyManager, fillQuickReply, introMessage, type QuickReply } from '@/components/sigap/balasan-cepat';
 import {
     Avatar,
     MessageItem,
@@ -27,7 +27,8 @@ import { useLive } from '@/hooks/use-live';
 import AdminLayout from '@/layouts/admin-layout';
 import { useFeature } from '@/lib/fitur';
 import { cn } from '@/lib/utils';
-import { Link, router, useForm } from '@inertiajs/react';
+import type { SharedData } from '@/types';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     ArrowRightLeft,
@@ -55,6 +56,7 @@ import {
     SendHorizontal,
     ShieldAlert,
     ShieldCheck,
+    Siren,
     Ticket,
     Upload,
     UserPlus,
@@ -129,6 +131,8 @@ interface Conversation {
     status?: RowStatus;
     subjek: string | null;
     cuplikan: string | null;
+    /** Alert krisis: bencana alam, kejahatan, atau ancaman nyawa. */
+    krisis?: { jenis: string | null; aktif: boolean } | null;
     unread: number;
     last_message_at: string | null;
     mode?: 'ai' | 'petugas';
@@ -146,6 +150,7 @@ interface Conversation {
 interface Active {
     id: number;
     nama: string;
+    krisis?: { jenis: string | null; aktif: boolean; sejak: string } | null;
     inisial: string;
     tipe: 'warga' | 'tamu';
     username: string | null;
@@ -424,6 +429,15 @@ export default function Chat({
     // Akses Lihat saja: boleh membaca, tanpa membalas/mengambil/menutup/merujuk.
     const can = useFeature();
     const canAct = can('pesan_masuk', 'kelola');
+    // Kanal WhatsApp manual aktif hanya bila nomor WhatsApp Contact Center sudah diatur di Pengaturan.
+    const { whatsapp: waProp, auth: authProp } = usePage<SharedData>().props;
+    const waAktif = Boolean(waProp);
+    // Identitas petugas untuk tombol Perkenalan dan placeholder {petugas}.
+    const saya = {
+        nama: authProp?.user?.name ?? '',
+        unit: authProp?.user?.unit ?? null,
+        unitScope: authProp?.user?.cakupan_tiket === 'unit',
+    };
     // Penanda tabrakan: rekan lain yang sedang membuka percakapan yang sama.
     const others = useKehadiran({ enabled: true, conversationId: active?.id ?? null, intervalMs: 15_000 });
     // Menerbitkan tiket dari chat memakai formulir Input Manual.
@@ -592,7 +606,7 @@ export default function Chat({
                                 /
                             </kbd>
                         </div>
-                        {canAct && (
+                        {canAct && waAktif && (
                             <button
                                 type="button"
                                 data-tour="pesan.catat-wa"
@@ -688,6 +702,11 @@ export default function Chat({
                                         {active.tipe === 'warga' && (
                                             <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Warga terdaftar" />
                                         )}
+                                        {active.krisis && (
+                                            <span className="shrink-0 rounded bg-[#d92d20] px-1.5 py-0.5 text-[11px] font-bold text-white uppercase">
+                                                Kritis
+                                            </span>
+                                        )}
                                     </h2>
                                     <p className="truncate text-[13px] text-gray-600">
                                         {active.tipe === 'warga' ? 'Warga terdaftar' : active.kanal === 'whatsapp' ? 'WhatsApp' : 'Tamu'}
@@ -756,6 +775,48 @@ export default function Chat({
                                     </button>
                                 )}
                             </div>
+
+                            {active.krisis && (
+                                <div
+                                    role={active.krisis.aktif ? 'alert' : 'status'}
+                                    className={cn(
+                                        'flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-2.5 text-sm',
+                                        active.krisis.aktif
+                                            ? 'border-[#fecdca] bg-[#fef3f2] text-[#7a271a]'
+                                            : 'border-gray-200 bg-gray-50 text-gray-700',
+                                    )}
+                                >
+                                    <Siren className={cn('h-5 w-5 shrink-0', active.krisis.aktif && 'text-[#d92d20]')} aria-hidden="true" />
+                                    <span className="min-w-0 flex-1">
+                                        <b>Kritis: {active.krisis.jenis}.</b>{' '}
+                                        {active.krisis.aktif
+                                            ? 'TARA berhenti menjawab dan semua petugas layanan menerima alert. Balas atau ambil percakapan ini untuk menanganinya.'
+                                            : 'Alert sudah ditangani. Prioritaskan laporan ini; tiket yang terbit otomatis berdampak Kritis.'}
+                                    </span>
+                                    {canAct && (
+                                        <span className="flex gap-2">
+                                            {active.krisis.aktif && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => router.post(`/admin/chat/${active.id}/krisis`, {}, { preserveScroll: true })}
+                                                    className="rounded-lg bg-[#b42318] px-3 py-1.5 font-semibold text-white hover:bg-[#912018]"
+                                                >
+                                                    Sudah ditangani
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    router.post(`/admin/chat/${active.id}/krisis`, { bukan: true }, { preserveScroll: true })
+                                                }
+                                                className="rounded-lg border border-current px-3 py-1.5 font-semibold hover:bg-white/60"
+                                            >
+                                                Bukan krisis
+                                            </button>
+                                        </span>
+                                    )}
+                                </div>
+                            )}
 
                             {canAct && !closed && confirmTake && active.petugas && !active.milik_saya && (
                                 <div
@@ -956,13 +1017,25 @@ export default function Chat({
                                         <span className="flex shrink-0 items-center gap-1 text-xs text-gray-500">
                                             <Zap className="h-3.5 w-3.5" aria-hidden="true" /> Balasan cepat
                                         </span>
+                                        <button
+                                            type="button"
+                                            data-tour="pesan.perkenalan"
+                                            title="Perkenalkan diri Anda dengan nama dan peran"
+                                            onClick={() => {
+                                                reply.setData('body', introMessage(active.nama, saya));
+                                                replyRef.current?.focus();
+                                            }}
+                                            className="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold"
+                                        >
+                                            <UserRound className="h-3.5 w-3.5" aria-hidden="true" /> Perkenalan
+                                        </button>
                                         {quickReplies.map((q) => (
                                             <button
                                                 key={q.id}
                                                 type="button"
                                                 title={q.body}
                                                 onClick={() => {
-                                                    reply.setData('body', fillQuickReply(q.body, active.nama));
+                                                    reply.setData('body', fillQuickReply(q.body, active.nama, saya.nama));
                                                     replyRef.current?.focus();
                                                 }}
                                                 className="hover:border-primary hover:text-primary shrink-0 rounded-md border border-gray-200 px-2 py-1 text-xs font-medium text-gray-700"
@@ -1073,7 +1146,7 @@ export default function Chat({
                 )}
             </div>
             {canAct && <QuickReplyManager open={quickOpen} onOpenChange={setQuickOpen} replies={quickReplies} />}
-            {canAct && <NewWhatsAppDialog open={waNewOpen} onOpenChange={setWaNewOpen} />}
+            {canAct && waAktif && <NewWhatsAppDialog open={waNewOpen} onOpenChange={setWaNewOpen} />}
             {canAct && active?.kanal === 'whatsapp' && (
                 <ImportChatDialog key={active.id} conversationId={active.id} open={waImportOpen} onOpenChange={setWaImportOpen} />
             )}
@@ -1909,6 +1982,16 @@ function ConversationRow({ c, selected, typing, onOpen }: { c: Conversation; sel
                     <span className="mt-0.5 line-clamp-2 text-sm text-gray-600">{c.cuplikan ?? c.subjek ?? '—'}</span>
                 )}
                 <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {c.krisis && (
+                        <span
+                            className={cn(
+                                'rounded px-1.5 py-0.5 text-[11px] font-bold uppercase',
+                                c.krisis.aktif ? 'bg-[#d92d20] text-white' : 'border border-[#d92d20] text-[#b42318]',
+                            )}
+                        >
+                            Kritis · {c.krisis.jenis}
+                        </span>
+                    )}
                     <Tag tone={tone}>{label}</Tag>
                     {c.kanal === 'whatsapp' && <Tag tone="gray">WhatsApp</Tag>}
                     {c.alasan && status === 'menunggu' && <Tag tone="gray">{c.alasan}</Tag>}

@@ -32,9 +32,11 @@ use App\Modules\Access\Feature;
 use App\Modules\Access\FeatureAccess;
 use App\Modules\Access\Level;
 use App\Modules\Assistant\Assistant;
+use App\Modules\Assistant\CrisisAlert;
 use App\Modules\Assistant\TicketSuggester;
 use App\Modules\ContactCenter\ChatService;
 use App\Modules\ContactCenter\ContactCenterStats;
+use App\Modules\ContactCenter\CrisisDetector;
 use App\Modules\ContactCenter\HandoverService;
 use App\Modules\ContactCenter\ReporterRegistration;
 use App\Modules\Referral\ReferralService;
@@ -471,7 +473,7 @@ class AdminController extends Controller
                 'perlu_terima' => ! $canDispose && FeatureAccess::ticketScope(request()->user()) === FeatureAccess::SCOPE_UNIT
                     && $aktif?->status === TicketDisposition::STATUS_WAITING,
                 'diterima_oleh' => $aktif?->acceptor?->name,
-                'unit_options' => $canDispose ? Unit::activeTree() : [],
+                'unit_options' => $canDispose ? Unit::dispositionOptions() : [],
                 'riwayat' => $ticket->dispositions->map(fn (TicketDisposition $d) => [
                     'id' => $d->id,
                     'unit' => $d->unit?->name,
@@ -845,6 +847,10 @@ class AdminController extends Controller
             $data['reporter_nik'] = $data['reporter_nik'] ?? ($profile['nik'] ?? null);
             $data['reporter_email'] = $data['reporter_email'] ?? ($profile['surel'] ?? null);
             $data['reporter_phone'] = $data['reporter_phone'] ?? ($profile['telepon'] ?? null);
+            // Alert krisis (bencana, kejahatan, ancaman nyawa): tiket otomatis berdampak Kritis.
+            if ($conversation->crisis_flagged_at !== null) {
+                $data['impact'] = TicketImpact::Kritis->value;
+            }
             if ($conversation->isWhatsApp()) {
                 $data['source'] = 'whatsapp';
                 $data['history_note'] = "Dicatat oleh {$user->name} dari WhatsApp Contact Center ({$conversation->kode}).";
@@ -975,6 +981,9 @@ class AdminController extends Controller
             'selesai' => fn ($q) => $q->whereNotNull('closed_at'),
             'semua' => fn ($q) => $q,
         ];
+        // Akun unit hanya melihat percakapan yang tiketnya sudah sampai ke unitnya.
+        $viewer = $request->user();
+        $tabs = array_map(fn (\Closure $scope) => fn ($q) => $scope($q->visibleTo($viewer)), $tabs);
         $tab = $request->string('tab')->toString();
         if (! array_key_exists($tab, $tabs)) {
             $tab = 'menunggu';
@@ -990,7 +999,7 @@ class AdminController extends Controller
 
         // Tandai dibaca DULU, baru susun daftar — agar badge percakapan aktif
         // langsung hilang pada respons yang sama (bukan menunggu reload).
-        if ($activeId && ($conversation = ChatConversation::query()->find($activeId))) {
+        if ($activeId && ($conversation = ChatConversation::query()->visibleTo($viewer)->find($activeId))) {
             $this->markReadIfHandler($request->user(), $conversation);
         } else {
             $activeId = null;
@@ -999,6 +1008,8 @@ class AdminController extends Controller
         $conversations = $scoped()
             // Pesan terakhir saja; relasi `messages` berurutan naik, jadi urutannya dibalik dulu.
             ->with(['user', 'assignee:id,name', 'ticket:id,ticket_no,status,assignee_id', 'messages' => fn ($q) => $q->reorder('id', 'desc')->limit(1)])
+            // Alert krisis yang belum ditangani selalu paling atas.
+            ->orderByRaw('CASE WHEN crisis_flagged_at IS NOT NULL AND crisis_acknowledged_at IS NULL AND closed_at IS NULL THEN 0 ELSE 1 END')
             // "Perlu dibalas": yang paling lama menunggu di atas; tab lain terbaru di atas.
             ->orderBy('last_message_at', $tab === 'menunggu' ? 'asc' : 'desc')
             ->limit(100)
@@ -1026,6 +1037,10 @@ class AdminController extends Controller
                 'kode' => $c->kode,
                 'subjek' => $c->subject,
                 'cuplikan' => $c->ai_summary ?? $c->messages->first()?->body,
+                'krisis' => $c->crisis_flagged_at !== null ? [
+                    'jenis' => CrisisDetector::label($c->crisis_type),
+                    'aktif' => $c->crisis_acknowledged_at === null && $c->closed_at === null,
+                ] : null,
                 'unread' => $c->unread_admin,
                 'last_message_at' => $c->last_message_at?->toIso8601String(),
                 'mode' => $c->handled_by,
@@ -1076,7 +1091,7 @@ class AdminController extends Controller
                     'jenis' => $p->reportTypeList(),
                 ]),
             // Tujuan disposisi; kosong bila petugas tidak punya akses Disposisi.
-            'unit_options' => $request->user()->canFeature(Feature::Disposisi, Level::Kelola) ? Unit::activeTree() : [],
+            'unit_options' => $request->user()->canFeature(Feature::Disposisi, Level::Kelola) ? Unit::dispositionOptions() : [],
             'pengingat_teks' => ChatService::NUDGE_TEXT,
         ]);
     }
@@ -1172,6 +1187,7 @@ class AdminController extends Controller
         'diambil_petugas' => 'Diambil petugas',
         'rujukan' => 'Kendala rujukan',
         'portal_gangguan' => 'Portal tujuan gangguan',
+        'darurat' => 'Alert krisis',
     ];
 
     /**
@@ -1182,9 +1198,13 @@ class AdminController extends Controller
     public function ticketSuggestion(Request $request, ChatConversation $conversation, TicketSuggester $suggester): JsonResponse
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        abort_unless(TicketConversationService::mayView($request->user(), $conversation), 404);
 
         // Disimpan per percakapan; dihitung ulang bila warga menulis pesan baru.
         $suggestion = $suggester->cached($conversation);
+        if ($conversation->crisis_flagged_at !== null) {
+            $suggestion['impact'] = TicketImpact::Kritis->value;
+        }
         $contact = (string) $conversation->contact;
         $account = $this->registrations->accountFor($conversation);
 
@@ -1204,7 +1224,7 @@ class AdminController extends Controller
 
         $this->markReadIfHandler(request()->user(), $conversation);
 
-        return response()->json(['total' => ChatConversation::unreadForAdmins()]);
+        return response()->json(['total' => ChatConversation::unreadForAdmins(request()->user())]);
     }
 
     /**
@@ -1224,7 +1244,7 @@ class AdminController extends Controller
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Lihat);
 
-        return response()->json(['total' => ChatConversation::unreadForAdmins()]);
+        return response()->json(['total' => ChatConversation::unreadForAdmins(request()->user())]);
     }
 
     public function sendChat(Request $request, ChatConversation $conversation): RedirectResponse
@@ -1276,6 +1296,11 @@ class AdminController extends Controller
         }
         // Membalas berarti sudah membaca.
         $this->chat->markReadByAdmin($conversation);
+        // Membalas warga yang krisis berarti alertnya sudah ditangani.
+        $conversation->refresh();
+        if ($conversation->crisis_flagged_at !== null && $conversation->crisis_acknowledged_at === null) {
+            app(CrisisAlert::class)->acknowledge($conversation, $user);
+        }
 
         return back()->with('success', 'Balasan terkirim.');
     }
@@ -2437,6 +2462,11 @@ class AdminController extends Controller
             'mulai' => $conversation->created_at?->toIso8601String(),
             'mode' => $conversation->handled_by,
             'ringkasan' => $conversation->ai_summary,
+            'krisis' => $conversation->crisis_flagged_at !== null ? [
+                'jenis' => CrisisDetector::label($conversation->crisis_type),
+                'aktif' => $conversation->crisis_acknowledged_at === null && $conversation->closed_at === null,
+                'sejak' => $conversation->crisis_flagged_at->toIso8601String(),
+            ] : null,
             'alasan' => self::HANDOFF_REASONS[$conversation->handoff_reason] ?? null,
             'diteruskan_at' => $conversation->handoff_at?->toIso8601String(),
             'referensi' => $conversation->reference,

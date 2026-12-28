@@ -3,6 +3,7 @@
 use App\Models\ChatConversation;
 use App\Models\User;
 use App\Modules\Access\Feature;
+use App\Modules\Access\FeatureAccess;
 use App\Services\TicketConversationService;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -36,7 +37,8 @@ Broadcast::channel('chat.{conversationId}', function (User $user, int $conversat
 
 // Kotak masuk chat petugas: badge "Pesan Masuk" & daftar percakapan realtime
 // (ChatUnreadChanged `.chat.unread`). Hanya admin.
-Broadcast::channel('admin.chat', fn (User $user) => $user->isAdmin() && $user->canFeature(Feature::PesanMasuk));
+// Akun unit tidak ikut: totalnya mencakup semua chat; badge unit memakai polling bercakupan.
+Broadcast::channel('admin.chat', fn (User $user) => $user->isAdmin() && $user->canFeature(Feature::PesanMasuk) && FeatureAccess::ticketUnitIds($user) === null);
 
 // Tanda "data berubah" untuk semua halaman panel (LiveChanged: hanya topik,
 // tanpa isi, jadi cukup berperan admin; datanya dimuat lewat rute biasa).

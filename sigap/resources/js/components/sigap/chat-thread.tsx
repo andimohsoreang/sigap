@@ -1,3 +1,4 @@
+import { GambarPratinjau } from '@/components/sigap/gambar-pratinjau';
 import { cn } from '@/lib/utils';
 import { useForm } from '@inertiajs/react';
 import { BellRing, BookOpen, Bot, FileText, Hourglass } from 'lucide-react';
@@ -280,14 +281,12 @@ export function MessageItem({ message: m, participant, initial }: { message: Thr
                     )}
                     {m.lampiran &&
                         (m.lampiran.gambar ? (
-                            <a href={m.lampiran.url} target="_blank" rel="noopener noreferrer" className="mt-2 block overflow-hidden rounded-lg">
-                                <img
-                                    src={m.lampiran.url}
-                                    alt={`Lampiran: ${m.lampiran.nama}`}
-                                    loading="lazy"
-                                    className="max-h-64 max-w-xs object-cover"
-                                />
-                            </a>
+                            <GambarPratinjau
+                                src={m.lampiran.url}
+                                nama={m.lampiran.nama}
+                                className="mt-2 rounded-lg"
+                                imgClassName="max-h-64 max-w-xs object-cover"
+                            />
                         ) : (
                             <a
                                 href={m.lampiran.url}

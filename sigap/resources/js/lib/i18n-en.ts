@@ -430,4 +430,10 @@ export const EN: Record<string, string> = {
     '{jam} jam · dari {jumlah} laporan': '{jam} hours · from {jumlah} reports',
     '© 2026 Kementerian Transmigrasi Republik Indonesia. Seluruh hak cipta dilindungi.':
         '© 2026 Ministry of Transmigration of the Republic of Indonesia. All rights reserved.',
+    'Lanjutkan percakapan Anda': 'Continue your conversation',
+    'Kembali ke chat': 'Back to chat',
+    'pesan baru': 'new messages',
+    'Petugas membalas chat Anda.': 'An officer replied to your chat.',
+    'pesan belum dibaca.': 'unread messages.',
+    'Percakapan Anda dengan TARA dan petugas masih tersimpan.': 'Your conversation with TARA and our officers is still saved.',
 };

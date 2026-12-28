@@ -27,7 +27,19 @@ interface Props {
     status: 'aktif' | 'kedaluwarsa' | 'dipakai' | 'tidak_dikenal';
     token: string;
     kanal?: 'web' | 'whatsapp';
-    awal?: { nama: string | null };
+    awal?: {
+        nama?: string | null;
+        surel?: string | null;
+        telepon?: string | null;
+        tanggal_lahir?: string | null;
+        jenis_kelamin?: string | null;
+        pendidikan?: string | null;
+        pekerjaan?: string | null;
+    };
+    pendidikan?: { value: string; label: string }[];
+    pekerjaan?: string[];
+    /** Chat web: 'dibuat' = akun warga baru dibuat dan sudah masuk; 'sudah_ada' = NIK sudah punya akun. */
+    akun?: 'dibuat' | 'sudah_ada' | null;
     kode?: string | null;
     petugas?: string | null;
     berlaku_sampai?: string | null;
@@ -61,7 +73,7 @@ function groupNik(value: string): string {
 }
 
 export default function Pendaftaran(props: Props) {
-    if (props.status === 'dipakai' && props.kanal === 'web') return <DoneWeb />;
+    if (props.status === 'dipakai' && props.kanal === 'web') return <DoneWeb akun={props.akun ?? null} />;
     if (props.status === 'dipakai' && props.konfirmasi) return <Done {...props} />;
     if (props.status !== 'aktif') return <Unavailable {...props} />;
     return <RegistrationForm {...props} />;
@@ -75,14 +87,29 @@ function Shell({ heading, subtitle, children }: { heading: string; subtitle?: st
     );
 }
 
-function RegistrationForm({ token, kode, petugas, berlaku_sampai, nomor_tersamar, hubungan = [], kanal = 'whatsapp', awal }: Props) {
+function RegistrationForm({
+    token,
+    kode,
+    petugas,
+    berlaku_sampai,
+    nomor_tersamar,
+    hubungan = [],
+    pendidikan = [],
+    pekerjaan = [],
+    kanal = 'whatsapp',
+    awal,
+}: Props) {
     const web = kanal === 'web';
     const [step, setStep] = useState(0);
     const form = useForm({
         nama: awal?.nama ?? '',
         nik: '',
-        telepon: '',
-        surel: '',
+        telepon: awal?.telepon ?? '',
+        surel: awal?.surel ?? '',
+        tanggal_lahir: awal?.tanggal_lahir ?? '',
+        jenis_kelamin: awal?.jenis_kelamin ?? '',
+        pendidikan: awal?.pendidikan ?? '',
+        pekerjaan: awal?.pekerjaan ?? '',
         provinsi: '',
         kabupaten: '',
         kecamatan: '',
@@ -100,7 +127,12 @@ function RegistrationForm({ token, kode, petugas, berlaku_sampai, nomor_tersamar
     const asksKawasan = needsKawasan || d.hubungan === 'penduduk_setempat';
 
     const stepValid = [
-        d.nama.trim().length >= 3 && nikDigits.length === 16,
+        d.nama.trim().length >= 3 &&
+            nikDigits.length === 16 &&
+            d.tanggal_lahir !== '' &&
+            d.jenis_kelamin !== '' &&
+            d.pendidikan !== '' &&
+            d.pekerjaan.trim() !== '',
         d.provinsi !== '' && d.kabupaten.trim() !== '' && d.hubungan !== '' && (!needsKawasan || d.kawasan.trim() !== ''),
         d.setuju,
     ];
@@ -119,7 +151,7 @@ function RegistrationForm({ token, kode, petugas, berlaku_sampai, nomor_tersamar
         form.post(`/data-pelapor/${token}`, {
             preserveScroll: false,
             onError: (errs) => {
-                const first = ['nama', 'nik'].some((k) => errs[k])
+                const first = ['nama', 'nik', 'tanggal_lahir', 'jenis_kelamin', 'pendidikan', 'pekerjaan', 'telepon', 'surel'].some((k) => errs[k])
                     ? 0
                     : ['provinsi', 'kabupaten', 'hubungan', 'kawasan', 'tahun_penempatan'].some((k) => errs[k])
                       ? 1
@@ -171,6 +203,10 @@ function RegistrationForm({ token, kode, petugas, berlaku_sampai, nomor_tersamar
                 order={[
                     ['nama', 'Nama lengkap'],
                     ['nik', 'NIK'],
+                    ['tanggal_lahir', 'Tanggal lahir'],
+                    ['jenis_kelamin', 'Jenis kelamin'],
+                    ['pendidikan', 'Pendidikan terakhir'],
+                    ['pekerjaan', 'Pekerjaan'],
                     ['telepon', 'Nomor HP'],
                     ['surel', 'Surel'],
                     ['provinsi', 'Provinsi'],
@@ -217,6 +253,87 @@ function RegistrationForm({ token, kode, petugas, berlaku_sampai, nomor_tersamar
                                 {...fieldA11y('nik', e.nik, true)}
                             />
                         </Field>
+                        <div className="grid gap-5 sm:grid-cols-2">
+                            <Field label="Tanggal lahir" htmlFor="tanggal_lahir" required error={e.tanggal_lahir}>
+                                <input
+                                    id="tanggal_lahir"
+                                    type="date"
+                                    className={inputClass}
+                                    value={d.tanggal_lahir}
+                                    max={new Date().toISOString().slice(0, 10)}
+                                    min="1900-01-02"
+                                    onChange={(ev) => form.setData('tanggal_lahir', ev.target.value)}
+                                    autoComplete="bday"
+                                    {...fieldA11y('tanggal_lahir', e.tanggal_lahir)}
+                                />
+                            </Field>
+                            <fieldset className="flex flex-col gap-2" aria-describedby={e.jenis_kelamin ? 'jenis_kelamin-error' : undefined}>
+                                <legend className="mb-1.5 text-sm font-semibold text-[var(--tcd-heading,var(--t-deep))]">
+                                    Jenis kelamin <span className="text-[var(--tcd-danger,#b42318)]">*</span>
+                                </legend>
+                                <div className="grid grid-cols-2 gap-2">
+                                    {[
+                                        ['L', 'Laki-laki'],
+                                        ['P', 'Perempuan'],
+                                    ].map(([v, label]) => (
+                                        <label
+                                            key={v}
+                                            className={cn(
+                                                'flex h-12 cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 text-[15px]',
+                                                d.jenis_kelamin === v
+                                                    ? 'border-[var(--t-navy,#003d68)] bg-[var(--tcd-info-soft,#eef4f9)] font-semibold'
+                                                    : 'border-[var(--tcd-border-strong,#d5dee6)]',
+                                            )}
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="jenis_kelamin"
+                                                value={v}
+                                                checked={d.jenis_kelamin === v}
+                                                onChange={() => form.setData('jenis_kelamin', v)}
+                                            />
+                                            {label}
+                                        </label>
+                                    ))}
+                                </div>
+                                {e.jenis_kelamin && (
+                                    <p id="jenis_kelamin-error" className="text-sm font-medium text-[var(--tcd-danger,#b42318)]">
+                                        {e.jenis_kelamin}
+                                    </p>
+                                )}
+                            </fieldset>
+                            <Field label="Pendidikan terakhir" htmlFor="pendidikan" required error={e.pendidikan}>
+                                <Select value={d.pendidikan} onValueChange={(v) => form.setData('pendidikan', v)}>
+                                    <SelectTrigger id="pendidikan" className={triggerClass} {...fieldA11y('pendidikan', e.pendidikan)}>
+                                        <SelectValue placeholder="Pilih pendidikan" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {pendidikan.map((p) => (
+                                            <SelectItem key={p.value} value={p.value}>
+                                                {p.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </Field>
+                            <Field label="Pekerjaan" htmlFor="pekerjaan" required error={e.pekerjaan} hint="Pilih dari daftar atau tulis sendiri.">
+                                <input
+                                    id="pekerjaan"
+                                    list="daftar-pekerjaan"
+                                    className={inputClass}
+                                    value={d.pekerjaan}
+                                    maxLength={80}
+                                    onChange={(ev) => form.setData('pekerjaan', ev.target.value)}
+                                    autoComplete="organization-title"
+                                    {...fieldA11y('pekerjaan', e.pekerjaan, true)}
+                                />
+                                <datalist id="daftar-pekerjaan">
+                                    {pekerjaan.map((p) => (
+                                        <option key={p} value={p} />
+                                    ))}
+                                </datalist>
+                            </Field>
+                        </div>
                         {web ? (
                             <Field
                                 label="Nomor HP atau WhatsApp (opsional)"
@@ -403,6 +520,19 @@ function RegistrationForm({ token, kode, petugas, berlaku_sampai, nomor_tersamar
                             rows={[
                                 ['Nama', d.nama],
                                 ['NIK', nikDigits ? `${nikDigits.slice(0, 4)} •••• •••• ${nikDigits.slice(12)}` : ''],
+                                [
+                                    'Lahir',
+                                    d.tanggal_lahir
+                                        ? new Date(`${d.tanggal_lahir}T00:00:00`).toLocaleDateString('id-ID', {
+                                              day: 'numeric',
+                                              month: 'long',
+                                              year: 'numeric',
+                                          })
+                                        : '',
+                                ],
+                                ['Jenis kelamin', d.jenis_kelamin === 'L' ? 'Laki-laki' : d.jenis_kelamin === 'P' ? 'Perempuan' : ''],
+                                ['Pendidikan', pendidikan.find((p) => p.value === d.pendidikan)?.label ?? ''],
+                                ['Pekerjaan', d.pekerjaan],
                                 web ? ['Nomor HP', d.telepon || '—'] : ['WhatsApp', nomor_tersamar ?? ''],
                                 ['Surel', d.surel || '—'],
                             ]}
@@ -546,7 +676,7 @@ function Done({ kode, konfirmasi }: Props) {
 }
 
 /** Chat web: data langsung terkonfirmasi, warga kembali ke chat. */
-function DoneWeb() {
+function DoneWeb({ akun }: { akun: Props['akun'] }) {
     return (
         <Shell heading="Data Anda sudah kami terima" subtitle="Petugas sudah bisa melihat data pelapor Anda dan melanjutkan laporan di chat.">
             <div className={cn(cardClass, 'flex flex-col gap-5 p-6 shadow-[0_10px_30px_rgba(2,43,74,0.04)] sm:p-8')}>
@@ -556,6 +686,20 @@ function DoneWeb() {
                         Data pelapor tersimpan. NIK Anda tampil tersamar bagi petugas dan tidak dikirim ke asisten AI.
                     </p>
                 </div>
+                {akun === 'dibuat' && (
+                    <div className="rounded-xl border border-[var(--tcd-success-border,#a7dcc4)] bg-[var(--tcd-success-soft,#ecf8f2)] px-4 py-3.5 text-[15px] leading-relaxed text-[var(--tcd-text,#0f2233)]">
+                        <strong>Akun Contact Center Anda sudah dibuat dan Anda sudah masuk di perangkat ini.</strong> Laporan berikutnya tidak perlu
+                        mengisi formulir ini lagi. Untuk masuk dari perangkat lain, buat kata sandi lewat tombol &quot;Buat kata sandi&quot; di chat.
+                    </div>
+                )}
+                {akun === 'sudah_ada' && (
+                    <div className="rounded-xl border border-[var(--tcd-warning-border,#f3d9a4)] bg-[var(--tcd-warning-soft,#fdf6e7)] px-4 py-3.5 text-[15px] leading-relaxed text-[var(--tcd-text,#0f2233)]">
+                        NIK ini sudah terdaftar di Contact Center. Masuk dengan akun Anda supaya laporan dan riwayatnya tersimpan di satu tempat.{' '}
+                        <a href="/masuk" className="font-semibold text-[var(--tcd-link,var(--t-navy))] underline underline-offset-2">
+                            Masuk
+                        </a>
+                    </div>
+                )}
                 <a href="/chat" className={cn(primaryButtonClass, 'w-fit')}>
                     <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Kembali ke chat
                 </a>

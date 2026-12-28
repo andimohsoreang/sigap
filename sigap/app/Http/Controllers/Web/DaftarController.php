@@ -28,6 +28,7 @@ class DaftarController extends Controller
         $this->accounts->registerWarga($request->validated());
         $request->session()->regenerate();
 
-        return redirect()->route('verification.notice');
+        // Langsung masuk ke Portal Warga; verifikasi surel diminta lewat ajakan di portal.
+        return redirect()->route('warga.portal')->with('success', 'Akun Anda sudah dibuat dan Anda sudah masuk. Buka tautan verifikasi yang kami kirim ke surel Anda.');
     }
 }

@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react';
 import {
     AlertTriangle,
     BookOpen,
+    CheckCircle2,
     ChevronDown,
     ClipboardCheck,
     ExternalLink,
@@ -579,6 +580,33 @@ export function SystemNotice({
 
     if (message.kepuasan) {
         return <SatisfactionCard message={message} card={message.kepuasan} onSatisfy={onSatisfy} mark={marks.includes('kepuasan')} />;
+    }
+
+    // Tiket terbit: kartu hijau dengan nomor tiket yang tebal dan mudah dicatat.
+    if (message.jenis === 'tiket_terbit' && message.tiket?.nomor) {
+        return (
+            <div
+                data-tour={marks.includes('tiket-terbit') ? 'chat.tiket-terbit' : undefined}
+                className="mx-auto w-full max-w-[340px] rounded-xl border border-[var(--tcd-success-border,#a7dcc4)] bg-[var(--tcd-success-soft,#ecf8f2)] p-4 text-center text-[var(--tcd-success,#0b5a40)]"
+            >
+                <CheckCircle2 className="mx-auto h-7 w-7 text-[#0d7a5f]" aria-hidden="true" />
+                <p className="mt-1.5 text-[13px] font-semibold">Tiket laporan Anda berhasil dibuat</p>
+                <p className="mt-1 font-mono text-[20px] leading-tight font-extrabold tracking-wide text-[#0b4a35] select-all">
+                    {message.tiket.nomor}
+                </p>
+                <p className="mt-2 text-[12px] leading-relaxed text-[var(--tcd-success,#245c47)]">
+                    Simpan nomor ini. Petugas mengawal laporan sampai selesai; tanyakan perkembangannya di chat ini atau di halaman Lacak Tiket.
+                </p>
+                {message.tiket.url && (
+                    <Link
+                        href={message.tiket.url}
+                        className="mt-3 flex items-center justify-center gap-1.5 rounded-md bg-[#0d7a5f] px-3 py-2.5 text-[13px] font-semibold text-white hover:bg-[#0b6650]"
+                    >
+                        <Search className="h-4 w-4" aria-hidden="true" /> Lacak tiket
+                    </Link>
+                )}
+            </div>
+        );
     }
 
     return (

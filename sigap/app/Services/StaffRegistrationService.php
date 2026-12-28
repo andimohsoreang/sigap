@@ -84,6 +84,54 @@ class StaffRegistrationService
     }
 
     /**
+     * Akun otomatis dari formulir data pelapor (chat web). Dipanggil hanya bila
+     * formulir dibuka di perangkat yang sama dengan chat tamunya. Petugas yang
+     * mengirim formulir tercatat sebagai pendaftar; warga membuat kata sandi
+     * lewat tautan aktivasi di chat. Mengembalikan null bila NIK sudah punya
+     * akun (warga diminta masuk sendiri) atau pengirim formulir tidak dikenal.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function registerFromReporterData(ChatConversation $conversation, array $data): ?User
+    {
+        $staff = $conversation->registrationCreator;
+        if ($staff === null || $conversation->user_id !== null || User::findByNik((string) $data['nik']) !== null) {
+            return null;
+        }
+
+        $email = filled($data['surel'] ?? null) && ! User::query()->where('email', $data['surel'])->exists() ? $data['surel'] : null;
+        $user = $this->registerFromConversation($conversation, [
+            'nik' => (string) $data['nik'],
+            'nama' => (string) $data['nama'],
+            'telepon' => $data['telepon'] ?? null,
+            'email' => $email,
+        ], $staff);
+
+        $this->fillDemographics($user, $data);
+        // Percakapan tamu menjadi milik akun baru, jadi chat berlanjut setelah masuk.
+        $conversation->forceFill(['user_id' => $user->id, 'guest_token' => null])->save();
+
+        return $user;
+    }
+
+    /**
+     * Data diri dari formulir data pelapor disimpan di akun warga, supaya
+     * formulir berikutnya sudah terisi.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function fillDemographics(User $user, array $data): void
+    {
+        $user->forceFill(array_filter([
+            'birth_date' => $data['tanggal_lahir'] ?? null,
+            'gender' => $data['jenis_kelamin'] ?? null,
+            'education' => $data['pendidikan'] ?? null,
+            'occupation' => $data['pekerjaan'] ?? null,
+            'phone' => $user->phone ?: ($data['telepon'] ?? null),
+        ], fn ($v) => filled($v)))->save();
+    }
+
+    /**
      * Lupa kata sandi: identitas sudah dicocokkan petugas (NIK + nomor HP
      * terdaftar, atau cara lain yang dicatat). Tautan dikirim ke chat.
      */

@@ -9,6 +9,7 @@ use App\Models\ChatMessage;
 use App\Models\User;
 use App\Modules\Access\Feature;
 use App\Modules\Access\Level;
+use App\Modules\Assistant\CrisisAlert;
 use App\Modules\ContactCenter\ChatService;
 use App\Modules\ContactCenter\HandoverService;
 use App\Modules\ContactCenter\ReporterRegistration;
@@ -54,6 +55,7 @@ class ContactCenterController extends Controller
     public function take(Request $request, ChatConversation $conversation): RedirectResponse
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        $this->requireVisible($request, $conversation);
 
         // `dari` = penanggung jawab yang terlihat di layar petugas saat menekan Ambil.
         $seen = $request->validate(['dari' => ['nullable', 'integer']])['dari'] ?? null;
@@ -61,14 +63,34 @@ class ContactCenterController extends Controller
             return back()->with('error', $error);
         }
         $this->audit->safe('chat.taken', $conversation, "Percakapan #{$conversation->id} diambil {$request->user()->name}.");
+        if ($conversation->crisis_flagged_at !== null && $conversation->crisis_acknowledged_at === null) {
+            app(CrisisAlert::class)->acknowledge($conversation->refresh(), $request->user());
+        }
 
         return back()->with('success', 'Percakapan Anda tangani.');
+    }
+
+    /**
+     * POST /admin/chat/{conversation}/krisis — padamkan alert krisis: "Sudah
+     * ditangani" (label KRITIS tetap) atau "Bukan krisis" (label dihapus).
+     */
+    public function crisis(Request $request, ChatConversation $conversation): RedirectResponse
+    {
+        $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        $this->requireVisible($request, $conversation);
+        abort_if($conversation->crisis_flagged_at === null, 422, 'Percakapan ini tidak sedang ditandai krisis.');
+
+        $notCrisis = $request->boolean('bukan');
+        app(CrisisAlert::class)->acknowledge($conversation, $request->user(), $notCrisis);
+
+        return back()->with('success', $notCrisis ? 'Label krisis dihapus.' : 'Alert krisis ditandai sudah ditangani.');
     }
 
     /** POST /admin/chat/{conversation}/teruskan — serahkan ke petugas lain dengan catatan. */
     public function transfer(Request $request, ChatConversation $conversation): RedirectResponse
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        $this->requireVisible($request, $conversation);
 
         $data = $request->validate([
             'ke' => ['required', 'integer', Rule::exists('users', 'id')],
@@ -149,6 +171,7 @@ class ContactCenterController extends Controller
     public function close(Request $request, ChatConversation $conversation): RedirectResponse
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        $this->requireVisible($request, $conversation);
 
         $data = $request->validate(['hasil' => ['required', Rule::in(self::CLOSABLE)]]);
 
@@ -240,6 +263,7 @@ class ContactCenterController extends Controller
     public function register(Request $request, ChatConversation $conversation): RedirectResponse
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        $this->requireVisible($request, $conversation);
 
         $request->merge([
             'nik' => preg_replace('/\D/', '', (string) $request->input('nik')),
@@ -289,6 +313,7 @@ class ContactCenterController extends Controller
     public function recover(Request $request, ChatConversation $conversation): RedirectResponse
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        $this->requireVisible($request, $conversation);
 
         $request->merge([
             'nik' => preg_replace('/\D/', '', (string) $request->input('nik')),
@@ -357,6 +382,7 @@ class ContactCenterController extends Controller
     public function resendActivation(Request $request, ChatConversation $conversation): RedirectResponse
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        $this->requireVisible($request, $conversation);
 
         $previous = $this->registrations->resendable($conversation);
         if (! $previous) {
@@ -390,6 +416,7 @@ class ContactCenterController extends Controller
     public function requestReporterData(Request $request, ChatConversation $conversation, ReporterRegistration $registration): RedirectResponse
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        $this->requireVisible($request, $conversation);
         abort_if($conversation->isWhatsApp(), 422, 'Percakapan WhatsApp memakai link pendaftaran.');
         $user = $request->user();
 
@@ -435,5 +462,11 @@ class ContactCenterController extends Controller
         $by = $conversation->closed_by ? User::query()->whereKey($conversation->closed_by)->value('name') : null;
 
         return 'Percakapan sudah ditutup'.($by ? " oleh {$by}" : '').'.';
+    }
+
+    /** Akun unit hanya boleh bertindak atas percakapan yang tiketnya sudah sampai ke unitnya. */
+    private function requireVisible(Request $request, ChatConversation $conversation): void
+    {
+        abort_unless(TicketConversationService::mayView($request->user(), $conversation), 404);
     }
 }

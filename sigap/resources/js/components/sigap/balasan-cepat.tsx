@@ -13,10 +13,29 @@ export interface QuickReply {
 /** Batas yang sama dengan server (QuickReply::MAX). */
 const MAX = 12;
 
-/** Isi placeholder: {nama} = nama depan warga, {salam} = pagi/siang/sore/malam. */
-export function fillQuickReply(body: string, nama: string): string {
+/** Isi placeholder: {nama} = nama depan warga, {salam} = pagi/siang/sore/malam, {petugas} = nama petugas. */
+export function fillQuickReply(body: string, nama: string, petugas = ''): string {
     const first = nama === 'Tamu' ? '' : (nama.trim().split(/\s+/)[0] ?? '');
-    return body.replace(/,?\s*\{nama\}/g, (m) => (first ? m.replace('{nama}', first) : '')).replace(/\{salam\}/g, greeting());
+    return body
+        .replace(/,?\s*\{nama\}/g, (m) => (first ? m.replace('{nama}', first) : ''))
+        .replace(/\{salam\}/g, greeting())
+        .replace(/\{petugas\}/g, petugas || 'petugas');
+}
+
+/**
+ * Pesan perkenalan petugas: nama petugas dan perannya, supaya warga tahu
+ * siapa yang melayaninya. Petugas unit menyebut unit kerjanya.
+ */
+export function introMessage(nama: string, petugas: { nama: string; unit?: string | null; unitScope?: boolean }): string {
+    const peran =
+        petugas.unitScope && petugas.unit
+            ? `dari ${petugas.unit} Kementerian Transmigrasi, yang menangani laporan Anda`
+            : 'petugas layanan Contact Center Kementerian Transmigrasi';
+    return fillQuickReply(
+        `Selamat {salam}, {nama}. Perkenalkan, saya {petugas}, ${peran}. Saya akan membantu Anda sampai urusannya selesai. Silakan sampaikan bila ada yang ingin ditanyakan.`,
+        nama,
+        petugas.nama,
+    );
 }
 
 function greeting(): string {
@@ -60,7 +79,8 @@ export function QuickReplyManager({ open, onOpenChange, replies }: { open: boole
                 <DialogHeader>
                     <DialogTitle>Atur balasan cepat</DialogTitle>
                     <DialogDescription>
-                        Dipakai bersama semua petugas. Tulis {'{nama}'} untuk nama depan warga dan {'{salam}'} untuk pagi, siang, sore, atau malam.
+                        Dipakai bersama semua petugas. Tulis {'{nama}'} untuk nama depan warga, {'{petugas}'} untuk nama Anda, dan {'{salam}'} untuk
+                        pagi, siang, sore, atau malam.
                     </DialogDescription>
                 </DialogHeader>
 

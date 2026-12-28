@@ -43,6 +43,8 @@ interface Props {
     tickets: TicketRow[];
     /** Laporan publik tanpa akun dengan NIK yang sama, siap disambungkan. */
     laporan_belum_tersambung: number;
+    /** Akun daftar mandiri yang surelnya belum diverifikasi. */
+    perlu_verifikasi?: boolean;
 }
 
 /** Sama dengan halaman Lacak Tiket. */
@@ -58,7 +60,7 @@ const STATUS_STYLE: Record<string, string> = {
 const iconButton =
     'flex h-10 w-10 items-center justify-center rounded-xl text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f1f4f7)]';
 
-export default function WargaPortal({ profile, tickets, laporan_belum_tersambung, kanal_live: kanalLive }: Props) {
+export default function WargaPortal({ profile, tickets, laporan_belum_tersambung, perlu_verifikasi = false, kanal_live: kanalLive }: Props) {
     useLive({ channel: kanalLive, only: ['tickets'], enabled: Boolean(kanalLive) });
     const [filter, setFilter] = useState('');
     const filteredTickets = useMemo(() => {
@@ -113,6 +115,25 @@ export default function WargaPortal({ profile, tickets, laporan_belum_tersambung
         >
             <div className="mx-auto flex max-w-[1312px] flex-col gap-6 px-4 py-10 sm:px-6 lg:px-16 lg:py-14">
                 <FlashNotice />
+
+                {perlu_verifikasi && (
+                    <div
+                        role="status"
+                        className="flex flex-col gap-3 rounded-2xl border border-[var(--tcd-warning-border,#f3d9a4)] bg-[var(--tcd-warning-soft,#fdf6e7)] px-5 py-4 text-[15px] text-[var(--tcd-text,#1f2d3a)] sm:flex-row sm:items-center"
+                    >
+                        <MailCheck className="h-6 w-6 shrink-0 text-[var(--tcd-warning,#9a5b00)]" aria-hidden="true" />
+                        <span className="flex-1">
+                            <b>Verifikasi surel Anda.</b> Kami sudah mengirim tautan verifikasi ke {profile.email ?? 'surel Anda'}. Setelah
+                            diverifikasi, Anda bisa menyambungkan laporan lama, mengunduh lampiran, dan mengubah data akun.
+                        </span>
+                        <Link
+                            href="/verifikasi-email"
+                            className="shrink-0 rounded-full border border-[var(--tcd-warning,#9a5b00)] px-4 py-2 text-sm font-semibold text-[var(--tcd-warning,#9a5b00)] hover:bg-white/60"
+                        >
+                            Kirim ulang tautan
+                        </Link>
+                    </div>
+                )}
 
                 {laporan_belum_tersambung > 0 && <SambungkanLaporan jumlah={laporan_belum_tersambung} />}
 

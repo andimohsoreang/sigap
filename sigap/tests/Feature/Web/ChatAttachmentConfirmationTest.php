@@ -134,6 +134,7 @@ class ChatAttachmentConfirmationTest extends TestCase
             'nama' => 'Ahmad Sujarwo', 'nik' => '7324 0101 0190 0012', 'telepon' => '0812 3456 7890',
             'provinsi' => 'Sulawesi Selatan', 'kabupaten' => 'Luwu Timur', 'kecamatan' => 'Mangkutana',
             'hubungan' => 'transmigran', 'kawasan' => 'UPT Mahalona SP2', 'setuju' => true,
+            'tanggal_lahir' => '1990-01-01', 'jenis_kelamin' => 'L', 'pendidikan' => 'sma', 'pekerjaan' => 'Petani/pekebun',
         ];
     }
 
@@ -154,7 +155,16 @@ class ChatAttachmentConfirmationTest extends TestCase
         $this->get($url)->assertOk()->assertInertia(fn ($p) => $p->component('public/pendaftaran')
             ->where('kanal', 'web')->where('status', 'aktif')->where('awal.nama', 'Siti Aminah')->where('konfirmasi', null));
 
-        $this->post($url, $this->biodata())->assertOk()->assertInertia(fn ($p) => $p->where('status', 'dipakai')->where('kanal', 'web'));
+        $this->post($url, $this->biodata())->assertOk()->assertInertia(fn ($p) => $p->where('status', 'dipakai')->where('kanal', 'web')->where('akun', 'dibuat'));
+
+        // Formulir diisi di perangkat chat yang sama: akun warga dibuat dan langsung masuk.
+        $warga = User::findByNik('7324010101900012');
+        $this->assertNotNull($warga);
+        $this->assertAuthenticatedAs($warga);
+        $this->assertSame($admin->id, $warga->registered_by);
+        $this->assertSame(['1990-01-01', 'L', 'sma', 'Petani/pekebun'], [$warga->birth_date->toDateString(), $warga->gender, $warga->education, $warga->occupation]);
+        $this->assertSame($warga->id, $conversation->fresh()->user_id);
+        $this->assertTrue(ChatMessage::query()->where('conversation_id', $conversation->id)->where('meta->kind', 'aktivasi')->exists());
 
         $conversation->refresh();
         $this->assertNotNull($conversation->data_verified_at);
@@ -169,11 +179,69 @@ class ChatAttachmentConfirmationTest extends TestCase
         $panel = app(ReporterRegistration::class)->summary($conversation);
         $this->assertSame('7324••••••••0012', $panel['data_pelapor']['nik']);
         $this->assertSame('0812 3456 7890', $panel['data_pelapor']['telepon']);
+        $this->assertSame('Laki-laki', $panel['data_pelapor']['jenis_kelamin']);
+        $this->assertSame('SMA/SMK/sederajat', $panel['data_pelapor']['pendidikan']);
         $this->assertStringNotContainsString('/data-pelapor/', json_encode(ReporterRegistration::card(ChatMessage::query()->where('meta->kind', 'data_pelapor')->firstOrFail(), withLink: false)));
 
         // Link sekali pakai.
         auth()->logout();
         $this->post($url, $this->biodata())->assertRedirect($url);
+    }
+
+    public function test_form_opened_on_another_device_does_not_create_an_account(): void
+    {
+        $conversation = $this->startGuest();
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->post("/admin/chat/{$conversation->id}/data-pelapor");
+        auth()->logout();
+        $url = $this->formUrl();
+
+        $this->flushSession();
+        $this->post($url, $this->biodata())->assertOk()->assertInertia(fn ($p) => $p->where('status', 'dipakai')->where('akun', null));
+
+        $this->assertGuest();
+        $this->assertNull(User::findByNik('7324010101900012'));
+        $this->assertNull($conversation->fresh()->user_id);
+    }
+
+    public function test_existing_nik_is_asked_to_sign_in_instead_of_auto_login(): void
+    {
+        User::factory()->warga()->create(['nik' => '7324010101900012']);
+        $conversation = $this->startGuest();
+        $this->actingAs(User::factory()->admin()->create())->post("/admin/chat/{$conversation->id}/data-pelapor");
+        auth()->logout();
+
+        $this->post($this->formUrl(), $this->biodata())->assertOk()->assertInertia(fn ($p) => $p->where('akun', 'sudah_ada'));
+        $this->assertGuest();
+        $this->assertNull($conversation->fresh()->user_id);
+    }
+
+    public function test_signed_in_citizen_gets_the_form_prefilled_without_nik(): void
+    {
+        $warga = User::factory()->warga()->create(['phone' => '081299990000', 'birth_date' => '1985-05-05', 'gender' => 'P', 'education' => 's1', 'occupation' => 'Guru/dosen']);
+        $this->actingAs($warga)->postJson('/chat/pesan', ['body' => 'Halo, saya mau bertanya.'])->assertSuccessful();
+        $conversation = ChatConversation::query()->where('user_id', $warga->id)->firstOrFail();
+        $this->actingAs(User::factory()->admin()->create())->post("/admin/chat/{$conversation->id}/data-pelapor");
+
+        $this->actingAs($warga)->get($this->formUrl())->assertInertia(fn ($p) => $p
+            ->where('awal.telepon', '081299990000')
+            ->where('awal.tanggal_lahir', '1985-05-05')
+            ->where('awal.jenis_kelamin', 'P')
+            ->where('awal.pendidikan', 's1')
+            ->where('awal.pekerjaan', 'Guru/dosen')
+            ->missing('awal.nik'));
+    }
+
+    public function test_reporter_form_requires_the_new_profile_fields(): void
+    {
+        $conversation = $this->startGuest();
+        $this->actingAs(User::factory()->admin()->create())->post("/admin/chat/{$conversation->id}/data-pelapor");
+        auth()->logout();
+
+        $this->post($this->formUrl(), array_diff_key($this->biodata(), array_flip(['tanggal_lahir', 'jenis_kelamin', 'pendidikan', 'pekerjaan'])))
+            ->assertSessionHasErrors(['tanggal_lahir', 'jenis_kelamin', 'pendidikan', 'pekerjaan']);
+        $this->post($this->formUrl(), $this->biodata(['tanggal_lahir' => now()->addDay()->toDateString(), 'pendidikan' => 'tk']))
+            ->assertSessionHasErrors(['tanggal_lahir', 'pendidikan']);
     }
 
     public function test_new_form_replaces_the_old_one(): void

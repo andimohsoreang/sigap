@@ -12,6 +12,7 @@ use App\Modules\WhatsApp\WhatsAppImporter;
 use App\Modules\WhatsApp\WhatsAppNumber;
 use App\Services\AuditService;
 use App\Services\TicketConversationService;
+use App\Support\WhatsAppSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +36,8 @@ class WhatsAppController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $this->requireFeature(Feature::PesanMasuk, Level::Kelola);
+        // Kanal WhatsApp manual dinonaktifkan selama nomor Contact Center belum diatur.
+        abort_if(WhatsAppSettings::number() === null, 403, 'Kanal WhatsApp belum diaktifkan. Atur nomor WhatsApp Contact Center di Pengaturan.');
 
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:120'],

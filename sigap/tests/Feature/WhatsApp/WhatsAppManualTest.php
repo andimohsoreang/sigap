@@ -52,7 +52,20 @@ TXT;
     {
         parent::setUp();
         $this->seed(MasterSeeder::class);
+        // Kanal WhatsApp manual hanya aktif bila nomor Contact Center sudah diatur.
+        Setting::put('whatsapp_cc_number', '081100001111');
         $this->admin = User::factory()->admin(UserRole::SuperAdmin)->create(['name' => 'Rina']);
+    }
+
+    public function test_catat_chat_whatsapp_ditolak_bila_nomor_contact_center_belum_diatur(): void
+    {
+        Setting::put('whatsapp_cc_number', '');
+
+        $this->actingAs($this->admin)
+            ->post('/admin/chat/whatsapp', ['nama' => 'Budi', 'nomor' => '0812-3456-7890'])
+            ->assertForbidden();
+
+        $this->assertSame(0, ChatConversation::query()->count());
     }
 
     private function catat(string $nomor = '0812-3456-7890'): ChatConversation
@@ -404,6 +417,7 @@ TXT;
         $data = [
             'nama' => 'Darto Wibowo', 'nik' => '7301 0123 4567 8901', 'provinsi' => 'Sulawesi Tengah', 'kabupaten' => 'Poso',
             'hubungan' => 'eks_transmigran', 'kawasan' => 'UPT Tambarana', 'tahun_penempatan' => 1998, 'setuju' => '1',
+            'tanggal_lahir' => '1970-03-12', 'jenis_kelamin' => 'L', 'pendidikan' => 'smp', 'pekerjaan' => 'Petani/pekebun',
         ];
         $this->post($path, ['hubungan' => 'eks_transmigran'] + array_diff_key($data, ['kawasan' => 1]))->assertSessionHasErrors('kawasan');
 

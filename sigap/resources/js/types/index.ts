@@ -45,6 +45,8 @@ export interface SharedData {
     whatsapp?: { nomor: string; url: string } | null;
     /** Total pesan chat belum dibaca petugas (hanya admin; null untuk lainnya). */
     chat_unread?: number | null;
+    /** Alert krisis yang belum ditangani (bencana, kejahatan, ancaman nyawa). */
+    krisis?: { id: number; nama: string; jenis: string; sejak: string | null; url: string }[];
     /** Rujukan portal milik admin ini yang perlu tindakan (badge menu Rujukan). */
     rujukan_perlu?: number | null;
     /** Laporan WBS yang perlu ditindaklanjuti (badge menu Laporan WBS; null tanpa fitur wbs). */
@@ -71,6 +73,10 @@ export interface User {
     fitur?: Record<string, FeatureLevel> | null;
     /** Status petugas layanan: Sedang Melayani (true) / Istirahat (false). */
     melayani?: boolean | null;
+    /** Cakupan tiket admin: semua tiket atau hanya unit kerjanya. */
+    cakupan_tiket?: 'semua' | 'unit' | null;
+    /** Nama unit kerja admin (null bila tidak punya unit). */
+    unit?: string | null;
     email_verified_at: string | null;
     created_at: string;
     updated_at: string;

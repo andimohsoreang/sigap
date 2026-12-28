@@ -178,6 +178,10 @@ final class Assistant
             'closed_by' => null,
             'handoff_at' => null,
             'handoff_reason' => null,
+            // Sesi baru: label krisis sesi lama tidak terbawa.
+            'crisis_type' => null,
+            'crisis_flagged_at' => null,
+            'crisis_acknowledged_at' => null,
             'ai_summary' => null,
             'assigned_to' => null,
             'contact' => null,

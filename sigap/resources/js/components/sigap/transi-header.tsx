@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 
 import { AccessibilityMenu, AccessibilityMenuRow, ThemeMenuRow, ThemeToggle } from '@/components/sigap/accessibility';
 import LangToggle from '@/components/sigap/lang-toggle';
+import { PopupSurvei } from '@/components/sigap/popup-survei';
+import { ToastPesanWarga } from '@/components/sigap/toast-pesan-warga';
+import { useChatWarga } from '@/hooks/use-chat-warga';
 import { useLang } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { BarisPanduanMenu, TombolPanduanPublik } from '@/tur/tombol-panduan';
@@ -36,6 +39,19 @@ export default function TransiHeader({
     const { t } = useLang();
     const [open, setOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
+    // Di luar halaman chat: lencana balasan petugas yang belum dibuka + toast.
+    const pantauChat = active !== 'chat' && !isAdmin;
+    const { belum_dibaca: belumDibaca } = useChatWarga(pantauChat);
+    const lencana =
+        belumDibaca > 0 ? (
+            <span className="pointer-events-none absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-[#d92d20] opacity-60 motion-safe:animate-ping" />
+                <span className="relative inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#d92d20] px-1 text-[11px] font-bold text-white ring-2 ring-[var(--tcd-surface,#fff)]">
+                    {belumDibaca > 9 ? '9+' : belumDibaca}
+                </span>
+            </span>
+        ) : null;
+    const labelBelum = belumDibaca > 0 ? `, ${belumDibaca} pesan baru dari petugas` : '';
 
     useEffect(() => {
         const onScroll = () => setScrolled(window.scrollY > 8);
@@ -100,16 +116,20 @@ export default function TransiHeader({
                     <button
                         type="button"
                         onClick={onChat}
-                        className="transi-lift hidden h-10 items-center gap-2 rounded-full border-[1.5px] border-[var(--tcd-link,var(--t-navy))] px-4 text-[15px] font-semibold text-[var(--tcd-link,var(--t-navy))] hover:bg-[var(--tcd-primary,var(--t-navy))] hover:text-white lg:flex"
+                        aria-label={`Chat TARA${labelBelum}`}
+                        className="transi-lift relative hidden h-10 items-center gap-2 rounded-full border-[1.5px] border-[var(--tcd-link,var(--t-navy))] px-4 text-[15px] font-semibold text-[var(--tcd-link,var(--t-navy))] hover:bg-[var(--tcd-primary,var(--t-navy))] hover:text-white lg:flex"
                     >
                         <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" /> Chat TARA
+                        {lencana}
                     </button>
                     <Link
                         href={account.href}
                         data-tour="publik.masuk"
-                        className="transi-lift flex h-10 items-center rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-3.5 text-[15px] font-semibold whitespace-nowrap text-white hover:bg-[var(--tcd-primary-hover,#00508a)] sm:px-[18px]"
+                        aria-label={loggedIn && belumDibaca > 0 ? `${account.label}${labelBelum}` : undefined}
+                        className="transi-lift relative flex h-10 items-center rounded-full bg-[var(--tcd-primary,var(--t-navy))] px-3.5 text-[15px] font-semibold whitespace-nowrap text-white hover:bg-[var(--tcd-primary-hover,#00508a)] sm:px-[18px]"
                     >
                         {account.label}
+                        {loggedIn && <span className="lg:hidden">{lencana}</span>}
                     </Link>
                     <button
                         type="button"
@@ -118,9 +138,10 @@ export default function TransiHeader({
                         aria-controls="menu-ponsel"
                         aria-label={t(open ? 'Tutup menu' : 'Buka menu')}
                         data-tour="publik.menu-hp"
-                        className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--tcd-border-strong,#d5dee6)] text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f2f5f8)] lg:hidden"
+                        className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--tcd-border-strong,#d5dee6)] text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f2f5f8)] lg:hidden"
                     >
                         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                        {!loggedIn && lencana}
                     </button>
                 </div>
             </div>
@@ -163,6 +184,12 @@ export default function TransiHeader({
                 </div>
             </div>
             <AccessibilityMenu />
+            {pantauChat && (
+                <>
+                    <ToastPesanWarga />
+                    <PopupSurvei />
+                </>
+            )}
         </header>
     );
 }

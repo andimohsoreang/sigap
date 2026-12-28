@@ -134,4 +134,33 @@ class Unit extends Model
 
         return $rows;
     }
+
+    /**
+     * Pilihan unit tujuan disposisi: unit pelaksana saja. Unit induk yang tidak
+     * punya akun petugas (mis. Setjen, Ditjen, Itjen) tidak ditawarkan, karena
+     * tiketnya mengalir ke atas dari unit di bawahnya. `grup` = unit induk teratas,
+     * untuk pengelompokan dan pencarian.
+     *
+     * @return list<array{id: int, name: string, depth: int, grup: string|null}>
+     */
+    public static function dispositionOptions(): array
+    {
+        $tree = self::activeTree();
+        $withChildren = self::query()->active()->whereNotNull('parent_id')->distinct()->pluck('parent_id')->all();
+        $withAccount = User::query()->where('is_active', true)->whereNotNull('unit_id')->distinct()->pluck('unit_id')->all();
+        $rows = [];
+        $top = null;
+        foreach ($tree as $row) {
+            if ($row['depth'] === 0) {
+                $top = $row['name'];
+            }
+            $isParent = in_array($row['id'], $withChildren, true);
+            if ($isParent && ! in_array($row['id'], $withAccount, true)) {
+                continue;
+            }
+            $rows[] = $row + ['grup' => $row['depth'] === 0 ? null : $top];
+        }
+
+        return $rows;
+    }
 }

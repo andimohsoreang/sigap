@@ -47,12 +47,13 @@ class DispositionController extends Controller
         $this->requireCoverage($request, $ticket);
 
         $data = $request->validate([
-            'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
+            'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true), Rule::in(array_column(Unit::dispositionOptions(), 'id'))],
             'catatan' => ['nullable', 'string', 'max:2000'],
             'tenggat' => ['nullable', 'date', 'after:now'],
         ], [
             'unit_id.required' => 'Pilih unit kerja.',
             'unit_id.exists' => 'Unit kerja tidak ditemukan atau sudah nonaktif.',
+            'unit_id.in' => 'Pilih unit pelaksana. Unit induk menerima tiket dari unit di bawahnya.',
             'tenggat.after' => 'Tenggat harus setelah saat ini.',
         ]);
 

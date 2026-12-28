@@ -1,6 +1,8 @@
 import { ThemeToggle } from '@/components/sigap/accessibility';
+import { AlertKrisis } from '@/components/sigap/alert-krisis';
 import NotificationBell from '@/components/sigap/notification-bell';
 import { ServingToggle } from '@/components/sigap/serah-terima';
+import { TawaranPemberitahuan } from '@/components/sigap/tawaran-pemberitahuan';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -600,6 +602,9 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                                 Akun Anda belum terhubung ke unit kerja, jadi belum ada tiket yang bisa ditampilkan. Hubungi Super Admin.
                             </div>
                         )}
+
+                        <AlertKrisis />
+                        <TawaranPemberitahuan />
 
                         {(flash?.success || flash?.error) && (
                             <div

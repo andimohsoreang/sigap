@@ -7,6 +7,7 @@ use App\Models\ChatConversation;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Modules\Access\Feature;
+use App\Modules\Access\FeatureAccess;
 use App\Modules\Access\Level;
 use App\Modules\ContactCenter\ChatService;
 use App\Modules\Referral\ReferralService;
@@ -35,14 +36,14 @@ class TicketConversationService
             return false;
         }
 
-        return $user->canFeature(Feature::PesanMasuk)
+        return ($user->canFeature(Feature::PesanMasuk) && FeatureAccess::ticketUnitIds($user) === null)
             || ($conversation->ticket !== null && $user->can('view', $conversation->ticket) && self::seesIdentity($user, $conversation->ticket));
     }
 
     /** Petugas boleh membalas dan menutup chat ini: Pesan Masuk Kelola, atau penangan tiketnya. */
     public static function mayHandle(User $user, ChatConversation $conversation): bool
     {
-        return $user->isAdmin() && ($user->canFeature(Feature::PesanMasuk, Level::Kelola)
+        return $user->isAdmin() && (($user->canFeature(Feature::PesanMasuk, Level::Kelola) && FeatureAccess::ticketUnitIds($user) === null)
             || ($conversation->ticket !== null && $user->can('update', $conversation->ticket)));
     }
 

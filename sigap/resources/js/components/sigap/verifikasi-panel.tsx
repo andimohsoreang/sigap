@@ -1,3 +1,4 @@
+import { PilihUnit, type PilihanUnit } from '@/components/sigap/pilih-unit';
 import { PROVINCE_OPTIONS } from '@/lib/provinces';
 import { cn } from '@/lib/utils';
 import { Link, useForm } from '@inertiajs/react';
@@ -15,11 +16,7 @@ export interface ReferralPortal {
     jenis: { nama: string; kolom: { label: string; wajib: boolean }[] }[];
 }
 
-export interface UnitOption {
-    id: number;
-    name: string;
-    depth: number;
-}
+export type UnitOption = PilihanUnit;
 
 export interface TicketOptions {
     kategori: { id: number; name: string }[];
@@ -356,20 +353,14 @@ export function VerificationPanel({
                         <label htmlFor="tiket-unit" className="mb-1 block text-xs font-semibold text-gray-700">
                             3. Disposisi ke unit kerja
                         </label>
-                        <select
+                        <PilihUnit
                             id="tiket-unit"
-                            value={form.data.unit_id}
-                            onChange={(e) => form.setData('unit_id', e.target.value)}
-                            className={selectClass}
-                        >
-                            <option value="">Nanti saja, saya pegang dulu</option>
-                            {units.map((u) => (
-                                <option key={u.id} value={u.id}>
-                                    {'\u00A0\u00A0'.repeat(u.depth)}
-                                    {u.name}
-                                </option>
-                            ))}
-                        </select>
+                            units={units}
+                            value={String(form.data.unit_id)}
+                            onChange={(v) => form.setData('unit_id', v)}
+                            kosongLabel="Nanti saja, saya pegang dulu"
+                            invalid={Boolean(form.errors.unit_id)}
+                        />
                         {form.errors.unit_id && <p className="mt-1 text-xs font-semibold text-rose-600">{form.errors.unit_id}</p>}
                     </div>
                     {form.data.unit_id !== '' && (

@@ -135,6 +135,7 @@ Route::post('/tur/{kode}', [TurController::class, 'simpan'])
 // Live chat publik & warga (PRD D5 — Reverb, fallback polling).
 // Tamu wajib mengisi nama dulu (POST /chat/mulai); warga login memakai akunnya.
 Route::get('/chat/pesan', [ChatController::class, 'index'])->middleware('throttle:chat-baca')->name('chat.index');
+Route::get('/chat/belum-dibaca', [ChatController::class, 'unread'])->middleware('throttle:chat-baca')->name('chat.unread');
 Route::post('/chat/mulai', [ChatController::class, 'start'])->middleware('throttle:chat-mulai')->name('chat.start');
 Route::post('/chat/pesan', [ChatController::class, 'store'])->middleware('throttle:chat')->name('chat.store');
 // Contact center (asisten AI): minta petugas, tinggalkan kontak, nilai jawaban.
@@ -193,6 +194,7 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::get('/medsos/{report}/tangkapan', [SocialReportController::class, 'screenshot'])->name('admin.medsos.tangkapan');
 
     Route::get('/chat', [AdminController::class, 'chat'])->name('admin.chat');
+    Route::post('/chat/{conversation}/krisis', [ContactCenterController::class, 'crisis'])->name('admin.chat.krisis');
     Route::post('/chat/{conversation}/balas', [AdminController::class, 'sendChat'])->name('admin.chat.reply');
     Route::post('/chat/{conversation}/baca', [AdminController::class, 'readChat'])->name('admin.chat.read');
     Route::get('/chat/belum-dibaca', [AdminController::class, 'chatUnread'])->name('admin.chat.unread');
@@ -337,9 +339,10 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     });
 });
 
-// Portal Warga — khusus peran warga dengan surel terverifikasi.
+// Portal Warga. Beranda portal langsung terbuka setelah daftar (surel belum
+// terverifikasi melihat ajakan verifikasi); aksi lain wajib surel terverifikasi.
+Route::middleware(['auth', 'role:warga'])->get('/portal-warga', [WargaPortalController::class, 'index'])->name('warga.portal');
 Route::middleware(['auth', 'role:warga', 'portal.verified'])->prefix('portal-warga')->group(function () {
-    Route::get('/', [WargaPortalController::class, 'index'])->name('warga.portal');
     Route::patch('/profil', [WargaPortalController::class, 'updateProfile'])->name('warga.profil.update');
     Route::post('/tiket/sambungkan', [WargaPortalController::class, 'linkTickets'])->name('warga.tiket.sambungkan');
     Route::get('/tiket/{ticket:ticket_no}/lampiran', [WargaPortalController::class, 'attachment'])->name('warga.tiket.lampiran');

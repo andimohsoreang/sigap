@@ -40,6 +40,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { openAccessibilityMenu } from '@/components/sigap/accessibility';
+import { GambarPratinjau } from '@/components/sigap/gambar-pratinjau';
 import { external, waLink, type KanalPublik } from '@/components/sigap/kanal-resmi';
 import {
     AiExtras,
@@ -1762,11 +1763,7 @@ function MessageRow({
 
 function AttachmentView({ a, mine = false }: { a: ChatAttachment; mine?: boolean }) {
     if (a.gambar) {
-        return (
-            <a href={a.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl" title={`Buka ${a.nama}`}>
-                <img src={a.url} alt={`Lampiran: ${a.nama}`} loading="lazy" className="max-h-60 w-full max-w-[280px] object-cover" />
-            </a>
-        );
+        return <GambarPratinjau src={a.url} nama={a.nama} className="rounded-xl" imgClassName="max-h-60 w-full max-w-[280px] object-cover" />;
     }
     return (
         <a
