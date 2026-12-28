@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { AtSign, Building2, Link2, Megaphone, Plus, Save, Trash2 } from 'lucide-react';
+import { AtSign, Building2, ChevronDown, Link2, Megaphone, Plus, Save, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode } from 'react';
 
 import { PLATFORMS, type KanalPublik, type KanalTautan, type SosmedPlatform } from '@/components/sigap/kanal-resmi';
@@ -27,7 +27,7 @@ const LINKS: { key: 'lapor' | 'kpk' | 'internal'; hint: string }[] = [
 ];
 
 const selectClass =
-    'focus:border-primary h-9 w-full rounded-md border border-gray-300 bg-[var(--acd-surface,#fff)] px-2 text-sm outline-none disabled:opacity-60';
+    'focus-visible:border-ring focus-visible:ring-ring/50 border-input h-9 w-full appearance-none rounded-md border bg-[var(--acd-surface,#fff)] pr-8 pl-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:opacity-60';
 
 export default function KanalPublikForm({ initial, canEdit }: { initial: KanalPublik; canEdit: boolean }) {
     const form = useForm<Form>(initial);
@@ -91,7 +91,7 @@ export default function KanalPublikForm({ initial, canEdit }: { initial: KanalPu
                             <div className="space-y-2">
                                 <Label className="text-xs font-bold text-gray-600">Akun media sosial</Label>
                                 <div className="overflow-hidden rounded-lg border border-gray-200">
-                                    <div className="hidden grid-cols-[150px_220px_1fr_40px] gap-3 border-b border-gray-200 bg-gray-50 px-3 py-2 text-[11px] font-bold tracking-wide text-gray-500 uppercase lg:grid">
+                                    <div className="hidden grid-cols-[132px_minmax(0,2fr)_minmax(0,3fr)_36px] gap-3 border-b border-gray-200 bg-gray-50 px-3 py-2 text-[11px] font-bold tracking-wide text-gray-500 uppercase lg:grid">
                                         <span>Platform</span>
                                         <span>Nama akun</span>
                                         <span>URL</span>
@@ -103,19 +103,25 @@ export default function KanalPublikForm({ initial, canEdit }: { initial: KanalPu
                                             err(`sosmed.akun.${i}.nama`) ?? err(`sosmed.akun.${i}.url`) ?? err(`sosmed.akun.${i}.platform`);
                                         return (
                                             <div key={i} className="border-b border-gray-100 px-3 py-2.5 last:border-b-0">
-                                                <div className="grid grid-cols-[1fr_40px] items-center gap-2 sm:grid-cols-[140px_1fr_40px] lg:grid-cols-[150px_220px_1fr_40px] lg:gap-3">
-                                                    <select
-                                                        aria-label="Platform"
-                                                        value={a.platform}
-                                                        onChange={(e) => setAkun(i, { platform: e.target.value as SosmedPlatform })}
-                                                        className={cn(selectClass, 'col-start-1 row-start-1')}
-                                                    >
-                                                        {Object.entries(PLATFORMS).map(([value, p]) => (
-                                                            <option key={value} value={value}>
-                                                                {p.label}
-                                                            </option>
-                                                        ))}
-                                                    </select>
+                                                <div className="grid grid-cols-[1fr_40px] items-center gap-2 sm:grid-cols-[132px_minmax(0,1fr)_36px] lg:grid-cols-[132px_minmax(0,2fr)_minmax(0,3fr)_36px] lg:gap-3">
+                                                    <div className="relative col-start-1 row-start-1">
+                                                        <select
+                                                            aria-label="Platform"
+                                                            value={a.platform}
+                                                            onChange={(e) => setAkun(i, { platform: e.target.value as SosmedPlatform })}
+                                                            className={selectClass}
+                                                        >
+                                                            {Object.entries(PLATFORMS).map(([value, p]) => (
+                                                                <option key={value} value={value}>
+                                                                    {p.label}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                        <ChevronDown
+                                                            aria-hidden
+                                                            className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-gray-500"
+                                                        />
+                                                    </div>
                                                     <Input
                                                         aria-label="Nama akun"
                                                         value={a.nama}
@@ -126,6 +132,7 @@ export default function KanalPublikForm({ initial, canEdit }: { initial: KanalPu
                                                     <Input
                                                         aria-label="URL akun"
                                                         value={a.url}
+                                                        title={a.url || undefined}
                                                         onChange={(e) => setAkun(i, { url: e.target.value })}
                                                         placeholder="https://"
                                                         className="col-span-2 col-start-1 row-start-3 sm:row-start-2 lg:col-span-1 lg:col-start-3 lg:row-start-1"
@@ -133,7 +140,7 @@ export default function KanalPublikForm({ initial, canEdit }: { initial: KanalPu
                                                     <button
                                                         type="button"
                                                         onClick={() => set('sosmed', { akun: data.sosmed.akun.filter((_, j) => j !== i) })}
-                                                        className="col-start-2 row-start-1 flex h-9 w-9 items-center justify-center rounded-md text-red-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-40 sm:col-start-3 lg:col-start-4 lg:col-start-auto lg:row-start-auto"
+                                                        className="col-start-2 row-start-1 flex h-9 w-9 items-center justify-center rounded-md text-red-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-40 sm:col-start-3 lg:col-start-4"
                                                         title="Hapus akun"
                                                     >
                                                         <Trash2 className="h-4 w-4" />
