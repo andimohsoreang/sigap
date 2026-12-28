@@ -1,7 +1,7 @@
 import { Building2, ChevronDown, ChevronRight, Clock, Globe, Mail, MapPin, MessageCircle, Navigation, Phone, type LucideIcon } from 'lucide-react';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 
-import { PLATFORMS, waLink, type SosmedPlatform } from '@/components/sigap/kanal-resmi';
+import { PLATFORMS, samarkanNomor, waLink, type SosmedPlatform } from '@/components/sigap/kanal-resmi';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useLang } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -40,10 +40,13 @@ const judul = (k: Kantor) => (k.kode === 'pusat' ? k.nama : k.singkat);
 /** https://www.transmigrasi.go.id/bppmtdenpasar/ → transmigrasi.go.id/bppmtdenpasar */
 const tampilUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 
+/** Nomor WhatsApp Kantor Pusat sama dengan Hotline yang belum pasti: disamarkan dan tidak ditautkan. */
+const waBelumPasti = (k: Kantor) => k.kode === 'pusat';
+
 /** Ringkasan satu baris untuk akordeon tertutup. */
 function ringkasan(k: Kantor, t: (id: string) => string): string {
     const kontak = k.telepon && k.telepon === k.whatsapp ? `${k.telepon} (${t('Telepon & WA')})` : k.telepon;
-    return [k.lokasi, kontak, k.whatsapp && k.telepon !== k.whatsapp ? t('WhatsApp tersedia') : null].filter(Boolean).join(' · ');
+    return [k.lokasi, kontak, k.whatsapp && !waBelumPasti(k) && k.telepon !== k.whatsapp ? t('WhatsApp tersedia') : null].filter(Boolean).join(' · ');
 }
 
 export function KantorEyebrow({ kantor, small = false }: { kantor: Kantor; small?: boolean }) {
@@ -141,14 +144,21 @@ export function KantorDetail({ kantor }: { kantor: Kantor }) {
                 )}
                 {kantor.whatsapp && (
                     <Row icon={MessageCircle} label={t('WhatsApp')}>
-                        <a
-                            href={waLink(kantor.whatsapp)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:text-[var(--tcd-link,var(--t-navy))] hover:underline"
-                        >
-                            {kantor.whatsapp}
-                        </a>
+                        {waBelumPasti(kantor) ? (
+                            <span>
+                                {samarkanNomor(kantor.whatsapp)}{' '}
+                                <span className="text-[13px] text-[var(--tcd-bronze,#8b682b)]">({t('Masih dalam tahap pengembangan')})</span>
+                            </span>
+                        ) : (
+                            <a
+                                href={waLink(kantor.whatsapp)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="hover:text-[var(--tcd-link,var(--t-navy))] hover:underline"
+                            >
+                                {kantor.whatsapp}
+                            </a>
+                        )}
                     </Row>
                 )}
                 {kantor.email && (
@@ -215,7 +225,7 @@ export function KantorDetail({ kantor }: { kantor: Kantor }) {
                 >
                     <Navigation className="h-4 w-4" aria-hidden="true" /> {t('Buka di Google Maps')}
                 </a>
-                {kantor.whatsapp && (
+                {kantor.whatsapp && !waBelumPasti(kantor) && (
                     <a
                         href={waLink(kantor.whatsapp)}
                         target="_blank"

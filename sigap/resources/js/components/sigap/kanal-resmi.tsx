@@ -77,6 +77,12 @@ export const PLATFORMS: Record<SosmedPlatform, { label: string; icon: LucideIcon
 };
 
 /** 0812-9001-9358 → https://wa.me/6281290019358 */
+/** 0812-9001-9358 → 0812-••••-••••: untuk nomor yang belum pasti, hanya awalannya yang tampil. */
+export function samarkanNomor(phone: string): string {
+    let digit = 0;
+    return phone.replace(/\d/g, (d) => (++digit <= 4 ? d : '•'));
+}
+
 export function waLink(phone: string): string {
     const digits = phone.replace(/\D/g, '');
     return `https://wa.me/${digits.startsWith('0') ? `62${digits.slice(1)}` : digits}`;
@@ -247,7 +253,7 @@ export function SosmedList({ sosmed, className = 'space-y-2' }: { sosmed: KanalP
                 <ContactRow
                     href={waLink(sosmed.whatsapp)}
                     icon={MessageCircle}
-                    title={sosmed.whatsapp}
+                    title={samarkanNomor(sosmed.whatsapp)}
                     hint={t('Hotline WhatsApp')}
                     note={t('Masih dalam tahap pengembangan')}
                     disabled
