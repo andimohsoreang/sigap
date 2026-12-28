@@ -49,13 +49,14 @@ class WbsService
      * @param  list<UploadedFile>  $files
      * @return array{0: WbsReport, 1: string} laporan dan kode akses asli
      */
-    public function create(array $data, array $files = [], string $sumber = Wbs::SUMBER_WEB, ?User $pencatat = null): array
+    public function create(array $data, array $files = [], string $sumber = Wbs::SUMBER_WEB, ?User $pencatat = null, ?User $pelapor = null): array
     {
         $anonim = (bool) ($data['anonim'] ?? false);
         $kode = self::kodeBaru();
 
         $attributes = [
             'kode_hash' => Hash::make($kode),
+            'user_id' => $pelapor?->id,
             'jenis_pelanggaran' => $data['jenis_pelanggaran'],
             'judul' => $data['judul'],
             'uraian' => $data['uraian'],

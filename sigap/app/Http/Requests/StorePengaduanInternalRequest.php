@@ -16,6 +16,52 @@ class StorePengaduanInternalRequest extends FormRequest
     public const CATEGORIES = ['Internet / Jaringan', 'Listrik', 'Perangkat / Hardware', 'Aplikasi / Software', 'Fasilitas Kantor', 'Lainnya'];
 
     /**
+     * Unit tujuan pengaduan internal per eselon I: kode unit => nama tampil.
+     * Tiket langsung didisposisikan ke unit yang dipilih pegawai.
+     */
+    public const TUJUAN = [
+        'Sekretariat Jenderal' => [
+            'SETJEN-UMUM' => 'Biro Umum dan Layanan Pengadaan',
+            'PUS-DATIN' => 'Pusat Data dan Informasi (Pusdatin)',
+        ],
+        'Ditjen PPKTrans' => ['PPKT-SET' => 'Sekretariat Ditjen PPKTrans'],
+        'Ditjen PEPMT' => ['PEPMT-SET' => 'Sekretariat Ditjen PEPMT'],
+        'Inspektorat Jenderal' => ['ITJEN-SET' => 'Sekretariat Inspektorat Jenderal'],
+    ];
+
+    /**
+     * Pilihan unit tujuan yang aktif, dikelompokkan per eselon I.
+     *
+     * @return list<array{grup: string, opsi: list<array{id: int, nama: string}>}>
+     */
+    public static function tujuan(): array
+    {
+        $codes = array_merge(...array_map('array_keys', array_values(self::TUJUAN)));
+        $ids = Unit::query()->where('is_active', true)->whereIn('code', $codes)->pluck('id', 'code');
+
+        $groups = [];
+        foreach (self::TUJUAN as $grup => $units) {
+            $opsi = [];
+            foreach ($units as $code => $nama) {
+                if (isset($ids[$code])) {
+                    $opsi[] = ['id' => (int) $ids[$code], 'nama' => $nama];
+                }
+            }
+            if ($opsi !== []) {
+                $groups[] = ['grup' => $grup, 'opsi' => $opsi];
+            }
+        }
+
+        return $groups;
+    }
+
+    /** @return list<int> */
+    public static function tujuanIds(): array
+    {
+        return array_merge([], ...array_map(fn (array $g) => array_column($g['opsi'], 'id'), self::tujuan()));
+    }
+
+    /**
      * Pilihan unit/bagian: master Unit Kerja aktif (urutan pohon) + "Lainnya".
      *
      * @return list<string>
@@ -40,6 +86,7 @@ class StorePengaduanInternalRequest extends FormRequest
     {
         return [
             ...self::fieldRules(),
+            ...$this->tujuanRules(),
             ...$this->recaptchaRules(),
         ];
     }
@@ -65,10 +112,30 @@ class StorePengaduanInternalRequest extends FormRequest
         ];
     }
 
+    /**
+     * Unit tujuan wajib di formulir web selama master unit tujuan tersedia.
+     * API v1 belum mengenal unit tujuan: tiketnya tetap lewat petugas layanan.
+     *
+     * @return array<string, mixed>
+     */
+    private function tujuanRules(): array
+    {
+        if ($this->is('api/*')) {
+            return [];
+        }
+        $ids = self::tujuanIds();
+
+        return ['tujuan' => $ids === [] ? ['nullable'] : ['required', 'integer', Rule::in($ids)]];
+    }
+
     /** @return array<string, string> */
     public function messages(): array
     {
-        return self::fieldMessages();
+        return self::fieldMessages() + [
+            'tujuan.required' => 'Pilih unit tujuan pengaduan.',
+            'tujuan.integer' => 'Pilih unit tujuan dari daftar.',
+            'tujuan.in' => 'Pilih unit tujuan dari daftar.',
+        ];
     }
 
     /** @return array<string, string> */

@@ -43,6 +43,8 @@ class WbsPublikTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Mail::fake();
+        // Laporan WBS web wajib dikirim dari akun warga.
+        $this->actingAs(User::factory()->warga()->create(['name' => 'Pelapor Uji']));
     }
 
     /** @param  array<string, mixed>  $extra */
@@ -159,13 +161,16 @@ class WbsPublikTest extends TestCase
         Mail::assertNothingOutgoing();
     }
 
-    public function test_public_submission_leaves_no_trace_of_who_sent_it(): void
+    public function test_submission_links_only_the_account_and_leaves_no_trace_in_logs(): void
     {
         $warga = User::factory()->warga()->create(['name' => 'Warga Masuk']);
 
         $this->actingAs($warga)->post('/wbs', $this->isian(['anonim' => '1', 'pelapor_nama' => null]))->assertRedirect('/wbs/terkirim');
 
         $report = WbsReport::query()->sole();
+        // Tautan akun hanya untuk Portal Saya; tidak ikut terserialisasi.
+        $this->assertSame($warga->id, $report->user_id);
+        $this->assertArrayNotHasKey('user_id', $report->toArray());
         $log = ActivityLog::query()->where('action', 'wbs.created')->sole();
         $this->assertNull($log->user_id);
         $this->assertNull($log->username);
@@ -174,6 +179,63 @@ class WbsPublikTest extends TestCase
         $this->assertSame("Laporan WBS {$report->nomor} diterima lewat formulir web.", $log->description);
         $this->assertNull($report->dicatat_oleh);
         $this->assertSame(0, Ticket::query()->where('reporter_id', $warga->id)->count());
+    }
+
+    public function test_guest_must_register_or_sign_in_before_reporting(): void
+    {
+        auth()->guard('web')->logout();
+
+        $this->get('/wbs')
+            ->assertInertia(fn (Assert $page) => $page->component('public/wbs-form')->where('perlu_akun', 'tamu'))
+            ->assertSessionHas('url.intended', route('wbs.form'));
+
+        $this->post('/wbs', $this->isian())->assertRedirect('/masuk');
+        $this->assertSame(0, WbsReport::query()->count());
+
+        // Petugas tidak memakai formulir warga; ia diarahkan ke panel admin.
+        $petugas = User::factory()->admin(UserRole::SuperAdmin)->create();
+        $this->actingAs($petugas)->get('/wbs')->assertInertia(fn (Assert $page) => $page->where('perlu_akun', 'petugas'));
+        $this->actingAs($petugas)->post('/wbs', $this->isian())->assertRedirect();
+        $this->assertSame(0, WbsReport::query()->count());
+    }
+
+    public function test_signed_in_citizen_gets_identity_prefilled_and_opens_own_reports_without_code(): void
+    {
+        $warga = User::factory()->warga()->create(['name' => 'Siti Pemilik', 'phone' => '081234567890']);
+        $lain = User::factory()->warga()->create();
+
+        $this->actingAs($warga)->get('/wbs')->assertInertia(fn (Assert $page) => $page
+            ->missing('perlu_akun')
+            ->where('akun.nama', 'Siti Pemilik')
+            ->where('akun.telepon', '081234567890'));
+
+        $this->actingAs($warga)->post('/wbs', $this->isian())->assertRedirect('/wbs/terkirim');
+        $report = WbsReport::query()->sole();
+
+        // Portal Saya dan halaman Pantau mendaftar laporan milik akun.
+        $this->actingAs($warga)->get('/portal-warga')->assertInertia(fn (Assert $page) => $page->where('wbs.0.nomor', $report->nomor));
+        $this->actingAs($warga)->get('/wbs/pantau')->assertInertia(fn (Assert $page) => $page
+            ->where('laporan', null)
+            ->where('laporan_akun.0.nomor', $report->nomor));
+
+        // Akun lain tidak bisa membukanya tanpa kode, dan tidak melihatnya di daftar.
+        $this->actingAs($lain)->get('/wbs/pantau')->assertInertia(fn (Assert $page) => $page->where('laporan_akun', []));
+        $this->actingAs($lain)->post('/wbs/pantau/akun', ['nomor' => $report->nomor])->assertRedirect('/wbs/pantau');
+        $this->actingAs($lain)->get('/wbs/pantau')->assertInertia(fn (Assert $page) => $page->where('laporan', null));
+
+        // Pemilik membuka langsung tanpa kode akses.
+        $this->actingAs($warga)->post('/wbs/pantau/akun', ['nomor' => strtolower($report->nomor)])->assertRedirect('/wbs/pantau');
+        $this->actingAs($warga)->get('/wbs/pantau')->assertInertia(fn (Assert $page) => $page->where('laporan.nomor', $report->nomor));
+    }
+
+    public function test_phone_number_must_look_like_an_indonesian_number(): void
+    {
+        foreach (['081234567890123456789', '0812345', '12345678901', '+1 555 123 4567'] as $salah) {
+            $this->post('/wbs', $this->isian(['pelapor_telepon' => $salah]))->assertSessionHasErrors('pelapor_telepon');
+        }
+        foreach (['0812-3456-7890', '+62 812 3456 7890', '6281234567890', '0215551234'] as $benar) {
+            $this->post('/wbs', $this->isian(['pelapor_telepon' => $benar]))->assertSessionDoesntHaveErrors('pelapor_telepon');
+        }
     }
 
     public function test_anonymous_report_drops_identity_but_keeps_contact_email(): void

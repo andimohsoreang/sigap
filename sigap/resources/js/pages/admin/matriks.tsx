@@ -803,7 +803,8 @@ function FlowCard({
               ? 'Belum ada tiket tercatat'
               : `Belum ada tiket pada ${periode.label}`;
 
-    const chevron = <ChevronRight className="hidden h-5 w-5 shrink-0 self-center text-[var(--adm-border-strong)] lg:block" aria-hidden="true" />;
+    // Panah antartahap hanya di layar lebar, saat semua tahap muat dalam satu baris.
+    const chevron = <ChevronRight className="hidden h-5 w-5 shrink-0 self-center text-[var(--adm-border-strong)] 2xl:block" aria-hidden="true" />;
 
     return (
         <Card className="p-5 md:p-6">
@@ -813,13 +814,18 @@ function FlowCard({
                 </span>
             </CardHeading>
 
-            <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-stretch">
+            {/* Ponsel: bertumpuk. Tablet-laptop: pintu masuk dan hasil akhir selebar kartu,
+                empat tahap berjajar di tengah. Layar lebar: satu baris dengan panah. */}
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 2xl:flex 2xl:flex-row 2xl:items-stretch">
                 {/* Pintu masuk */}
-                <div data-tour="matriks.pintu-masuk" className="rounded-xl bg-[var(--adm-primary-soft)] p-4 lg:w-[236px] lg:shrink-0">
+                <div
+                    data-tour="matriks.pintu-masuk"
+                    className="rounded-xl bg-[var(--adm-primary-soft)] p-4 sm:col-span-2 md:col-span-4 2xl:w-[220px] 2xl:shrink-0"
+                >
                     <p className="flex items-center gap-2 text-sm font-semibold text-[var(--acd-link,var(--adm-primary))]">
                         <Inbox className="h-4 w-4" aria-hidden="true" /> Pintu masuk
                     </p>
-                    <ul className="mt-3 space-y-2.5">
+                    <ul className="mt-3 grid gap-2.5 md:grid-cols-3 md:gap-x-8 2xl:grid-cols-1">
                         {pintu.map((p) => {
                             const Icon = PINTU_ICON[p.key] ?? Globe;
                             return (
@@ -846,14 +852,14 @@ function FlowCard({
                                 href={stageUrl(stage.key)}
                                 data-tour={stage.key === 'baru' ? 'matriks.tahap' : undefined}
                                 className={cn(
-                                    'group flex flex-col rounded-xl border-[1.5px] bg-[var(--acd-surface,#fff)] p-4 transition-shadow hover:shadow-md lg:min-w-0 lg:flex-1',
+                                    'group flex min-w-0 flex-col rounded-xl border-[1.5px] bg-[var(--acd-surface,#fff)] p-4 transition-shadow hover:shadow-md 2xl:flex-1',
                                     active && 'ring-2 ring-offset-2',
                                 )}
                                 style={{ borderColor: TONE[stage.key], '--tw-ring-color': TONE[stage.key] } as CSSProperties}
                             >
-                                <span className="flex items-center gap-2 text-sm font-semibold text-[var(--adm-text)]">
+                                <span className="flex min-w-0 items-center gap-2 text-sm leading-tight font-semibold text-[var(--adm-text)]">
                                     <span
-                                        className="flex h-6 w-6 items-center justify-center rounded-md"
+                                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
                                         style={{
                                             backgroundColor: `color-mix(in srgb, ${TONE[stage.key]} 12%, var(--acd-surface, white))`,
                                             color: TONE[stage.key],
@@ -861,7 +867,7 @@ function FlowCard({
                                     >
                                         <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                                     </span>
-                                    {STATUS_LABEL[stage.key]}
+                                    <span className="min-w-0 break-words">{STATUS_LABEL[stage.key]}</span>
                                 </span>
                                 <span className="mt-2 font-[family-name:var(--font-heading)] text-[32px] leading-none font-bold text-[var(--adm-text)] tabular-nums">
                                     {nf(data.jumlah)}
@@ -879,7 +885,7 @@ function FlowCard({
                 })}
 
                 {chevron}
-                <div className="flex flex-col justify-center gap-3 sm:flex-row lg:w-[216px] lg:shrink-0 lg:flex-col">
+                <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2 md:col-span-4 2xl:flex 2xl:w-[220px] 2xl:shrink-0 2xl:flex-col 2xl:justify-center">
                     <TerminalStage
                         href={stageUrl('selesai')}
                         active={activeStatus === 'selesai'}
@@ -947,7 +953,7 @@ function TerminalStage({
         <Link
             href={href}
             className={cn(
-                'flex flex-1 items-center gap-3 rounded-xl px-4 py-3 transition-shadow hover:shadow-md lg:flex-none',
+                'flex flex-1 items-center gap-3 rounded-xl px-4 py-3 transition-shadow hover:shadow-md 2xl:flex-none',
                 active && 'ring-2 ring-offset-2',
             )}
             style={{ backgroundColor: `color-mix(in srgb, ${tone} 10%, var(--acd-surface, white))`, '--tw-ring-color': tone } as CSSProperties}
@@ -1490,7 +1496,7 @@ function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; t
         <Card data-tour="matriks.ikm" className="p-5 md:p-6">
             <CardHeading eyebrow="Survei kepuasan masyarakat" title="Indeks Kepuasan Masyarakat (IKM)" />
             <p className="mt-1 text-[13px] text-[var(--adm-text-3)]">9 unsur SKM sesuai Permenpan RB No. 14 Tahun 2017, skala 1 sampai 4.</p>
-            <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+            <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:gap-8">
                 <div className="flex flex-col gap-4">
                     <GaugeChart
                         value={survei.indeks}
@@ -1505,39 +1511,75 @@ function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; t
                         warn={76.61}
                     />
                     {tahunan.tahun.length > 0 && (
-                        <dl data-tour="matriks.ikm-tahunan" className="space-y-1.5 border-t border-[var(--adm-border)] pt-3 text-[13px]">
+                        <dl data-tour="matriks.ikm-tahunan" className="space-y-2 border-t border-[var(--adm-border)] pt-3 text-[13px]">
                             {unitScoped && (
                                 <div className="flex items-center gap-2 text-xs text-[var(--adm-text-3)]">
                                     <NasionalTag /> IKM per tahun seluruh Contact Center
                                 </div>
                             )}
                             {tahunan.tahun.map((y) => (
-                                <div key={y.tahun} className="flex items-center justify-between gap-3">
+                                <div key={y.tahun} className="flex items-baseline justify-between gap-3">
                                     <dt className="text-[var(--adm-text-2)]">IKM tahun {y.tahun}</dt>
-                                    <dd className="font-semibold text-[var(--adm-text)] tabular-nums">
-                                        {y.indeks === null ? '—' : `${dec(y.indeks)}${y.mutu ? ` · ${y.mutu.huruf}` : ''}`}
-                                        <span className="ml-1 font-normal text-[var(--adm-text-3)]">({nf(y.responden)})</span>
+                                    <dd className="text-right tabular-nums">
+                                        {y.indeks === null ? (
+                                            <span className="text-[var(--adm-text-3)]">Belum ada survei</span>
+                                        ) : (
+                                            <>
+                                                <span className="font-semibold text-[var(--adm-text)]">
+                                                    {dec(y.indeks)}
+                                                    {y.mutu ? ` · ${y.mutu.huruf}` : ''}
+                                                </span>
+                                                <span className="ml-1.5 text-xs text-[var(--adm-text-3)]">{nf(y.responden)} responden</span>
+                                            </>
+                                        )}
                                     </dd>
                                 </div>
                             ))}
                         </dl>
                     )}
-                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-[var(--adm-border)] pt-3 text-xs text-[var(--adm-text-3)]">
-                        {MUTU.map((m) => (
-                            <div key={m.huruf} className="flex gap-1.5">
-                                <dt className="font-bold text-[var(--adm-text)]">{m.huruf}</dt>
-                                <dd className="whitespace-nowrap tabular-nums">{m.rentang}</dd>
-                            </div>
-                        ))}
-                    </dl>
+                    <div className="border-t border-[var(--adm-border)] pt-3">
+                        <p className="text-[11px] font-semibold tracking-[0.08em] text-[var(--adm-text-3)] uppercase">Mutu pelayanan</p>
+                        <dl className="mt-2 grid grid-cols-2 gap-1.5 text-xs">
+                            {MUTU.map((m) => {
+                                const on = survei.mutu?.huruf === m.huruf;
+                                return (
+                                    <div
+                                        key={m.huruf}
+                                        className={cn(
+                                            'flex items-center gap-2 rounded-md px-2 py-1.5',
+                                            on ? 'bg-[var(--adm-primary-soft)] ring-1 ring-[var(--adm-primary)]/30' : 'bg-[var(--adm-surface-2)]',
+                                        )}
+                                    >
+                                        <dt className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[var(--acd-surface,#fff)] text-[11px] font-bold text-[var(--adm-text)] ring-1 ring-[var(--adm-border)]">
+                                            {m.huruf}
+                                        </dt>
+                                        <dd className="min-w-0 leading-tight">
+                                            <span className="block font-medium text-[var(--adm-text)]">{m.label}</span>
+                                            <span className="block text-[var(--adm-text-3)] tabular-nums">{m.rentang}</span>
+                                        </dd>
+                                    </div>
+                                );
+                            })}
+                        </dl>
+                    </div>
                 </div>
-                <div data-tour="matriks.ikm-unsur">
-                    <p className="text-[13px] font-semibold text-[var(--adm-text)]">Nilai per unsur · {periode}</p>
-                    {survei.responden === 0 ? (
-                        <p className="mt-3 text-sm text-[var(--adm-text-3)]">Belum ada survei pada periode ini.</p>
-                    ) : (
-                        <ul className="mt-3 space-y-2.5" aria-label="Rata-rata per unsur SKM, skala 1 sampai 4">
-                            {survei.aspek.map((a) => (
+                <div data-tour="matriks.ikm-unsur" className="min-w-0">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <p className="text-[13px] font-semibold text-[var(--adm-text)]">Nilai per unsur · {periode}</p>
+                        <p className="text-xs text-[var(--adm-text-3)]">Rata-rata skala 1 sampai 4 · merah bila di bawah 2,6</p>
+                    </div>
+                    {survei.responden === 0 && (
+                        <p className="mt-3 rounded-lg bg-[var(--adm-surface-2)] px-3 py-2.5 text-[13px] text-[var(--adm-text-2)]">
+                            Belum ada survei pada periode ini. Warga mengisi survei setelah tiketnya selesai, lalu nilainya muncul di sini.
+                        </p>
+                    )}
+                    <ol
+                        className={cn('mt-3 grid gap-x-8 gap-y-3 xl:grid-cols-2', survei.responden === 0 && 'opacity-60')}
+                        aria-label="Rata-rata per unsur SKM, skala 1 sampai 4"
+                    >
+                        {survei.aspek.map((a) => {
+                            const low = a.rata !== null && a.rata < 2.6;
+                            return (
                                 <li key={a.kode} className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.75rem] items-center gap-3 text-[13px]">
                                     <span className="font-semibold text-[var(--adm-text-3)] tabular-nums">{a.kode}</span>
                                     <span className="min-w-0">
@@ -1552,7 +1594,7 @@ function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; t
                                                 className="block h-full rounded-full"
                                                 style={{
                                                     width: `${a.rata === null ? 0 : (a.rata / 4) * 100}%`,
-                                                    backgroundColor: a.rata !== null && a.rata < 2.6 ? 'var(--adm-danger)' : 'var(--adm-info)',
+                                                    backgroundColor: low ? 'var(--adm-danger)' : 'var(--adm-info)',
                                                 }}
                                             />
                                         </span>
@@ -1560,15 +1602,19 @@ function KepuasanCard({ survei, tahunan, periode }: { survei: Rekap['survei']; t
                                     <span
                                         className={cn(
                                             'text-right font-semibold tabular-nums',
-                                            a.rata !== null && a.rata < 2.6 ? 'text-[var(--adm-danger)]' : 'text-[var(--adm-text)]',
+                                            low
+                                                ? 'text-[var(--adm-danger)]'
+                                                : a.rata === null
+                                                  ? 'text-[var(--adm-text-3)]'
+                                                  : 'text-[var(--adm-text)]',
                                         )}
                                     >
                                         {a.rata === null ? '—' : dec(a.rata)}
                                     </span>
                                 </li>
-                            ))}
-                        </ul>
-                    )}
+                            );
+                        })}
+                    </ol>
                     {(survei.chat.responden > 0 || survei.lama > 0) && (
                         <div className="mt-4 space-y-1 border-t border-[var(--adm-border)] pt-3 text-[13px]">
                             {survei.chat.responden > 0 && (

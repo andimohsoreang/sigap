@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDateTime } from '@/lib/admin-format';
 import { cn } from '@/lib/utils';
+import { WHATSAPP_MANUAL_AKTIF, WHATSAPP_NONAKTIF_TEKS } from '@/lib/whatsapp-manual';
 import { router, useForm } from '@inertiajs/react';
 import { AlertTriangle, Check, Copy, ExternalLink, FileUp, Link2, LoaderCircle, MessageCircle, Paperclip, ShieldCheck, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -97,6 +98,14 @@ export function OpenWhatsAppButton({
     children?: ReactNode;
     size?: 'sm' | 'default';
 }) {
+    if (!WHATSAPP_MANUAL_AKTIF) {
+        return (
+            <Button type="button" size={size} variant="outline" disabled title={WHATSAPP_NONAKTIF_TEKS}>
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                {children}
+            </Button>
+        );
+    }
     return (
         <Button asChild size={size} className="bg-[#1f8f4e] text-white hover:bg-[#187a42]">
             <a href={href} target="_blank" rel="noopener noreferrer">
@@ -281,6 +290,8 @@ export function TicketWhatsAppCard({ data, canHandle }: { data: TicketWhatsApp; 
                             variant="outline"
                             className="w-full"
                             onClick={() => setImportOpen(true)}
+                            disabled={!WHATSAPP_MANUAL_AKTIF}
+                            title={WHATSAPP_MANUAL_AKTIF ? undefined : WHATSAPP_NONAKTIF_TEKS}
                             data-tour="tiketdetail.impor-wa"
                         >
                             <Upload className="h-4 w-4" aria-hidden="true" /> Impor chat terbaru
@@ -717,13 +728,27 @@ export function ConversationWhatsAppPanel({
             <div className="flex flex-wrap gap-2">
                 <OpenWhatsAppButton href={data.buka_chat} />
                 {canHandle && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => setImportOpen(true)} data-tour="pesan.impor-wa">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setImportOpen(true)}
+                        disabled={!WHATSAPP_MANUAL_AKTIF}
+                        title={WHATSAPP_MANUAL_AKTIF ? undefined : WHATSAPP_NONAKTIF_TEKS}
+                        data-tour="pesan.impor-wa"
+                    >
                         <Upload className="h-4 w-4" aria-hidden="true" /> Impor chat
                     </Button>
                 )}
             </div>
-            <p className={cn('text-xs', data.perlu_impor ? 'font-semibold text-[var(--adm-warning)]' : 'text-[var(--adm-text-2)]')}>
-                {data.perlu_impor ? 'Perlu impor chat terbaru. ' : ''}
+            {!WHATSAPP_MANUAL_AKTIF && <p className="text-xs font-semibold text-[var(--adm-text-2)]">{WHATSAPP_NONAKTIF_TEKS}</p>}
+            <p
+                className={cn(
+                    'text-xs',
+                    data.perlu_impor && WHATSAPP_MANUAL_AKTIF ? 'font-semibold text-[var(--adm-warning)]' : 'text-[var(--adm-text-2)]',
+                )}
+            >
+                {data.perlu_impor && WHATSAPP_MANUAL_AKTIF ? 'Perlu impor chat terbaru. ' : ''}
                 {lastImportText(data.impor_terakhir)}
             </p>
             {canHandle && data.impor_terakhir?.warga && data.impor_bisa_tukar && (

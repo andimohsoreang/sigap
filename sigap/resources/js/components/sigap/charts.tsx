@@ -595,7 +595,7 @@ export function GaugeChart({
     return (
         <figure className="flex flex-col items-center text-center">
             <svg viewBox="0 0 160 95" className="h-auto w-full max-w-[200px]" role="img" aria-label={`${label}: ${display}`}>
-                <path d={arc} fill="none" stroke="var(--adm-surface-2)" strokeWidth="14" strokeLinecap="round" />
+                <path d={arc} fill="none" stroke="var(--acd-muted-2, #e6ebf0)" strokeWidth="14" strokeLinecap="round" />
                 {value !== null && v > 0 && (
                     <path d={arc} fill="none" stroke={color} strokeWidth="14" strokeLinecap="round" strokeDasharray={`${(v / 100) * L} ${L}`} />
                 )}

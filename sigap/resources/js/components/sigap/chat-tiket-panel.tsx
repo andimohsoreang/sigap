@@ -1,4 +1,4 @@
-import { MessageItem, WaitingCitizenBar, type ThreadMessage, type WaitingCitizen } from '@/components/sigap/chat-thread';
+import { ThreadList, WaitingCitizenBar, type ThreadMessage, type WaitingCitizen } from '@/components/sigap/chat-thread';
 import { useForm } from '@inertiajs/react';
 import { SendHorizontal } from 'lucide-react';
 import { useEffect, useRef, type FormEvent } from 'react';
@@ -54,11 +54,7 @@ export function TicketChatPanel({ chat, ticketNo, ticketOpen }: { chat: TicketCh
                 aria-label={`Percakapan dengan ${chat.nama}`}
                 className="max-h-[460px] overflow-y-auto rounded-lg border border-[var(--adm-border)] p-4"
             >
-                <ol className="space-y-5">
-                    {chat.messages.map((m) => (
-                        <MessageItem key={m.id} message={m} participant={chat.nama} initial={initial} />
-                    ))}
-                </ol>
+                <ThreadList messages={chat.messages} participant={chat.nama} initial={initial} />
             </div>
             {chat.ditutup ? (
                 <p className="text-sm text-[var(--adm-text-2)]">Percakapan untuk tiket ini sudah ditutup.</p>

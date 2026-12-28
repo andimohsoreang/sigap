@@ -197,4 +197,35 @@ class MatriksAksesTest extends TestCase
         $this->actingAs($warga)->post('/admin/notifikasi/dibaca')->assertRedirect();
         $this->assertDatabaseCount('notifications', 0);
     }
+
+    public function test_bell_notifications_can_be_deleted_one_by_one_or_all(): void
+    {
+        Event::fake([NotificationBroadcast::class]);
+        $admin = $this->superAdmin();
+        $other = $this->superAdmin();
+        $payload = ['event' => 'status', 'title' => 'Tiket TKT-1', 'body' => 'Status: diproses', 'cta_url' => '/admin/tiket/TKT-1'];
+        app(NotificationService::class)->notify($payload, $admin);
+        app(NotificationService::class)->notify($payload, $admin);
+        app(NotificationService::class)->notify($payload, $other);
+
+        $mine = $admin->notifications()->pluck('id');
+        $theirs = $other->notifications()->value('id');
+
+        // Notifikasi akun lain tidak bisa dihapus.
+        $this->actingAs($admin)->delete("/admin/notifikasi/{$theirs}")->assertRedirect();
+        $this->assertDatabaseHas('notifications', ['id' => $theirs]);
+
+        $this->actingAs($admin)->delete("/admin/notifikasi/{$mine[0]}")->assertRedirect();
+        $this->assertDatabaseMissing('notifications', ['id' => $mine[0]]);
+        $this->assertDatabaseHas('notifications', ['id' => $mine[1]]);
+
+        $this->actingAs($admin)->delete('/admin/notifikasi')->assertRedirect();
+        $this->assertSame(0, $admin->notifications()->count());
+        $this->assertSame(1, $other->notifications()->count());
+
+        // Bukan admin ditolak.
+        $warga = User::factory()->create();
+        $this->actingAs($warga)->delete("/admin/notifikasi/{$theirs}")->assertRedirect();
+        $this->assertDatabaseHas('notifications', ['id' => $theirs]);
+    }
 }

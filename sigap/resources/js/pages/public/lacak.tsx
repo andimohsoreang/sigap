@@ -10,6 +10,9 @@ import { useLang } from '@/lib/i18n';
 import { formatDateTime, isLegacyTicketNo, isValidTicketNo, normalizeTicketNo, statusLabel, TICKET_NO_EXAMPLE } from '@/lib/sigap';
 import { cn } from '@/lib/utils';
 
+/** Nomor laporan WBS, mis. WBS-261212-7KQ4MZ. */
+const NOMOR_WBS = /^\s*WBS[-\s]?\d/i;
+
 interface TicketData {
     nomor: string;
     judul: string;
@@ -82,12 +85,21 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
     const [kodeInput, setKodeInput] = useState(kode);
     const legacy = isLegacyTicketNo(input);
     const [inputError, setInputError] = useState<string | null>(null);
+    // Nomor laporan WBS dipantau di halaman Pantau Laporan WBS, bukan di Lacak Tiket.
+    const [nomorWbs, setNomorWbs] = useState(() => NOMOR_WBS.test(query));
     const inputRef = useRef<HTMLInputElement>(null);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
         const nomor = normalizeTicketNo(input);
         if (!nomor) return;
+
+        if (NOMOR_WBS.test(nomor)) {
+            setInputError(null);
+            setNomorWbs(true);
+            return;
+        }
+        setNomorWbs(false);
 
         if (!isValidTicketNo(nomor)) {
             setInputError(t('Format nomor tiket tidak dikenali. Contoh: {contoh} (atau format lama TKT-123).', { contoh: TICKET_NO_EXAMPLE }));
@@ -158,7 +170,22 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
                     {t(CODE_HINT)}
                 </p>
             </div>
-            {inputError ? (
+            {nomorWbs ? (
+                <div
+                    role="status"
+                    className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-[var(--tcd-info-border,#c9dcec)] bg-[var(--tcd-info-soft,#eef5fb)] px-4 py-3 text-sm text-[var(--tcd-text,#0f2233)]"
+                >
+                    <span className="min-w-0 flex-1 basis-60">
+                        {t('Ini nomor laporan WBS. Laporan WBS dipantau di halaman Pantau Laporan WBS dengan nomor laporan dan kode aksesnya.')}
+                    </span>
+                    <Link
+                        href="/wbs/pantau"
+                        className="inline-flex items-center gap-1.5 font-semibold text-[var(--tcd-link,var(--t-navy))] underline underline-offset-2 hover:no-underline"
+                    >
+                        {t('Pantau Laporan WBS')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                </div>
+            ) : inputError ? (
                 <p role="alert" className="mt-3 text-sm font-semibold text-[var(--tcd-danger,#b42318)]">
                     {inputError}
                 </p>
@@ -206,7 +233,7 @@ export default function Lacak({ query, kode = '', butuh_kode: butuhKode = false,
                         </button>
                     </div>
                 )}
-                {notFound && (
+                {notFound && !nomorWbs && (
                     <section
                         data-tour="lacak.tidak-ditemukan"
                         className="mx-auto flex max-w-[820px] flex-col items-center gap-6 rounded-[24px] border border-[var(--tcd-border,#e6ebf0)] bg-[var(--tcd-surface,#fff)] p-7 text-center sm:flex-row sm:items-center sm:gap-10 sm:p-10 sm:text-left"

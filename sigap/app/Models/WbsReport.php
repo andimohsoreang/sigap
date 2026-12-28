@@ -32,6 +32,7 @@ class WbsReport extends Model
     protected $fillable = [
         'nomor',
         'kode_hash',
+        'user_id',
         'jenis_pelanggaran',
         'judul',
         'uraian',
@@ -64,7 +65,7 @@ class WbsReport extends Model
         'ditutup_at',
     ];
 
-    protected $hidden = ['kode_hash', 'pelapor_nama', 'pelapor_nik', 'pelapor_email', 'pelapor_telepon'];
+    protected $hidden = ['kode_hash', 'user_id', 'pelapor_nama', 'pelapor_nik', 'pelapor_email', 'pelapor_telepon'];
 
     protected $attributes = [
         'status' => Wbs::STATUS_DITERIMA,
@@ -96,6 +97,12 @@ class WbsReport extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(WbsAttachment::class)->orderBy('id');
+    }
+
+    /** Akun warga pengirim (hanya untuk Portal Saya; tidak ditampilkan ke penelaah). */
+    public function pelapor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     public function penelaah(): BelongsTo

@@ -8,6 +8,7 @@ use App\Models\Survey;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Modules\ContactCenter\ChatService;
+use App\Support\Live;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -24,6 +25,7 @@ class ChatBelumDibacaWargaTest extends TestCase
         $this->getJson('/chat/belum-dibaca')->assertOk()->assertExactJson([
             'ada_percakapan' => false,
             'belum_dibaca' => 0,
+            'kanal_live' => null,
             'terakhir' => null,
             'survei_tertunda' => [],
         ]);
@@ -33,6 +35,8 @@ class ChatBelumDibacaWargaTest extends TestCase
     {
         $this->postJson('/chat/mulai', ['nama' => 'Siti Aminah', 'provinsi' => 'Papua'])->assertCreated();
         $conversation = ChatConversation::query()->latest('id')->firstOrFail();
+        // Lencana Chat TARA mendengar kanal percakapan ini agar balasan langsung tampil.
+        $this->getJson('/chat/belum-dibaca')->assertJsonPath('kanal_live', Live::channel('chat', $conversation->id));
         $petugas = User::factory()->admin()->create(['name' => 'Rina Petugas']);
         app(ChatService::class)->send($conversation, 'Selamat siang, laporan Anda sedang kami periksa.', 'admin', $petugas->id);
 

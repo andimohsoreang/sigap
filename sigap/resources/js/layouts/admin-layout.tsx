@@ -3,14 +3,7 @@ import { AlertKrisis } from '@/components/sigap/alert-krisis';
 import NotificationBell from '@/components/sigap/notification-bell';
 import { ServingToggle } from '@/components/sigap/serah-terima';
 import { TawaranPemberitahuan } from '@/components/sigap/tawaran-pemberitahuan';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useChatUnread } from '@/hooks/use-chat-unread';
 import { useKehadiran } from '@/hooks/use-kehadiran';
 import { useLive } from '@/hooks/use-live';
@@ -25,7 +18,6 @@ import {
     AtSign,
     BookOpen,
     Building2,
-    ChevronDown,
     ChevronRight,
     ChevronsLeft,
     ChevronsRight,
@@ -47,7 +39,9 @@ import {
     ScrollText,
     Settings,
     ShieldAlert,
+    ShieldCheck,
     Ticket,
+    UserCog,
     Users,
     Waypoints,
     X,
@@ -535,41 +529,65 @@ export default function AdminLayout({ children, title, subtitle, actions, badge 
                             </div>
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
+                                    {/* Cukup inisial: nama unit yang panjang tidak memakan ruang kepala halaman. */}
                                     <button
                                         type="button"
                                         data-tour="admin.akun"
-                                        className="flex items-center gap-2.5 rounded-lg py-1 pr-1 pl-1 hover:bg-[var(--adm-surface-2)] md:pr-2"
+                                        title={`${userName} · ${roleLabel}`}
+                                        aria-label={`Menu akun ${userName}, ${roleLabel}`}
+                                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full ring-2 ring-transparent transition-shadow hover:ring-[var(--adm-primary-soft)] focus-visible:ring-[var(--adm-primary)] data-[state=open]:ring-[var(--adm-primary-soft)]"
                                     >
-                                        {/* Nama tombol = "Menu akun" + nama & peran yang terlihat (WCAG 2.5.3). */}
-                                        <span className="sr-only">Menu akun</span>
                                         <span
-                                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--adm-primary)] text-sm font-semibold text-white"
+                                            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--adm-primary)] text-sm font-semibold text-white"
                                             aria-hidden="true"
                                         >
                                             {userName.trim().charAt(0).toUpperCase()}
                                         </span>
-                                        <span className="hidden text-left md:block">
-                                            <span className="block text-[13.5px] leading-tight font-semibold text-[var(--adm-text)]">{userName}</span>
-                                            <span className="block text-[10px] font-semibold tracking-[0.08em] text-[var(--adm-text-3)] uppercase">
-                                                {roleLabel}
-                                            </span>
-                                        </span>
-                                        <ChevronDown className="hidden h-4 w-4 text-[var(--adm-text-3)] md:block" aria-hidden="true" />
                                     </button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-52">
-                                    <DropdownMenuLabel className="text-xs font-normal text-[var(--adm-text-3)]">
-                                        Masuk sebagai <span className="font-semibold text-[var(--adm-text)]">{userName}</span>
-                                    </DropdownMenuLabel>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem asChild>
-                                        <Link href="/admin/pengaturan">
-                                            <Settings className="h-4 w-4" /> Pengaturan akun
-                                        </Link>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onSelect={() => router.post('/keluar')} className="text-[var(--adm-danger)]">
-                                        <LogOut className="h-4 w-4" /> Keluar
-                                    </DropdownMenuItem>
+                                <DropdownMenuContent align="end" className="w-72 p-0">
+                                    <div className="flex gap-3 px-4 py-3.5">
+                                        <span
+                                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--adm-primary)] text-base font-semibold text-white"
+                                            aria-hidden="true"
+                                        >
+                                            {userName.trim().charAt(0).toUpperCase()}
+                                        </span>
+                                        <div className="min-w-0">
+                                            <p className="text-sm leading-snug font-semibold break-words text-[var(--adm-text)]">{userName}</p>
+                                            {auth?.user?.username && (
+                                                <p className="truncate font-[family-name:var(--font-mono)] text-xs text-[var(--adm-text-3)]">
+                                                    {auth.user.username}
+                                                </p>
+                                            )}
+                                            <p className="mt-2 flex items-start gap-1.5 text-xs text-[var(--adm-text-2)]">
+                                                <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-[var(--adm-text-3)]" aria-hidden="true" />
+                                                <span>
+                                                    {isSuper ? 'Super Admin' : adminUser?.cakupan_tiket === 'unit' ? 'Petugas Unit' : 'Admin'}
+                                                </span>
+                                            </p>
+                                            {adminUser?.unit && (
+                                                <p className="mt-1 flex items-start gap-1.5 text-xs leading-snug text-[var(--adm-text-2)]">
+                                                    <Building2 className="mt-px h-3.5 w-3.5 shrink-0 text-[var(--adm-text-3)]" aria-hidden="true" />
+                                                    <span>{adminUser.unit}</span>
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <DropdownMenuSeparator className="my-0" />
+                                    <div className="p-1.5">
+                                        <DropdownMenuItem asChild className="gap-2.5 py-2">
+                                            <Link href="/admin/pengaturan#profil">
+                                                <UserCog className="h-4 w-4 text-[var(--adm-text-3)]" /> Profil & kata sandi
+                                            </Link>
+                                        </DropdownMenuItem>
+                                    </div>
+                                    <DropdownMenuSeparator className="my-0" />
+                                    <div className="p-1.5">
+                                        <DropdownMenuItem onSelect={() => router.post('/keluar')} className="gap-2.5 py-2 text-[var(--adm-danger)]">
+                                            <LogOut className="h-4 w-4" /> Keluar
+                                        </DropdownMenuItem>
+                                    </div>
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         </div>

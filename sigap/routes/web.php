@@ -81,10 +81,12 @@ Route::post('/pengaduan/internal', [PengaduanFormController::class, 'storeIntern
 // Laporan WBS (whistleblowing): formulir, tanda terima sekali tampil, dan
 // Pantau Laporan dengan nomor + kode akses (docs/SPEC-WBS.md).
 Route::get('/wbs', [WbsController::class, 'create'])->name('wbs.form');
-Route::post('/wbs', [WbsController::class, 'store'])->middleware('throttle:pengaduan')->name('wbs.store');
+// Mengirim laporan WBS wajib dari akun warga; tamu diajak masuk atau daftar dulu.
+Route::post('/wbs', [WbsController::class, 'store'])->middleware(['auth', 'role:warga', 'throttle:pengaduan'])->name('wbs.store');
 Route::get('/wbs/terkirim', [WbsController::class, 'terkirim'])->name('wbs.terkirim');
 Route::get('/wbs/pantau', [WbsController::class, 'pantau'])->name('wbs.pantau');
 Route::post('/wbs/pantau', [WbsController::class, 'masuk'])->middleware('throttle:lookup')->name('wbs.pantau.masuk');
+Route::post('/wbs/pantau/akun', [WbsController::class, 'masukAkun'])->middleware(['auth', 'role:warga', 'throttle:lookup'])->name('wbs.pantau.akun');
 Route::post('/wbs/pantau/pesan', [WbsController::class, 'pesan'])->middleware('throttle:pengaduan')->name('wbs.pantau.pesan');
 Route::post('/wbs/pantau/keluar', [WbsController::class, 'keluar'])->name('wbs.pantau.keluar');
 
@@ -168,6 +170,8 @@ Route::middleware(['auth', 'role:admin_kawasan,super_admin'])->prefix('admin')->
     Route::get('/matriks/rekap.xlsx', [AdminController::class, 'matriksXlsx'])->name('admin.matriks.rekap-xlsx');
     Route::get('/matriks/data-pelapor.csv', [AdminController::class, 'matriksDemografiCsv'])->name('admin.matriks.data-pelapor');
     Route::post('/notifikasi/dibaca', [NotifikasiController::class, 'markRead'])->name('admin.notifikasi.dibaca');
+    Route::delete('/notifikasi', [NotifikasiController::class, 'destroyAll'])->name('admin.notifikasi.hapus-semua');
+    Route::delete('/notifikasi/{id}', [NotifikasiController::class, 'destroy'])->whereUuid('id')->name('admin.notifikasi.hapus');
 
     Route::get('/tiket', [AdminController::class, 'tickets'])->name('admin.tiket');
     Route::get('/tiket/{ticket:ticket_no}', [AdminController::class, 'showTicket'])->name('admin.tiket.show');

@@ -14,6 +14,7 @@ import {
 } from '@/components/sigap/tara-form';
 import TaraPage from '@/components/sigap/tara-shell';
 import { BerkasPicker, galatBerkas } from '@/components/sigap/wbs-berkas';
+import { type WbsLaporanAkun, WbsLaporanAkunList } from '@/components/sigap/wbs-laporan-akun';
 import { formatDateTime } from '@/lib/sigap';
 import { cn } from '@/lib/utils';
 
@@ -43,6 +44,8 @@ interface Laporan {
 
 interface Props {
     laporan: Laporan | null;
+    /** Laporan milik akun yang sedang masuk; dapat dibuka tanpa kode akses. */
+    laporan_akun?: WbsLaporanAkun[];
 }
 
 type Galat = Partial<Record<string, string>>;
@@ -60,7 +63,7 @@ const PILL: Record<string, string> = {
 };
 
 /** Pantau laporan WBS dengan nomor laporan dan kode akses. */
-export default function WbsPantau({ laporan }: Props) {
+export default function WbsPantau({ laporan, laporan_akun: laporanAkun = [] }: Props) {
     return (
         <TaraPage
             launcher={false}
@@ -77,12 +80,12 @@ export default function WbsPantau({ laporan }: Props) {
             }
             compact
         >
-            {laporan ? <Detail laporan={laporan} /> : <Masuk />}
+            {laporan ? <Detail laporan={laporan} /> : <Masuk laporanAkun={laporanAkun} />}
         </TaraPage>
     );
 }
 
-function Masuk() {
+function Masuk({ laporanAkun }: { laporanAkun: WbsLaporanAkun[] }) {
     const { data, setData, post, transform, processing, errors } = useForm({ nomor: '', kode: '' });
 
     const submit = (e: FormEvent) => {
@@ -95,6 +98,19 @@ function Masuk() {
 
     return (
         <div className="mx-auto flex max-w-[560px] flex-col gap-5 px-4 py-10 sm:px-6 lg:py-14">
+            {laporanAkun.length > 0 && (
+                <section
+                    data-tour="wbspantau.akun"
+                    aria-labelledby="laporan-akun"
+                    className={cn(cardClass, 'p-6 shadow-[0_10px_30px_rgba(2,43,74,0.04)] sm:p-8')}
+                >
+                    <h2 id="laporan-akun" className="font-heading text-lg font-bold text-[var(--tcd-heading,var(--t-deep))]">
+                        Laporan dari akun Anda
+                    </h2>
+                    <p className="mt-1 text-sm text-[var(--tcd-text-2,#4a5868)]">Buka langsung tanpa kode akses.</p>
+                    <WbsLaporanAkunList laporan={laporanAkun} className="mt-2" />
+                </section>
+            )}
             <form
                 data-tour="wbspantau.masuk"
                 onSubmit={submit}

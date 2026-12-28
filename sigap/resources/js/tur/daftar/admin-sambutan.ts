@@ -64,7 +64,8 @@ const KELOMPOK = 'Panel Admin';
 
 const LONCENG =
     'Notifikasi untuk akun Anda muncul di lonceng ini, dengan angka merah bila ada yang belum dibaca. Klik satu notifikasi untuk membuka halamannya.';
-const AKUN = 'Tombol ini membuka menu akun yang berisi "Pengaturan akun" dan "Keluar". Nama dan kata sandi Anda diubah lewat "Pengaturan akun".';
+const AKUN =
+    'Lingkaran inisial ini membuka menu akun: nama, peran, dan unit kerja Anda, lalu "Profil & kata sandi" dan "Keluar". Nama dan kata sandi Anda diubah lewat "Profil & kata sandi".';
 
 /** Tiga langkah penutup yang sama di setiap sambutan: lonceng, menu akun, Pusat Panduan. */
 function penutup(panduan: string, akun: string = AKUN): Langkah[] {
@@ -243,7 +244,7 @@ export const TUR: Tur[] = [
             WBS_TAMBAHAN,
             ...penutup(
                 'Tur "Manajemen Tiket" dan contoh kasus petugas unit ada di Pusat Panduan. Buka bagian "Halaman ini" saat Anda berada di halaman yang ingin dipelajari.',
-                'Di layar lebar, tombol ini menampilkan nama Anda dan label "Petugas Unit" beserta unit kerja Anda. Isinya "Pengaturan akun" dan "Keluar".',
+                'Lingkaran inisial ini membuka menu akun. Di bagian atasnya tertulis nama Anda, label "Petugas Unit", dan unit kerja Anda, lalu "Profil & kata sandi" dan "Keluar".',
             ),
         ],
     },

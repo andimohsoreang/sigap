@@ -850,7 +850,7 @@ export const TUR: Tur[] = [
         versi: 1,
         durasi: '3 menit',
         kelompok: 'Lapor Pelanggaran (WBS)',
-        untuk: publik,
+        untuk: warga,
         halaman: '/wbs',
         langkah: [
             {
@@ -908,7 +908,7 @@ export const TUR: Tur[] = [
         versi: 1,
         durasi: '3 menit',
         kelompok: 'Lapor Pelanggaran (WBS)',
-        untuk: publik,
+        untuk: warga,
         halaman: '/wbs',
         langkah: [
             {
@@ -1158,7 +1158,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'internalform.penangan',
                 judul: 'Siapa yang menangani',
-                teks: 'Laporan internal ditangani petugas Contact Center yang diberi akses tiket internal. Di Lacak Tiket, laporan internal hanya menampilkan status dan riwayat penanganan.',
+                teks: 'Laporan langsung diterima unit yang Anda pilih di kolom Ditujukan ke. Di Lacak Tiket, laporan internal hanya menampilkan status dan riwayat penanganan.',
                 opsional: true,
             },
             {

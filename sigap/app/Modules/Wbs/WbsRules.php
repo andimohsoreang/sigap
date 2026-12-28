@@ -39,7 +39,8 @@ final class WbsRules
             'pelapor_status' => ['nullable', 'string', Rule::in(array_keys(Wbs::STATUS_PELAPOR))],
             'pelapor_nik' => ['nullable', 'digits:16'],
             'pelapor_email' => ['nullable', 'email', 'max:150'],
-            'pelapor_telepon' => ['nullable', 'string', 'regex:/^\+?[0-9]{8,20}$/'],
+            // Nomor Indonesia: diawali 0, 62, atau +62; 10 sampai 13 digit setelah awalan 0.
+            'pelapor_telepon' => ['nullable', 'string', 'regex:/^(\+62|62|0)[1-9][0-9]{8,11}$/'],
         ];
     }
 
@@ -131,7 +132,7 @@ final class WbsRules
             'pelapor_nik.digits' => 'NIK harus 16 digit angka.',
             'pelapor_email.email' => 'Alamat email tidak sah.',
             'pelapor_email.max' => 'Alamat email maksimal 150 karakter.',
-            'pelapor_telepon.regex' => 'Nomor telepon diisi 8 sampai 20 digit angka.',
+            'pelapor_telepon.regex' => 'Nomor telepon diawali 0 atau 62, berisi 10 sampai 13 digit (mis. 081234567890).',
             'pernyataan.accepted' => 'Centang pernyataan bahwa laporan ini Anda sampaikan dengan iktikad baik.',
             'sumber.required' => 'Pilih sumber laporan.',
             'sumber.in' => 'Pilih sumber laporan dari daftar.',

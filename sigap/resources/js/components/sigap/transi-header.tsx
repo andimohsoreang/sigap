@@ -179,6 +179,11 @@ export default function TransiHeader({
                             className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--t-gold)] font-semibold text-[var(--t-deep)]"
                         >
                             <MessageCircle className="h-5 w-5" aria-hidden="true" /> {t('Chat dengan TARA')}
+                            {belumDibaca > 0 && (
+                                <span className="rounded-full bg-[#d92d20] px-2 py-0.5 text-xs font-bold text-white">
+                                    {belumDibaca > 9 ? '9+' : belumDibaca} {t('baru')}
+                                </span>
+                            )}
                         </button>
                     </nav>
                 </div>

@@ -560,7 +560,7 @@ class WbsAdminTest extends TestCase
         );
 
         auth()->logout();
-        $this->post('/wbs', [
+        $this->actingAs(User::factory()->warga()->create())->post('/wbs', [
             'jenis_pelanggaran' => 'pungli',
             'judul' => 'Pungutan gelap di loket layanan',
             'terlapor_nama' => 'Terlapor Sangat Rahasia',

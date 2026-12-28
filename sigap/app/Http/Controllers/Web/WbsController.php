@@ -22,9 +22,10 @@ use Symfony\Component\HttpFoundation\Response;
  * Laporan WBS sisi publik: formulir, tanda terima sekali tampil, dan halaman
  * Pantau Laporan (nomor + kode akses).
  *
- * Tidak ada data pelapor yang dicatat di luar laporannya sendiri: tidak ada
- * tautan ke akun yang sedang login, dan Log Aktivitas untuk laporan publik
- * ditulis tanpa alamat IP maupun peramban.
+ * Laporan dari formulir web wajib dikirim dari akun warga (daftar dan buat
+ * kata sandi dulu). Tautan ke akun hanya dipakai agar pelapor bisa membuka
+ * laporannya dari akun tanpa kode akses; penelaah tidak melihat akun itu.
+ * Log Aktivitas untuk laporan publik ditulis tanpa alamat IP maupun peramban.
  */
 class WbsController extends Controller
 {
@@ -40,14 +41,28 @@ class WbsController extends Controller
 
     public function __construct(private readonly WbsService $wbs) {}
 
-    public function create(): \Inertia\Response
+    public function create(Request $request): \Inertia\Response
     {
-        return Inertia::render('public/wbs-form', Wbs::formProps());
+        $user = $request->user();
+
+        if ($user === null) {
+            // Setelah masuk atau daftar, pelapor kembali ke formulir ini.
+            $request->session()->put('url.intended', route('wbs.form'));
+
+            return Inertia::render('public/wbs-form', Wbs::formProps() + ['perlu_akun' => 'tamu']);
+        }
+        if ($user->isAdmin()) {
+            return Inertia::render('public/wbs-form', Wbs::formProps() + ['perlu_akun' => 'petugas']);
+        }
+
+        return Inertia::render('public/wbs-form', Wbs::formProps() + [
+            'akun' => ['nama' => $user->name, 'email' => $user->email, 'telepon' => $user->phone],
+        ]);
     }
 
     public function store(WbsStoreRequest $request): RedirectResponse
     {
-        [$report, $kode] = $this->wbs->create($request->validated(), $this->files($request));
+        [$report, $kode] = $this->wbs->create($request->validated(), $this->files($request), pelapor: $request->user());
 
         // Sengaja tanpa AuditService: ia mencatat IP, peramban, dan akun yang
         // sedang login, yang bisa membuka identitas pelapor.
@@ -81,7 +96,54 @@ class WbsController extends Controller
 
         return $this->rahasia($request, Inertia::render('public/wbs-pantau', [
             'laporan' => $report ? WbsPresenter::pantau($report) : null,
+            // Laporan milik akun yang sedang masuk: bisa dibuka tanpa kode akses.
+            'laporan_akun' => $report === null ? $this->laporanAkun($request) : [],
         ]));
+    }
+
+    /** POST /wbs/pantau/akun: buka laporan milik akun sendiri tanpa kode akses. */
+    public function masukAkun(Request $request): RedirectResponse
+    {
+        $nomor = WbsReport::normalizeNo($request->string('nomor')->toString());
+        $report = WbsReport::isValidNo($nomor)
+            ? WbsReport::query()->where('nomor', $nomor)->where('user_id', $request->user()->id)->first()
+            : null;
+
+        if ($report === null) {
+            return redirect()->route('wbs.pantau')->with('error', 'Laporan tidak ditemukan di akun Anda.');
+        }
+
+        $request->session()->regenerate();
+        $request->session()->put([self::SESI => $report->id, self::SESI_WAKTU => now()->timestamp]);
+
+        return redirect()->route('wbs.pantau');
+    }
+
+    /**
+     * Ringkasan laporan WBS milik warga yang sedang masuk.
+     *
+     * @return list<array{nomor: string, judul: string, status: string, tanggal: ?string}>
+     */
+    public static function laporanAkun(Request $request): array
+    {
+        $user = $request->user();
+        if ($user === null || $user->isAdmin()) {
+            return [];
+        }
+
+        return WbsReport::query()
+            ->where('user_id', $user->id)
+            ->latest('id')
+            ->limit(20)
+            ->get(['id', 'nomor', 'judul', 'status', 'created_at'])
+            ->map(fn (WbsReport $r) => [
+                'nomor' => $r->nomor,
+                'judul' => (string) $r->judul,
+                'status' => Wbs::STATUS[$r->status] ?? (string) $r->status,
+                'tanggal' => $r->created_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
     }
 
     /** POST /wbs/pantau: periksa nomor + kode, lalu simpan id laporan di sesi. */

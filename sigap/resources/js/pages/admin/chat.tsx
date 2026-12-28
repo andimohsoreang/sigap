@@ -1,13 +1,5 @@
 import { QuickReplyManager, fillQuickReply, introMessage, type QuickReply } from '@/components/sigap/balasan-cepat';
-import {
-    Avatar,
-    MessageItem,
-    TypingItem,
-    WaitingCitizenBar,
-    formatMinutes,
-    type ThreadMessage,
-    type WaitingCitizen,
-} from '@/components/sigap/chat-thread';
+import { Avatar, ThreadList, WaitingCitizenBar, formatMinutes, type ThreadMessage, type WaitingCitizen } from '@/components/sigap/chat-thread';
 import { ReporterDataList, type ReporterSummary } from '@/components/sigap/data-pelapor';
 import { TransferChatDialog, type Colleague } from '@/components/sigap/serah-terima';
 import { VerificationPanel, type ReferralPortal, type TicketOptions, type UnitOption } from '@/components/sigap/verifikasi-panel';
@@ -27,16 +19,18 @@ import { useLive } from '@/hooks/use-live';
 import AdminLayout from '@/layouts/admin-layout';
 import { useFeature } from '@/lib/fitur';
 import { cn } from '@/lib/utils';
+import { WHATSAPP_MANUAL_AKTIF, WHATSAPP_NONAKTIF_TEKS } from '@/lib/whatsapp-manual';
 import type { SharedData } from '@/types';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
-    ArrowLeft,
     ArrowRightLeft,
     BadgeCheck,
     Bot,
     Check,
     CheckCircle2,
     ChevronDown,
+    ChevronLeft,
+    ChevronRight,
     ClipboardCheck,
     Clock,
     Eye,
@@ -45,11 +39,9 @@ import {
     KeyRound,
     Link2,
     Lock,
-    Maximize2,
     MessageCircle,
     MessageCircleQuestion,
     MessagesSquare,
-    Minimize2,
     PanelRight,
     Phone,
     Search,
@@ -245,6 +237,17 @@ interface Props {
 }
 
 /** `pendek`: label di kartu tab yang sempit; label lengkap tetap untuk pembaca layar dan tooltip. */
+/** Garis bawah tab aktif sewarna kategorinya. */
+const TAB_BORDER: Record<Tone, string> = {
+    red: 'border-red-700',
+    orange: 'border-orange-700',
+    violet: 'border-violet-700',
+    sky: 'border-sky-700',
+    amber: 'border-amber-600',
+    green: 'border-emerald-700',
+    gray: 'border-gray-700',
+};
+
 const TABS: { value: Tab; label: string; pendek: string; icon: LucideIcon; hint: string; tone: Tone }[] = [
     {
         value: 'menunggu',
@@ -307,21 +310,20 @@ export default function Chat({
     const [transferOpen, setTransferOpen] = useState(false);
     const [waNewOpen, setWaNewOpen] = useState(false);
     const [waImportOpen, setWaImportOpen] = useState(false);
-    // Mode fokus: percakapan dibuka sebagai jendela besar di tengah layar.
-    const [focus, setFocus] = useState(false);
-    const wide = useMinWidth(1280);
+    // Percakapan dibuka di modal. Saat ditutup, modal langsung hilang sementara
+    // daftar dimuat ulang tanpa ?conversation=.
+    const [dismissedId, setDismissedId] = useState<number | null>(null);
+    // Modal cukup lebar untuk panel detail menempel di samping chat.
+    const wide = useMinWidth(1100);
     // Isian yang sedang terbuka di bawah banner (satu per waktu).
     const [form, setForm] = useState<null | 'tiket'>(null);
     const [accountMode, setAccountMode] = useState<AccountMode>(null);
     const [quickOpen, setQuickOpen] = useState(false);
-    // Panel detail menempel di layar lebar; di layar lebih kecil tampil sebagai laci.
-    const [detailsOpen, setDetailsOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth >= 1280));
-    // Di layar kecil daftar dan percakapan tampil bergantian.
-    const [mobileThread, setMobileThread] = useState(() =>
-        typeof window === 'undefined' ? false : new URLSearchParams(window.location.search).has('conversation'),
-    );
+    // Panel detail menempel di modal yang lebar; di layar lebih kecil tampil sebagai laci.
+    const [detailsOpen, setDetailsOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth >= 1100));
     const reply = useForm({ body: '' });
     const bottomRef = useRef<HTMLDivElement>(null);
+    const modalRef = useRef<HTMLElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
     const replyRef = useRef<HTMLTextAreaElement>(null);
     // Waktu tunggu di daftar ikut bergerak tanpa memuat ulang.
@@ -358,7 +360,7 @@ export default function Chat({
     // Cukup ganti URL di sisi klien. Saat muat pertama router Inertia belum menulis
     // riwayatnya (memanggilnya langsung melempar galat), jadi tunggu sampai siap.
     useEffect(() => {
-        if (!activeId) return;
+        if (!activeId || dismissedId === activeId) return;
         const params = new URLSearchParams(window.location.search);
         if (params.get('conversation') === String(activeId)) return;
         params.set('tab', tab);
@@ -374,7 +376,7 @@ export default function Chat({
         };
         t = window.setTimeout(sync, 0);
         return () => window.clearTimeout(t);
-    }, [activeId, tab]);
+    }, [activeId, tab, dismissedId]);
 
     // Isian dan konfirmasi ambil alih tertutup lagi saat pindah percakapan.
     useEffect(() => {
@@ -409,14 +411,24 @@ export default function Chat({
     });
     useEffect(() => () => window.clearTimeout(loadingTimer.current), []);
 
+    const modalOpen = (Boolean(active) && active?.id !== dismissedId) || loading === 'thread';
     const open = (id: number) => {
-        setMobileThread(true);
-        if (id === activeId) return;
+        const reopening = id === activeId && dismissedId === id;
+        setDismissedId(null);
+        if (id === activeId && !reopening) return;
         router.get(
             '/admin/chat',
             { tab, ...searchParam, conversation: id },
             { preserveState: true, preserveScroll: true, ...loadingHooks('thread') },
         );
+    };
+    // Tutup modal: hilang seketika, lalu daftar dimuat ulang tanpa percakapan aktif.
+    const closeModal = () => {
+        if (!active) return;
+        const id = active.id;
+        setDismissedId(id);
+        router.get('/admin/chat', { tab, ...searchParam }, { preserveState: true, preserveScroll: true });
+        window.setTimeout(() => document.querySelector<HTMLElement>(`[data-row="${id}"]`)?.focus(), 0);
     };
     const switchTab = (value: Tab) => router.get('/admin/chat', { tab: value, ...searchParam }, { preserveScroll: true, ...loadingHooks('list') });
 
@@ -431,7 +443,8 @@ export default function Chat({
     const canAct = can('pesan_masuk', 'kelola');
     // Kanal WhatsApp manual aktif hanya bila nomor WhatsApp Contact Center sudah diatur di Pengaturan.
     const { whatsapp: waProp, auth: authProp } = usePage<SharedData>().props;
-    const waAktif = Boolean(waProp);
+    // Nomor WhatsApp Contact Center terpasang dan kanal manual sedang dinyalakan.
+    const waAktif = Boolean(waProp) && WHATSAPP_MANUAL_AKTIF;
     // Identitas petugas untuk tombol Perkenalan dan placeholder {petugas}.
     const saya = {
         nama: authProp?.user?.name ?? '',
@@ -439,7 +452,7 @@ export default function Chat({
         unitScope: authProp?.user?.cakupan_tiket === 'unit',
     };
     // Penanda tabrakan: rekan lain yang sedang membuka percakapan yang sama.
-    const others = useKehadiran({ enabled: true, conversationId: active?.id ?? null, intervalMs: 15_000 });
+    const others = useKehadiran({ enabled: true, conversationId: modalOpen ? (active?.id ?? null) : null, intervalMs: 15_000 });
     // Menerbitkan tiket dari chat memakai formulir Input Manual.
     const canIssue = can('input_manual', 'kelola');
     // `dari`: petugas yang terlihat sekarang; server menolak bila sudah diambil orang lain sejak itu.
@@ -464,25 +477,40 @@ export default function Chat({
     const canDispose = can('disposisi', 'kelola');
     const toggleForm = (f: 'tiket') => setForm((cur) => (cur === f ? null : f));
 
+    // Modal: kunci gulir halaman, fokus ke kolom balas (layar lebar) atau ke modal,
+    // dan Esc menutup modal kecuali sedang mengetik atau ada isian/dialog lain terbuka.
     useEffect(() => {
-        if (!focus) return;
-        const onKey = (e: KeyboardEvent) => {
-            // Dialog lain (mis. Teruskan) menutup dirinya sendiri lebih dulu.
-            if (e.key === 'Escape' && !document.querySelector('[role="dialog"]:not([data-fokus])')) setFocus(false);
-        };
+        if (!modalOpen) return;
         const overflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
-        window.addEventListener('keydown', onKey);
-        replyRef.current?.focus();
+        const t = window.setTimeout(() => {
+            if (wide && replyRef.current) replyRef.current.focus();
+            else modalRef.current?.focus();
+        }, 0);
         return () => {
+            window.clearTimeout(t);
             document.body.style.overflow = overflow;
-            window.removeEventListener('keydown', onKey);
         };
-    }, [focus]);
-    // Tanpa percakapan aktif, mode fokus tidak ada artinya.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [modalOpen]);
     useEffect(() => {
-        if (!active) setFocus(false);
-    }, [active]);
+        if (!modalOpen) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            if (document.querySelector('[role="dialog"]:not([data-chat-modal]), [role="menu"], [role="listbox"]')) return;
+            if (form || accountMode) return;
+            if (detailsOpen && !wide) {
+                setDetailsOpen(false);
+                return;
+            }
+            const el = e.target as HTMLElement | null;
+            const typing = el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+            if (typing && !(el === replyRef.current && reply.data.body.trim() === '')) return;
+            closeModal();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
 
     // Pintasan papan ketik: J/K pindah percakapan, A ambil, / ke pencarian.
     useEffect(() => {
@@ -490,20 +518,26 @@ export default function Chat({
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             const el = e.target as HTMLElement | null;
             if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
-            if (document.querySelector('[role="dialog"]')) return;
-            if (e.key === '/') {
+            if (document.querySelector('[role="dialog"]:not([data-chat-modal]), [role="menu"]')) return;
+            if (e.key === '/' && !modalOpen) {
                 e.preventDefault();
                 searchRef.current?.focus();
                 return;
             }
             if (e.key === 'j' || e.key === 'k') {
                 if (conversations.length === 0) return;
+                if (!modalOpen) {
+                    const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-row]'));
+                    const at = rows.indexOf(document.activeElement as HTMLElement);
+                    rows[at === -1 ? 0 : Math.min(rows.length - 1, Math.max(0, at + (e.key === 'j' ? 1 : -1)))]?.focus();
+                    return;
+                }
                 const i = conversations.findIndex((c) => c.id === activeId);
                 const next = i === -1 ? 0 : Math.min(conversations.length - 1, Math.max(0, i + (e.key === 'j' ? 1 : -1)));
                 if (conversations[next]) open(conversations[next].id);
                 return;
             }
-            if (e.key === 'a' && active && canAct && !closed && !active.milik_saya) askTake();
+            if (e.key === 'a' && modalOpen && active && canAct && !closed && !active.milik_saya) askTake();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
@@ -513,23 +547,22 @@ export default function Chat({
     const step = active ? nextStep(active, { closed, canAct, canIssue, running, dataState }) : null;
     const runAction = (a: ActionKey) => {
         if (a === 'ambil') askTake();
-        else if (a === 'tiket') {
-            // Isian tampil di tampilan biasa, jadi mode fokus ditutup dulu.
-            setFocus(false);
-            toggleForm(a);
-        } else if (a === 'data') sendReporterForm();
+        else if (a === 'tiket') toggleForm(a);
+        else if (a === 'data') sendReporterForm();
         else if (a === 'terjawab') close('terjawab_petugas');
         else if (a === 'wbs') close('wbs');
         else if (a === 'teruskan') setTransferOpen(true);
-        else if (a === 'impor') setWaImportOpen(true);
+        else if (a === 'impor' && WHATSAPP_MANUAL_AKTIF) setWaImportOpen(true);
         else if (a === 'daftar') {
             // Panel Detail memuat bagian pendaftaran; buka dulu lalu picu aksinya.
             setDetailsOpen(true);
             window.setTimeout(() => window.dispatchEvent(new Event(WA_DAFTAR_EVENT)), 80);
         }
     };
-    // Panel Detail menempel di samping (layar ≥ 1280 px): langkah & tindakan pindah ke sana.
-    const docked = wide && detailsOpen && !focus;
+    // Panel Detail menempel di samping chat (modal lebar): langkah & tindakan pindah ke sana.
+    const docked = wide && detailsOpen;
+    const index = active ? conversations.findIndex((c) => c.id === active.id) : -1;
+    const canTransfer = Boolean(active) && canAct && !closed && !running;
     const stepProps: StepProps | null =
         active && step ? { step, active, closed, canAct, canIssue, running, dataState, form, onAction: runAction } : null;
 
@@ -538,215 +571,199 @@ export default function Chat({
             title={aiEnabled ? 'Pesan Masuk' : 'Pesan Masuk (Live Chat)'}
             badge={aiEnabled ? 'Asisten AI aktif' : undefined}
             subtitle={aiEnabled ? 'Percakapan yang diteruskan asisten dan live chat warga.' : 'Percakapan langsung dengan warga.'}
+            actions={
+                kpi && (
+                    <dl
+                        data-tour="pesan.kpi"
+                        title="Angka 30 hari terakhir"
+                        className="flex divide-x divide-gray-200 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] py-2 text-xs"
+                    >
+                        <Kpi label="Tanpa petugas" value={kpi.selesai_tanpa_petugas === null ? '—' : `${kpi.selesai_tanpa_petugas}%`} />
+                        <Kpi label="Median tunggu" value={kpi.tunggu_median_menit === null ? '—' : `${kpi.tunggu_median_menit} mnt`} />
+                        <Kpi label="Chat 30 hari" value={String(kpi.percakapan)} />
+                    </dl>
+                )
+            }
         >
-            <div className={cn('grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]', detailsOpen && active && 'xl:grid-cols-[320px_minmax(0,1fr)_300px]')}>
-                {/* Antrean */}
-                <section
-                    aria-label="Daftar percakapan"
-                    className={cn(
-                        'flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] lg:h-[calc(100vh-11.5rem)] lg:min-h-[600px]',
-                        mobileThread && active ? 'hidden lg:flex' : 'flex',
-                    )}
-                >
-                    <div className="space-y-3 border-b border-gray-200 p-3">
-                        {tabCounts && (
-                            <div data-tour="pesan.tabs" className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Status percakapan">
-                                {visibleTabs.map((t) => {
-                                    const on = tab === t.value;
-                                    const n = tabCounts[t.value] ?? 0;
-                                    const tone = TONE[t.tone];
-                                    return (
-                                        <button
-                                            key={t.value}
-                                            type="button"
-                                            role="tab"
-                                            aria-selected={on}
-                                            onClick={() => switchTab(t.value)}
-                                            aria-label={`${t.label}: ${n}`}
-                                            title={`${t.label}. ${t.hint}`}
-                                            className={cn(
-                                                'flex min-w-0 flex-col items-start gap-1 rounded-lg px-2.5 py-2 text-left ring-1 transition-colors ring-inset',
-                                                on ? cn(tone.soft, tone.ring) : 'ring-gray-200 hover:bg-gray-50',
-                                            )}
-                                        >
-                                            <span className="flex w-full items-center justify-between gap-1">
-                                                <span
-                                                    className={cn(
-                                                        'text-lg leading-none font-bold tabular-nums',
-                                                        n > 0 || on ? tone.text : 'text-gray-400',
-                                                    )}
-                                                >
-                                                    {n}
-                                                </span>
-                                                <t.icon className={cn('h-3.5 w-3.5 shrink-0', on ? tone.text : 'text-gray-400')} aria-hidden="true" />
-                                            </span>
-                                            <span className={cn('max-w-full truncate text-xs font-medium', on ? tone.text : 'text-gray-600')}>
-                                                {t.pendek}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
-                        <div data-tour="pesan.cari" className="relative">
-                            <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-                            <label htmlFor="cari-percakapan" className="sr-only">
-                                Cari percakapan
-                            </label>
-                            <input
-                                id="cari-percakapan"
-                                ref={searchRef}
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                maxLength={100}
-                                placeholder="Cari nama, isi pesan, atau REF-…"
-                                className="focus:border-primary focus:ring-primary/20 h-10 w-full rounded-lg border border-gray-300 pr-9 pl-9 text-sm outline-none focus:ring-2"
-                            />
-                            <kbd className="absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-gray-200 px-1.5 text-[11px] text-gray-500 lg:block">
-                                /
-                            </kbd>
-                        </div>
-                        {canAct && waAktif && (
-                            <button
-                                type="button"
-                                data-tour="pesan.catat-wa"
-                                onClick={() => setWaNewOpen(true)}
-                                className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#1f8f4e]/30 bg-[#f1faf4] text-sm font-semibold text-[#176b3b] hover:bg-[#e3f4e9]"
-                            >
-                                <MessageCircle className="h-4 w-4" aria-hidden="true" /> Catat chat WhatsApp
-                            </button>
-                        )}
-                        {nextUp && canAct && tab !== 'menunggu' && nextUp.id !== activeId && <NextUpCard next={nextUp} onTake={takeNext} />}
-                    </div>
-
-                    <ul data-tour="pesan.daftar" aria-busy={loading === 'list'} className="flex-1 divide-y divide-gray-100 overflow-y-auto">
-                        {loading === 'list' ? (
-                            <ListSkeleton />
-                        ) : conversations.length === 0 ? (
-                            <li className="p-8 text-center text-sm text-gray-500">
-                                {cari ? `Tidak ada percakapan yang cocok dengan "${cari}" di tab ini.` : 'Tidak ada percakapan di sini.'}
-                            </li>
-                        ) : (
-                            conversations.map((c, i) => (
-                                <li key={c.id} data-tour={i === 0 ? 'pesan.baris-pertama' : undefined}>
-                                    <ConversationRow
-                                        c={c}
-                                        selected={active?.id === c.id}
-                                        typing={isTyping(c.id) && !c.hasil}
-                                        onOpen={() => open(c.id)}
-                                    />
-                                </li>
-                            ))
-                        )}
-                    </ul>
-
-                    {kpi && (
-                        <dl
-                            data-tour="pesan.kpi"
-                            className="grid grid-cols-3 gap-2 border-t border-gray-200 px-3 py-2.5 text-xs"
-                            title="Angka 30 hari terakhir"
-                        >
-                            <Kpi label="Tanpa petugas" value={kpi.selesai_tanpa_petugas === null ? '—' : `${kpi.selesai_tanpa_petugas}%`} />
-                            <Kpi label="Tunggu petugas" value={kpi.tunggu_median_menit === null ? '—' : `${kpi.tunggu_median_menit} mnt`} />
-                            <Kpi label="Chat 30 hari" value={String(kpi.percakapan)} />
-                        </dl>
-                    )}
-                </section>
-
-                {/* Percakapan. Mode fokus memakai elemen yang sama (isian & posisi gulir tetap). */}
-                {focus && (
-                    <button
-                        type="button"
-                        aria-label="Tutup mode fokus"
-                        tabIndex={-1}
-                        onClick={() => setFocus(false)}
-                        className="fixed inset-0 z-[45] cursor-default bg-gray-950/45"
-                    />
-                )}
-                <section
-                    aria-label={focus && active ? `Percakapan dengan ${active.nama}` : 'Percakapan'}
-                    role={focus ? 'dialog' : undefined}
-                    aria-modal={focus || undefined}
-                    data-fokus={focus || undefined}
-                    className={cn(
-                        'min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]',
-                        focus
-                            ? 'fixed inset-x-4 inset-y-4 z-[46] mx-auto flex max-w-5xl shadow-2xl md:inset-y-6'
-                            : cn(
-                                  'lg:flex lg:h-[calc(100vh-11.5rem)] lg:min-h-[600px]',
-                                  mobileThread && (active || loading === 'thread') ? 'flex' : 'hidden lg:flex',
-                              ),
-                    )}
-                    aria-busy={loading === 'thread'}
-                >
-                    {loading === 'thread' ? (
-                        <ThreadSkeleton />
-                    ) : !active || !step ? (
-                        <EmptyState counts={tabCounts} tabs={visibleTabs} onPick={switchTab} />
-                    ) : (
-                        <>
-                            {/* Kepala: siapa penanya dan siapa yang menangani, satu baris. */}
-                            <div data-tour="pesan.kepala" className="flex shrink-0 items-center gap-3 border-b border-gray-200 px-4 py-3">
+            {/* Daftar percakapan selebar halaman; percakapan dibuka di modal. */}
+            <section aria-label="Daftar percakapan" className="overflow-hidden rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)]">
+                {tabCounts && (
+                    <div
+                        data-tour="pesan.tabs"
+                        role="tablist"
+                        aria-label="Status percakapan"
+                        className="flex gap-1 overflow-x-auto border-b border-gray-200 px-3 [scrollbar-width:none] sm:px-4"
+                    >
+                        {visibleTabs.map((t) => {
+                            const on = tab === t.value;
+                            const n = tabCounts[t.value] ?? 0;
+                            const tone = TONE[t.tone];
+                            return (
                                 <button
+                                    key={t.value}
                                     type="button"
-                                    onClick={() => setMobileThread(false)}
-                                    className="-ml-1 rounded-lg p-1.5 text-gray-600 hover:bg-gray-100 lg:hidden"
-                                    aria-label="Kembali ke daftar"
-                                >
-                                    <ArrowLeft className="h-5 w-5" />
-                                </button>
-                                <Avatar label={active.inisial} tone={active.mode === 'ai' && !closed ? 'ai' : 'person'} />
-                                <div className="min-w-0 flex-1">
-                                    <h2 className="flex items-center gap-1.5 text-base leading-tight font-semibold text-gray-900">
-                                        <span className="truncate">{active.nama}</span>
-                                        {active.tipe === 'warga' && (
-                                            <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Warga terdaftar" />
-                                        )}
-                                        {active.krisis && (
-                                            <span className="shrink-0 rounded bg-[#d92d20] px-1.5 py-0.5 text-[11px] font-bold text-white uppercase">
-                                                Kritis
-                                            </span>
-                                        )}
-                                    </h2>
-                                    <p className="truncate text-[13px] text-gray-600">
-                                        {active.tipe === 'warga' ? 'Warga terdaftar' : active.kanal === 'whatsapp' ? 'WhatsApp' : 'Tamu'}
-                                        {active.referensi ? ` · ${active.referensi}` : ''}
-                                        {' · '}
-                                        <span className={cn('font-medium', handlerTone(active, closed))}>{handlerLabel(active, closed)}</span>
-                                    </p>
-                                </div>
-                                {canAct && !closed && !active.milik_saya && (
-                                    <button
-                                        type="button"
-                                        data-tour="pesan.ambil"
-                                        onClick={askTake}
-                                        aria-expanded={active.petugas ? confirmTake : undefined}
-                                        aria-keyshortcuts="A"
-                                        className="hover:border-primary hover:text-primary flex h-9 shrink-0 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800"
-                                    >
-                                        <Hand className="h-4 w-4" aria-hidden="true" />
-                                        <span className="hidden sm:inline">{active.petugas ? 'Ambil alih' : 'Ambil'}</span>
-                                    </button>
-                                )}
-                                <button
-                                    type="button"
-                                    data-tour="pesan.tombol-fokus"
-                                    onClick={() => setFocus((v) => !v)}
-                                    aria-pressed={focus}
-                                    title={focus ? 'Kembali ke tampilan biasa (Esc)' : 'Buka percakapan dalam jendela besar'}
+                                    role="tab"
+                                    aria-selected={on}
+                                    onClick={() => switchTab(t.value)}
+                                    title={t.hint}
                                     className={cn(
-                                        'hidden h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium lg:flex',
-                                        focus ? 'border-primary/40 bg-brand-soft text-primary' : 'border-gray-300 text-gray-800 hover:bg-gray-50',
+                                        '-mb-px flex shrink-0 items-center gap-2 border-b-[3px] px-3 py-3 text-sm font-bold whitespace-nowrap transition-colors',
+                                        tone.text,
+                                        on ? TAB_BORDER[t.tone] : 'border-transparent opacity-75 hover:opacity-100',
                                     )}
                                 >
-                                    {focus ? (
-                                        <Minimize2 className="h-4 w-4" aria-hidden="true" />
-                                    ) : (
-                                        <Maximize2 className="h-4 w-4" aria-hidden="true" />
-                                    )}
-                                    <span className={cn(!focus && detailsOpen && 'sr-only 2xl:not-sr-only')}>{focus ? 'Kecilkan' : 'Perbesar'}</span>
+                                    <t.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                    {t.label}
+                                    <span
+                                        className={cn(
+                                            'min-w-6 rounded-full px-1.5 py-px text-center text-xs font-bold tabular-nums ring-1 ring-inset',
+                                            tone.soft,
+                                            tone.text,
+                                            tone.ring,
+                                        )}
+                                    >
+                                        {n}
+                                    </span>
                                 </button>
-                                {!focus && (
+                            );
+                        })}
+                    </div>
+                )}
+                <div className="flex flex-wrap items-center gap-3 border-b border-gray-200 px-3 py-3 sm:px-4">
+                    <div data-tour="pesan.cari" className="relative w-full sm:max-w-sm sm:flex-1">
+                        <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+                        <label htmlFor="cari-percakapan" className="sr-only">
+                            Cari percakapan
+                        </label>
+                        <input
+                            id="cari-percakapan"
+                            ref={searchRef}
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            maxLength={100}
+                            placeholder="Cari nama, isi pesan, atau REF-…"
+                            className="focus:border-primary focus:ring-primary/20 h-10 w-full rounded-lg border border-gray-300 pr-9 pl-9 text-sm outline-none focus:ring-2"
+                        />
+                        <kbd className="absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-gray-200 px-1.5 text-[11px] text-gray-500 lg:block">
+                            /
+                        </kbd>
+                    </div>
+                    {!modalOpen && (
+                        <p data-tour="pesan.pilih" className="hidden text-[13px] text-gray-500 lg:block">
+                            Klik percakapan untuk membuka chat. Di dalam chat, tekan J atau K untuk berpindah.
+                        </p>
+                    )}
+                    {canAct && waAktif && (
+                        <button
+                            type="button"
+                            data-tour="pesan.catat-wa"
+                            onClick={() => setWaNewOpen(true)}
+                            className="ml-auto flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-[#1f8f4e]/30 bg-[#f1faf4] px-3.5 text-sm font-semibold text-[#176b3b] hover:bg-[#e3f4e9]"
+                        >
+                            <MessageCircle className="h-4 w-4" aria-hidden="true" /> Catat chat WhatsApp
+                        </button>
+                    )}
+                </div>
+                {nextUp && canAct && tab !== 'menunggu' && nextUp.id !== activeId && (
+                    <div className="border-b border-gray-200 px-3 py-2.5 sm:px-4">
+                        <NextUpCard next={nextUp} onTake={takeNext} />
+                    </div>
+                )}
+
+                <div
+                    aria-hidden="true"
+                    className="hidden grid-cols-[minmax(180px,1fr)_minmax(0,2.2fr)_96px_minmax(120px,0.8fr)_104px] gap-4 border-b border-gray-200 bg-gray-50/70 px-4 py-2 text-[11px] font-semibold tracking-[0.06em] text-gray-500 uppercase md:grid"
+                >
+                    <span>Warga</span>
+                    <span>Pesan terakhir</span>
+                    <span>Waktu</span>
+                    <span>Petugas</span>
+                    <span />
+                </div>
+                <ul data-tour="pesan.daftar" aria-busy={loading === 'list'} className="divide-y divide-gray-100">
+                    {loading === 'list' ? (
+                        <ListSkeleton />
+                    ) : conversations.length === 0 ? (
+                        <li className="px-6 py-14 text-center text-sm text-gray-500">
+                            {cari ? `Tidak ada percakapan yang cocok dengan "${cari}" di tab ini.` : 'Tidak ada percakapan di sini.'}
+                        </li>
+                    ) : (
+                        conversations.map((c, i) => (
+                            <li key={c.id} data-tour={i === 0 ? 'pesan.baris-pertama' : undefined}>
+                                <ConversationRow
+                                    c={c}
+                                    selected={modalOpen && active?.id === c.id}
+                                    typing={isTyping(c.id) && !c.hasil}
+                                    onOpen={() => open(c.id)}
+                                />
+                            </li>
+                        ))
+                    )}
+                </ul>
+            </section>
+
+            {/* Modal percakapan */}
+            {modalOpen && (
+                <>
+                    <div aria-hidden="true" onClick={closeModal} className="fixed inset-0 z-[43] bg-gray-950/50" />
+                    <section
+                        ref={modalRef}
+                        role="dialog"
+                        aria-modal="true"
+                        data-chat-modal=""
+                        tabIndex={-1}
+                        aria-label={active ? `Percakapan dengan ${active.nama}` : 'Memuat percakapan'}
+                        aria-busy={loading === 'thread'}
+                        className="fixed inset-0 z-[44] flex flex-col overflow-hidden bg-[var(--acd-surface,#fff)] outline-none lg:inset-x-6 lg:inset-y-5 lg:mx-auto lg:max-w-[1380px] lg:rounded-2xl lg:shadow-2xl"
+                    >
+                        {loading === 'thread' || !active || !step ? (
+                            <ThreadSkeleton />
+                        ) : (
+                            <>
+                                {/* Kepala: siapa penanya, siapa yang menangani, dan navigasi. */}
+                                <div data-tour="pesan.kepala" className="flex shrink-0 items-center gap-3 border-b border-gray-200 px-4 py-3 md:px-5">
+                                    <Avatar label={active.inisial} tone={active.mode === 'ai' && !closed ? 'ai' : 'person'} />
+                                    <div className="min-w-0 flex-1">
+                                        <h2 className="flex items-center gap-1.5 text-base leading-tight font-semibold text-gray-900">
+                                            <span className="truncate">{active.nama}</span>
+                                            {active.tipe === 'warga' && (
+                                                <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Warga terdaftar" />
+                                            )}
+                                            {active.krisis && (
+                                                <span className="shrink-0 rounded bg-[#d92d20] px-1.5 py-0.5 text-[11px] font-bold text-white uppercase">
+                                                    Kritis
+                                                </span>
+                                            )}
+                                        </h2>
+                                        <p className="truncate text-[13px] text-gray-600">
+                                            {active.tipe === 'warga' ? 'Warga terdaftar' : active.kanal === 'whatsapp' ? 'WhatsApp' : 'Tamu'}
+                                            {active.referensi ? ` · ${active.referensi}` : ''}
+                                            {' · '}
+                                            <span className={cn('font-medium', handlerTone(active, closed))}>{handlerLabel(active, closed)}</span>
+                                        </p>
+                                    </div>
+                                    {canAct && !closed && !active.milik_saya && (
+                                        <button
+                                            type="button"
+                                            data-tour="pesan.ambil"
+                                            onClick={askTake}
+                                            aria-expanded={active.petugas ? confirmTake : undefined}
+                                            aria-keyshortcuts="A"
+                                            className="bg-primary hover:bg-primary/90 flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-white"
+                                        >
+                                            <Hand className="h-4 w-4" aria-hidden="true" />
+                                            <span className="hidden sm:inline">{active.petugas ? 'Ambil alih' : 'Ambil'}</span>
+                                        </button>
+                                    )}
+                                    {canTransfer && active.milik_saya && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setTransferOpen(true)}
+                                            className="hidden h-9 shrink-0 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800 hover:bg-gray-50 md:flex"
+                                        >
+                                            <ArrowRightLeft className="h-4 w-4" aria-hidden="true" /> Teruskan
+                                        </button>
+                                    )}
                                     <button
                                         type="button"
                                         data-tour="pesan.tombol-detail"
@@ -763,388 +780,431 @@ export default function Chat({
                                         <PanelRight className="h-4 w-4" aria-hidden="true" />
                                         <span className="hidden sm:inline">Detail</span>
                                     </button>
-                                )}
-                                {focus && (
+                                    {index !== -1 && conversations.length > 1 && (
+                                        <div className="hidden shrink-0 items-center rounded-lg border border-gray-300 md:flex">
+                                            <button
+                                                type="button"
+                                                onClick={() => conversations[index - 1] && open(conversations[index - 1].id)}
+                                                disabled={index === 0}
+                                                aria-label="Percakapan sebelumnya"
+                                                aria-keyshortcuts="K"
+                                                title="Sebelumnya (K)"
+                                                className="flex h-9 w-8 items-center justify-center rounded-l-lg text-gray-700 hover:bg-gray-50 disabled:opacity-35"
+                                            >
+                                                <ChevronLeft className="h-4 w-4" />
+                                            </button>
+                                            <span className="px-1 text-xs whitespace-nowrap text-gray-600 tabular-nums">
+                                                {index + 1} dari {conversations.length}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => conversations[index + 1] && open(conversations[index + 1].id)}
+                                                disabled={index === conversations.length - 1}
+                                                aria-label="Percakapan berikutnya"
+                                                aria-keyshortcuts="J"
+                                                title="Berikutnya (J)"
+                                                className="flex h-9 w-8 items-center justify-center rounded-r-lg text-gray-700 hover:bg-gray-50 disabled:opacity-35"
+                                            >
+                                                <ChevronRight className="h-4 w-4" />
+                                            </button>
+                                        </div>
+                                    )}
                                     <button
                                         type="button"
-                                        onClick={() => setFocus(false)}
-                                        aria-label="Tutup jendela percakapan"
+                                        onClick={closeModal}
+                                        aria-label="Tutup percakapan"
+                                        aria-keyshortcuts="Escape"
+                                        title="Tutup (Esc)"
                                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100"
                                     >
                                         <X className="h-5 w-5" />
                                     </button>
-                                )}
-                            </div>
+                                </div>
 
-                            {active.krisis && (
-                                <div
-                                    role={active.krisis.aktif ? 'alert' : 'status'}
-                                    className={cn(
-                                        'flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-2.5 text-sm',
-                                        active.krisis.aktif
-                                            ? 'border-[#fecdca] bg-[#fef3f2] text-[#7a271a]'
-                                            : 'border-gray-200 bg-gray-50 text-gray-700',
-                                    )}
-                                >
-                                    <Siren className={cn('h-5 w-5 shrink-0', active.krisis.aktif && 'text-[#d92d20]')} aria-hidden="true" />
-                                    <span className="min-w-0 flex-1">
-                                        <b>Kritis: {active.krisis.jenis}.</b>{' '}
-                                        {active.krisis.aktif
-                                            ? 'TARA berhenti menjawab dan semua petugas layanan menerima alert. Balas atau ambil percakapan ini untuk menanganinya.'
-                                            : 'Alert sudah ditangani. Prioritaskan laporan ini; tiket yang terbit otomatis berdampak Kritis.'}
-                                    </span>
-                                    {canAct && (
-                                        <span className="flex gap-2">
-                                            {active.krisis.aktif && (
+                                {active.krisis && (
+                                    <div
+                                        role={active.krisis.aktif ? 'alert' : 'status'}
+                                        className={cn(
+                                            'flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2.5 text-sm md:px-5',
+                                            active.krisis.aktif
+                                                ? 'border-[#fecdca] bg-[#fef3f2] text-[#7a271a]'
+                                                : 'border-gray-200 bg-gray-50 text-gray-700',
+                                        )}
+                                    >
+                                        <Siren className={cn('h-5 w-5 shrink-0', active.krisis.aktif && 'text-[#d92d20]')} aria-hidden="true" />
+                                        <span className="min-w-0 flex-1 basis-64">
+                                            <b>Kritis: {active.krisis.jenis}.</b>{' '}
+                                            {active.krisis.aktif
+                                                ? 'TARA berhenti menjawab dan semua petugas layanan menerima alert. Balas atau ambil percakapan ini untuk menanganinya.'
+                                                : 'Alert sudah ditangani. Prioritaskan laporan ini; tiket yang terbit otomatis berdampak Kritis.'}
+                                        </span>
+                                        {canAct && (
+                                            <span className="flex shrink-0 gap-2">
+                                                {active.krisis.aktif && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => router.post(`/admin/chat/${active.id}/krisis`, {}, { preserveScroll: true })}
+                                                        className="h-8 rounded-lg bg-[#b42318] px-3 text-[13px] font-semibold text-white hover:bg-[#912018]"
+                                                    >
+                                                        Sudah ditangani
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
-                                                    onClick={() => router.post(`/admin/chat/${active.id}/krisis`, {}, { preserveScroll: true })}
-                                                    className="rounded-lg bg-[#b42318] px-3 py-1.5 font-semibold text-white hover:bg-[#912018]"
+                                                    onClick={() =>
+                                                        router.post(`/admin/chat/${active.id}/krisis`, { bukan: true }, { preserveScroll: true })
+                                                    }
+                                                    className="h-8 rounded-lg border border-current px-3 text-[13px] font-semibold hover:bg-white/60"
                                                 >
-                                                    Sudah ditangani
+                                                    Bukan krisis
                                                 </button>
-                                            )}
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    router.post(`/admin/chat/${active.id}/krisis`, { bukan: true }, { preserveScroll: true })
-                                                }
-                                                className="rounded-lg border border-current px-3 py-1.5 font-semibold hover:bg-white/60"
-                                            >
-                                                Bukan krisis
-                                            </button>
-                                        </span>
-                                    )}
-                                </div>
-                            )}
-
-                            {canAct && !closed && confirmTake && active.petugas && !active.milik_saya && (
-                                <div
-                                    role="alert"
-                                    className="flex shrink-0 flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
-                                >
-                                    <span className="min-w-0 flex-1">
-                                        Percakapan ini sedang ditangani <b>{active.petugas}</b>. Bila Anda ambil alih, Anda yang menjadi penanggung
-                                        jawab.
-                                    </span>
-                                    <span className="flex gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => setConfirmTake(false)}
-                                            className="rounded-lg px-3 py-1.5 text-gray-700 hover:bg-amber-100"
-                                        >
-                                            Batal
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={take}
-                                            className="bg-primary hover:bg-primary/90 rounded-lg px-3 py-1.5 font-medium text-white"
-                                        >
-                                            Ya, ambil alih
-                                        </button>
-                                    </span>
-                                </div>
-                            )}
-
-                            {others.length > 0 && !closed && (
-                                <p
-                                    role="status"
-                                    data-tour="pesan.juga-membuka"
-                                    className="flex shrink-0 items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-950"
-                                >
-                                    <Eye className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
-                                    <span>
-                                        <b>{others.map((o) => o.nama).join(', ')}</b> juga sedang membuka percakapan ini.
-                                        {canAct && !active.milik_saya ? ' Koordinasikan dulu sebelum mengambil alih.' : ''}
-                                    </span>
-                                </p>
-                            )}
-
-                            {focus && canAct && (
-                                <div className={cn('flex shrink-0 items-center gap-3 border-b border-gray-200 px-4 py-2', TONE[step.tone].soft)}>
-                                    <step.icon className={cn('h-4 w-4 shrink-0', TONE[step.tone].text)} aria-hidden="true" />
-                                    <p className={cn('min-w-0 flex-1 truncate text-sm font-semibold', TONE[step.tone].text)}>{step.title}</p>
-                                    {step.primary?.action && (
-                                        <button
-                                            type="button"
-                                            onClick={() => step.primary?.action && runAction(step.primary.action)}
-                                            className={cn(
-                                                'flex h-8 shrink-0 items-center rounded-md px-3 text-[13px] font-semibold text-white',
-                                                TONE[step.tone].solid,
-                                            )}
-                                        >
-                                            {step.primary.label}
-                                        </button>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* Langkah berikutnya: satu kalimat, satu tombol utama, dan alur tiga langkah.
-                                Isian yang dibuka tampil di bawahnya dan bisa digulir. */}
-                            <div
-                                className={cn(
-                                    'shrink-0 overflow-y-auto border-b border-gray-200 empty:hidden',
-                                    // Mode fokus: hanya chat; langkah & tindakan kembali saat dikecilkan.
-                                    focus && 'hidden',
-                                    form || accountMode ? 'max-h-[62%]' : 'max-h-[45%]',
+                                            </span>
+                                        )}
+                                    </div>
                                 )}
-                            >
-                                {!docked && stepProps && <NextStepStrip {...stepProps} />}
-                                {canAct && !closed && active.serah_terima && active.milik_saya && (
+
+                                {canAct && !closed && confirmTake && active.petugas && !active.milik_saya && (
                                     <div
-                                        data-tour="pesan.serah-terima"
-                                        className="border-t border-gray-100 bg-[var(--acd-surface,#fff)] px-4 py-3 text-sm"
+                                        role="alert"
+                                        className="flex shrink-0 flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 md:px-5"
                                     >
-                                        <p className="flex items-center gap-1.5 font-semibold text-gray-900">
-                                            <ArrowRightLeft className="h-4 w-4 text-sky-700" aria-hidden="true" />
-                                            Diteruskan {active.serah_terima.oleh ? `oleh ${active.serah_terima.oleh}` : ''} ·{' '}
-                                            <span className="font-normal text-gray-600">{formatRelative(active.serah_terima.pada)}</span>
-                                        </p>
-                                        {active.serah_terima.catatan && <p className="mt-1 text-gray-700">{active.serah_terima.catatan}</p>}
-                                    </div>
-                                )}
-                                {canIssue && !running && form === 'tiket' && ticketOptions && (
-                                    <div className="border-t border-gray-200 bg-[var(--acd-surface,#fff)] px-4 py-4">
-                                        <VerificationPanel
-                                            key={active.id}
-                                            conversationId={active.id}
-                                            options={ticketOptions}
-                                            portals={referralPortals}
-                                            suggestedPortal={active.portal_saran ?? null}
-                                            units={unitOptions}
-                                            canDispose={canDispose}
-                                            onCancel={() => setForm(null)}
-                                        />
-                                    </div>
-                                )}
-                                {canAct && accountMode !== null && (
-                                    <AccountStrip
-                                        key={`f-${active.id}`}
-                                        conversationId={active.id}
-                                        guest={active.tipe === 'tamu'}
-                                        account={active.akun ?? null}
-                                        defaultName={active.nama}
-                                        defaultContact={active.kontak ?? null}
-                                        mode={accountMode}
-                                        onMode={setAccountMode}
-                                    />
-                                )}
-                                {canAct && !closed && active.tunggu_warga && (
-                                    <div className="border-t border-gray-100 px-4 py-3">
-                                        <WaitingCitizenBar
-                                            key={`t-${active.id}`}
-                                            conversationId={active.id}
-                                            waiting={active.tunggu_warga}
-                                            nudgeText={nudgeText}
-                                            canClose={running === null || running.boleh_tutup}
-                                            ticket={running?.nomor}
-                                        />
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Pesan */}
-                            <div data-tour="pesan.utas" className="min-h-[360px] flex-1 overflow-y-auto bg-gray-50/60 px-4 py-5 md:px-6 lg:min-h-0">
-                                {active.mode === 'ai' && !closed && (
-                                    <p
-                                        data-tour="pesan.catatan-ai"
-                                        className="mx-auto mb-5 flex max-w-3xl items-center gap-2 rounded-lg bg-violet-50 px-4 py-2.5 text-sm text-violet-900"
-                                    >
-                                        <Bot className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                        Sedang dijawab asisten. Membalas atau mengambil percakapan akan menghentikan asisten.
-                                    </p>
-                                )}
-                                <ol className="mx-auto max-w-3xl space-y-6">
-                                    {active.messages.map((m) => (
-                                        <MessageItem key={m.id} message={m} participant={active.nama} initial={active.inisial} />
-                                    ))}
-                                    {activeTyping && <TypingItem participant={active.nama} initial={active.inisial} />}
-                                </ol>
-                                <div ref={bottomRef} />
-                            </div>
-
-                            {/* Kolom tulis */}
-                            {closed && !(running && canAct) ? (
-                                <p className="shrink-0 border-t border-gray-200 px-4 py-3 text-center text-sm text-gray-600">
-                                    Percakapan ditutup. Akan terbuka lagi bila warga menulis pesan baru.
-                                </p>
-                            ) : canAct && active.kanal === 'whatsapp' && active.whatsapp ? (
-                                <div
-                                    data-tour="pesan.balas-wa"
-                                    className="flex shrink-0 items-center gap-2.5 border-t border-gray-200 bg-[#f1faf4] px-4 py-2.5 text-[13px] text-gray-700"
-                                >
-                                    <MessageCircle className="h-4 w-4 shrink-0 text-[#1f8f4e]" aria-hidden="true" />
-                                    <span className="min-w-0 flex-1 leading-snug">
-                                        Balas dari <b>WhatsApp Contact Center</b>, lalu impor chatnya.
-                                    </span>
-                                    <OpenWhatsAppButton href={active.whatsapp.buka_chat}>Buka chat</OpenWhatsAppButton>
-                                    <button
-                                        type="button"
-                                        onClick={() => setWaImportOpen(true)}
-                                        className="h-8 shrink-0 rounded-lg border border-gray-300 bg-white px-3 text-[13px] font-semibold text-gray-800 hover:bg-gray-50"
-                                    >
-                                        Impor
-                                    </button>
-                                </div>
-                            ) : canAct && !closed && !running && active.mode !== 'ai' && active.petugas && !active.milik_saya ? (
-                                <div
-                                    data-tour="pesan.balas-terkunci"
-                                    className="flex shrink-0 flex-wrap items-center gap-3 border-t border-gray-200 px-4 py-3 text-sm text-gray-700"
-                                >
-                                    <Lock className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
-                                    <span className="min-w-0 flex-1">
-                                        Sedang ditangani <b>{active.petugas}</b>
-                                        {active.petugas_istirahat ? ' (istirahat)' : ''}. Ambil alih dulu supaya warga tidak menerima dua jawaban.
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={askTake}
-                                        className="bg-primary hover:bg-primary/90 h-9 shrink-0 rounded-lg px-3.5 text-sm font-semibold text-white"
-                                    >
-                                        Ambil alih
-                                    </button>
-                                </div>
-                            ) : !canAct ? (
-                                <p
-                                    data-tour="pesan.balas-lihat"
-                                    className="shrink-0 border-t border-gray-200 px-4 py-3 text-center text-sm text-gray-600"
-                                >
-                                    Akses Anda hanya Lihat, jadi tidak dapat membalas percakapan ini.
-                                </p>
-                            ) : (
-                                <form data-tour="pesan.balas" onSubmit={submit} className="shrink-0 border-t border-gray-200 px-4 pt-2.5 pb-3">
-                                    <div className="mb-2 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
-                                        <span className="flex shrink-0 items-center gap-1 text-xs text-gray-500">
-                                            <Zap className="h-3.5 w-3.5" aria-hidden="true" /> Balasan cepat
+                                        <span className="min-w-0 flex-1">
+                                            Percakapan ini sedang ditangani <b>{active.petugas}</b>. Bila Anda ambil alih, Anda yang menjadi
+                                            penanggung jawab.
                                         </span>
-                                        <button
-                                            type="button"
-                                            data-tour="pesan.perkenalan"
-                                            title="Perkenalkan diri Anda dengan nama dan peran"
-                                            onClick={() => {
-                                                reply.setData('body', introMessage(active.nama, saya));
-                                                replyRef.current?.focus();
-                                            }}
-                                            className="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold"
-                                        >
-                                            <UserRound className="h-3.5 w-3.5" aria-hidden="true" /> Perkenalan
-                                        </button>
-                                        {quickReplies.map((q) => (
+                                        <span className="flex gap-2">
                                             <button
-                                                key={q.id}
                                                 type="button"
-                                                title={q.body}
-                                                onClick={() => {
-                                                    reply.setData('body', fillQuickReply(q.body, active.nama, saya.nama));
-                                                    replyRef.current?.focus();
-                                                }}
-                                                className="hover:border-primary hover:text-primary shrink-0 rounded-md border border-gray-200 px-2 py-1 text-xs font-medium text-gray-700"
+                                                onClick={() => setConfirmTake(false)}
+                                                className="rounded-lg px-3 py-1.5 text-gray-700 hover:bg-amber-100"
                                             >
-                                                {q.label}
+                                                Batal
                                             </button>
-                                        ))}
-                                        <button
-                                            type="button"
-                                            onClick={() => setQuickOpen(true)}
-                                            className="text-primary shrink-0 rounded-md px-2 py-1 text-xs font-semibold hover:underline"
-                                        >
-                                            {quickReplies.length ? 'Atur' : 'Tambah balasan cepat'}
-                                        </button>
+                                            <button
+                                                type="button"
+                                                onClick={take}
+                                                className="bg-primary hover:bg-primary/90 rounded-lg px-3 py-1.5 font-medium text-white"
+                                            >
+                                                Ya, ambil alih
+                                            </button>
+                                        </span>
                                     </div>
-                                    <div className="flex items-end gap-2">
-                                        <label htmlFor="balasan" className="sr-only">
-                                            Balasan untuk warga
-                                        </label>
-                                        <textarea
-                                            id="balasan"
-                                            ref={replyRef}
-                                            rows={2}
-                                            value={reply.data.body}
-                                            onChange={(e) => reply.setData('body', e.target.value)}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                                                    e.preventDefault();
-                                                    submit();
-                                                }
-                                            }}
-                                            placeholder={`Tulis balasan untuk ${active.nama}…`}
-                                            autoComplete="off"
-                                            className="focus:border-primary focus:ring-primary/20 max-h-40 min-h-12 min-w-0 flex-1 resize-y rounded-lg border border-gray-300 bg-[var(--acd-surface,#fff)] px-3.5 py-2.5 text-[15px] outline-none focus:ring-2"
-                                        />
-                                        <button
-                                            type="submit"
-                                            disabled={reply.processing || reply.data.body.trim() === ''}
-                                            aria-label="Kirim balasan"
-                                            className="bg-primary hover:bg-primary/90 flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-white disabled:opacity-50"
-                                        >
-                                            <SendHorizontal className="h-5 w-5" />
-                                        </button>
-                                    </div>
-                                    <p className="mt-1.5 text-xs text-gray-500">
-                                        {!active.milik_saya && !active.petugas
-                                            ? 'Mengirim balasan otomatis menjadikan Anda penanggung jawab percakapan ini. '
-                                            : ''}
-                                        Enter untuk kirim, Shift+Enter untuk baris baru.
-                                    </p>
-                                </form>
-                            )}
-                        </>
-                    )}
-                </section>
+                                )}
 
-                {/* Detail: menempel di layar lebar, laci di layar lebih kecil. */}
-                {active && detailsOpen && !focus && loading !== 'thread' && (
-                    <>
-                        <button
-                            type="button"
-                            aria-label="Tutup detail"
-                            onClick={() => setDetailsOpen(false)}
-                            className="fixed inset-0 z-40 bg-black/30 xl:hidden"
-                        />
-                        <aside
-                            id="detail-percakapan"
-                            data-tour="pesan.detail"
-                            aria-label="Detail percakapan"
-                            className="fixed inset-y-0 right-0 z-50 w-[min(340px,92vw)] overflow-y-auto border-l border-gray-200 bg-[var(--acd-surface,#fff)] shadow-xl xl:static xl:z-auto xl:h-[calc(100vh-11.5rem)] xl:min-h-[600px] xl:w-auto xl:rounded-xl xl:border xl:shadow-none"
-                        >
-                            <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
-                                <h2 className="text-sm font-semibold text-gray-900">Detail percakapan</h2>
-                                <button
-                                    type="button"
-                                    onClick={() => setDetailsOpen(false)}
-                                    className="rounded-lg p-1.5 text-gray-600 hover:bg-gray-100"
-                                    aria-label="Tutup detail"
-                                >
-                                    <X className="h-4 w-4" />
-                                </button>
-                            </div>
-                            {docked && stepProps && <NextStepPanel {...stepProps} />}
-                            <DetailPanel
-                                active={active}
-                                aiEnabled={aiEnabled}
-                                canAct={canAct}
-                                closed={closed}
-                                dataState={dataState}
-                                onSendData={sendReporterForm}
-                                account={
-                                    canAct ? (
-                                        <AccountStrip
-                                            key={active.id}
-                                            conversationId={active.id}
-                                            guest={active.tipe === 'tamu'}
-                                            account={active.akun ?? null}
-                                            defaultName={active.nama}
-                                            defaultContact={active.kontak ?? null}
-                                            mode={null}
-                                            onMode={setAccountMode}
-                                        />
-                                    ) : null
-                                }
-                            />
-                        </aside>
-                    </>
-                )}
-            </div>
+                                {others.length > 0 && !closed && (
+                                    <p
+                                        role="status"
+                                        data-tour="pesan.juga-membuka"
+                                        className="flex shrink-0 items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-950 md:px-5"
+                                    >
+                                        <Eye className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                                        <span>
+                                            <b>{others.map((o) => o.nama).join(', ')}</b> juga sedang membuka percakapan ini.
+                                            {canAct && !active.milik_saya ? ' Koordinasikan dulu sebelum mengambil alih.' : ''}
+                                        </span>
+                                    </p>
+                                )}
+
+                                <div className="relative flex min-h-0 flex-1">
+                                    <div className="flex min-w-0 flex-1 flex-col">
+                                        {/* Langkah berikutnya (saat panel detail tidak menempel) dan isian yang dibuka. */}
+                                        <div
+                                            className={cn(
+                                                'shrink-0 overflow-y-auto border-b border-gray-200 empty:hidden',
+                                                form || accountMode ? 'max-h-[62%]' : 'max-h-[45%]',
+                                            )}
+                                        >
+                                            {!docked && stepProps && <NextStepStrip {...stepProps} />}
+                                            {canAct && !closed && active.serah_terima && active.milik_saya && (
+                                                <div
+                                                    data-tour="pesan.serah-terima"
+                                                    className="border-t border-gray-100 bg-[var(--acd-surface,#fff)] px-4 py-3 text-sm first:border-t-0"
+                                                >
+                                                    <p className="flex items-center gap-1.5 font-semibold text-gray-900">
+                                                        <ArrowRightLeft className="h-4 w-4 text-sky-700" aria-hidden="true" />
+                                                        Diteruskan {active.serah_terima.oleh ? `oleh ${active.serah_terima.oleh}` : ''} ·{' '}
+                                                        <span className="font-normal text-gray-600">{formatRelative(active.serah_terima.pada)}</span>
+                                                    </p>
+                                                    {active.serah_terima.catatan && (
+                                                        <p className="mt-1 text-gray-700">{active.serah_terima.catatan}</p>
+                                                    )}
+                                                </div>
+                                            )}
+                                            {canIssue && !running && form === 'tiket' && ticketOptions && (
+                                                <div className="border-t border-gray-200 bg-[var(--acd-surface,#fff)] px-4 py-4 first:border-t-0">
+                                                    <VerificationPanel
+                                                        key={active.id}
+                                                        conversationId={active.id}
+                                                        options={ticketOptions}
+                                                        portals={referralPortals}
+                                                        suggestedPortal={active.portal_saran ?? null}
+                                                        units={unitOptions}
+                                                        canDispose={canDispose}
+                                                        onCancel={() => setForm(null)}
+                                                    />
+                                                </div>
+                                            )}
+                                            {canAct && accountMode !== null && (
+                                                <AccountStrip
+                                                    key={`f-${active.id}`}
+                                                    conversationId={active.id}
+                                                    guest={active.tipe === 'tamu'}
+                                                    account={active.akun ?? null}
+                                                    defaultName={active.nama}
+                                                    defaultContact={active.kontak ?? null}
+                                                    mode={accountMode}
+                                                    onMode={setAccountMode}
+                                                />
+                                            )}
+                                            {canAct && !closed && active.tunggu_warga && (
+                                                <div className="border-t border-gray-100 px-4 py-3 first:border-t-0">
+                                                    <WaitingCitizenBar
+                                                        key={`t-${active.id}`}
+                                                        conversationId={active.id}
+                                                        waiting={active.tunggu_warga}
+                                                        nudgeText={nudgeText}
+                                                        canClose={running === null || running.boleh_tutup}
+                                                        ticket={running?.nomor}
+                                                    />
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Pesan */}
+                                        <div
+                                            data-tour="pesan.utas"
+                                            role="log"
+                                            aria-label={`Pesan dengan ${active.nama}`}
+                                            className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-8"
+                                        >
+                                            {active.mode === 'ai' && !closed && (
+                                                <p
+                                                    data-tour="pesan.catatan-ai"
+                                                    className="mx-auto mb-5 flex max-w-3xl items-center gap-2 rounded-lg border border-amber-200/70 bg-amber-50/70 px-4 py-2.5 text-sm text-gray-800"
+                                                >
+                                                    <Bot className="h-4 w-4 shrink-0 text-amber-800" aria-hidden="true" />
+                                                    Sedang dijawab asisten. Membalas atau mengambil percakapan akan menghentikan asisten.
+                                                </p>
+                                            )}
+                                            <ThreadList
+                                                className="mx-auto max-w-3xl"
+                                                messages={active.messages}
+                                                participant={active.nama}
+                                                initial={active.inisial}
+                                                typing={activeTyping}
+                                            />
+                                            <div ref={bottomRef} />
+                                        </div>
+
+                                        {/* Kolom tulis */}
+                                        {closed && !(running && canAct) ? (
+                                            <p className="shrink-0 border-t border-gray-200 px-4 py-3 text-center text-sm text-gray-600">
+                                                Percakapan ditutup. Akan terbuka lagi bila warga menulis pesan baru.
+                                            </p>
+                                        ) : canAct && active.kanal === 'whatsapp' && active.whatsapp ? (
+                                            <div
+                                                data-tour="pesan.balas-wa"
+                                                className="flex shrink-0 items-center gap-2.5 border-t border-gray-200 bg-[#f1faf4] px-4 py-3 text-[13px] text-gray-700"
+                                            >
+                                                <MessageCircle className="h-4 w-4 shrink-0 text-[#1f8f4e]" aria-hidden="true" />
+                                                {WHATSAPP_MANUAL_AKTIF ? (
+                                                    <>
+                                                        <span className="min-w-0 flex-1 leading-snug">
+                                                            Balas dari <b>WhatsApp Contact Center</b>, lalu impor chatnya.
+                                                        </span>
+                                                        <OpenWhatsAppButton href={active.whatsapp.buka_chat}>Buka chat</OpenWhatsAppButton>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setWaImportOpen(true)}
+                                                            className="h-8 shrink-0 rounded-lg border border-gray-300 bg-white px-3 text-[13px] font-semibold text-gray-800 hover:bg-gray-50"
+                                                        >
+                                                            Impor
+                                                        </button>
+                                                    </>
+                                                ) : (
+                                                    <span className="min-w-0 flex-1 leading-snug">
+                                                        {WHATSAPP_NONAKTIF_TEKS} Riwayat chat tetap bisa dibaca.
+                                                    </span>
+                                                )}
+                                            </div>
+                                        ) : canAct && !closed && !running && active.mode !== 'ai' && active.petugas && !active.milik_saya ? (
+                                            <div
+                                                data-tour="pesan.balas-terkunci"
+                                                className="flex shrink-0 flex-wrap items-center gap-3 border-t border-gray-200 px-4 py-3 text-sm text-gray-700"
+                                            >
+                                                <Lock className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
+                                                <span className="min-w-0 flex-1">
+                                                    Sedang ditangani <b>{active.petugas}</b>
+                                                    {active.petugas_istirahat ? ' (istirahat)' : ''}. Ambil alih dulu supaya warga tidak menerima dua
+                                                    jawaban.
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={askTake}
+                                                    className="bg-primary hover:bg-primary/90 h-9 shrink-0 rounded-lg px-3.5 text-sm font-semibold text-white"
+                                                >
+                                                    Ambil alih
+                                                </button>
+                                            </div>
+                                        ) : !canAct ? (
+                                            <p
+                                                data-tour="pesan.balas-lihat"
+                                                className="shrink-0 border-t border-gray-200 px-4 py-3 text-center text-sm text-gray-600"
+                                            >
+                                                Akses Anda hanya Lihat, jadi tidak dapat membalas percakapan ini.
+                                            </p>
+                                        ) : (
+                                            <form
+                                                data-tour="pesan.balas"
+                                                onSubmit={submit}
+                                                className="shrink-0 border-t border-gray-200 px-4 pt-2.5 pb-3 md:px-5"
+                                            >
+                                                <div className="mb-2 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+                                                    <span className="flex shrink-0 items-center gap-1 pr-1 text-xs font-medium text-gray-500">
+                                                        <Zap className="h-3.5 w-3.5" aria-hidden="true" /> Balasan cepat
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        data-tour="pesan.perkenalan"
+                                                        title="Perkenalkan diri Anda dengan nama dan peran"
+                                                        onClick={() => {
+                                                            reply.setData('body', introMessage(active.nama, saya));
+                                                            replyRef.current?.focus();
+                                                        }}
+                                                        className="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold"
+                                                    >
+                                                        <UserRound className="h-3.5 w-3.5" aria-hidden="true" /> Perkenalan
+                                                    </button>
+                                                    {quickReplies.map((q) => (
+                                                        <button
+                                                            key={q.id}
+                                                            type="button"
+                                                            title={q.body}
+                                                            onClick={() => {
+                                                                reply.setData('body', fillQuickReply(q.body, active.nama, saya.nama));
+                                                                replyRef.current?.focus();
+                                                            }}
+                                                            className="hover:border-primary hover:text-primary h-7 shrink-0 rounded-full border border-gray-200 px-2.5 text-xs font-medium text-gray-700"
+                                                        >
+                                                            {q.label}
+                                                        </button>
+                                                    ))}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setQuickOpen(true)}
+                                                        className="text-primary h-7 shrink-0 rounded-md px-2 text-xs font-semibold hover:underline"
+                                                    >
+                                                        {quickReplies.length ? 'Atur' : 'Tambah balasan cepat'}
+                                                    </button>
+                                                </div>
+                                                <div className="focus-within:border-primary focus-within:ring-primary/20 rounded-xl border border-gray-300 bg-[var(--acd-surface,#fff)] focus-within:ring-2">
+                                                    <label htmlFor="balasan" className="sr-only">
+                                                        Balasan untuk warga
+                                                    </label>
+                                                    <textarea
+                                                        id="balasan"
+                                                        ref={replyRef}
+                                                        rows={2}
+                                                        value={reply.data.body}
+                                                        onChange={(e) => reply.setData('body', e.target.value)}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                                                                e.preventDefault();
+                                                                submit();
+                                                            }
+                                                        }}
+                                                        placeholder={`Tulis balasan untuk ${active.nama}…`}
+                                                        autoComplete="off"
+                                                        className="block max-h-40 min-h-14 w-full resize-none rounded-t-xl bg-transparent px-3.5 pt-3 pb-1 text-[15px] outline-none"
+                                                    />
+                                                    <div className="flex items-center gap-3 px-3 pb-2.5">
+                                                        <p className="min-w-0 flex-1 text-xs text-gray-500">
+                                                            {!active.milik_saya && !active.petugas ? (
+                                                                'Mengirim balasan menjadikan Anda penanggung jawab percakapan ini.'
+                                                            ) : (
+                                                                <span className="hidden sm:inline">
+                                                                    Enter kirim · Shift+Enter baris baru · Esc tutup
+                                                                </span>
+                                                            )}
+                                                        </p>
+                                                        <button
+                                                            type="submit"
+                                                            disabled={reply.processing || reply.data.body.trim() === ''}
+                                                            className="bg-primary hover:bg-primary/90 flex h-9 shrink-0 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-50"
+                                                        >
+                                                            Kirim <SendHorizontal className="h-4 w-4" aria-hidden="true" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </form>
+                                        )}
+                                    </div>
+
+                                    {/* Detail: menempel di samping chat pada modal lebar, laci di layar lebih kecil. */}
+                                    {detailsOpen && (
+                                        <>
+                                            {!docked && (
+                                                <button
+                                                    type="button"
+                                                    aria-label="Tutup detail"
+                                                    onClick={() => setDetailsOpen(false)}
+                                                    className="absolute inset-0 z-10 bg-black/25"
+                                                />
+                                            )}
+                                            <aside
+                                                id="detail-percakapan"
+                                                data-tour="pesan.detail"
+                                                aria-label="Detail percakapan"
+                                                className={cn(
+                                                    'overflow-y-auto border-l border-gray-200 bg-[var(--acd-surface,#fff)]',
+                                                    docked ? 'w-[340px] shrink-0' : 'absolute inset-y-0 right-0 z-20 w-[min(360px,92%)] shadow-xl',
+                                                )}
+                                            >
+                                                {!docked && (
+                                                    <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-[var(--acd-surface,#fff)] px-4 py-3">
+                                                        <h2 className="text-sm font-semibold text-gray-900">Detail percakapan</h2>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setDetailsOpen(false)}
+                                                            className="rounded-lg p-1.5 text-gray-600 hover:bg-gray-100"
+                                                            aria-label="Tutup detail"
+                                                        >
+                                                            <X className="h-4 w-4" />
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                {docked && stepProps && <NextStepPanel {...stepProps} />}
+                                                <DetailPanel
+                                                    active={active}
+                                                    aiEnabled={aiEnabled}
+                                                    canAct={canAct}
+                                                    closed={closed}
+                                                    dataState={dataState}
+                                                    onSendData={sendReporterForm}
+                                                    account={
+                                                        canAct ? (
+                                                            <AccountStrip
+                                                                key={active.id}
+                                                                conversationId={active.id}
+                                                                guest={active.tipe === 'tamu'}
+                                                                account={active.akun ?? null}
+                                                                defaultName={active.nama}
+                                                                defaultContact={active.kontak ?? null}
+                                                                mode={null}
+                                                                onMode={setAccountMode}
+                                                            />
+                                                        ) : null
+                                                    }
+                                                />
+                                            </aside>
+                                        </>
+                                    )}
+                                </div>
+                            </>
+                        )}
+                    </section>
+                </>
+            )}
             {canAct && <QuickReplyManager open={quickOpen} onOpenChange={setQuickOpen} replies={quickReplies} />}
             {canAct && waAktif && <NewWhatsAppDialog open={waNewOpen} onOpenChange={setWaNewOpen} />}
             {canAct && active?.kanal === 'whatsapp' && (
@@ -1561,6 +1621,15 @@ function nextStep(
             tour: 'pesan.aksi',
         };
     }
+    if (active.kanal === 'whatsapp' && !WHATSAPP_MANUAL_AKTIF) {
+        return {
+            tone: 'gray',
+            icon: MessageCircle,
+            title: 'WhatsApp sementara dinonaktifkan',
+            text: 'Percakapan ini lewat WhatsApp. Buka chat dan impor chat dinonaktifkan sementara; riwayatnya tetap bisa dibaca.',
+            tour: 'pesan.aksi',
+        };
+    }
     if (active.kanal === 'whatsapp' && active.whatsapp) {
         const wa = active.whatsapp;
         if (!wa.impor_terakhir) {
@@ -1680,7 +1749,9 @@ function secondaryActions({
         ...(canIssue ? [{ key: 'tiket' as const, label: 'Verifikasi & disposisi' }] : []),
         // Chat web: formulir dikirim ke chat. WhatsApp: link pendaftaran di panel WhatsApp.
         ...(active.kanal === 'whatsapp'
-            ? [{ key: 'impor' as const, label: 'Impor chat' }]
+            ? WHATSAPP_MANUAL_AKTIF
+                ? [{ key: 'impor' as const, label: 'Impor chat' }]
+                : []
             : dataState === 'benar'
               ? []
               : [{ key: 'data' as const, label: dataState === 'none' ? 'Kirim formulir data pelapor' : 'Kirim ulang formulir' }]),
@@ -1730,8 +1801,8 @@ function NextStepStrip(props: StepProps) {
     const tone = TONE[step.tone];
     const secondary = secondaryActions(props);
     return (
-        <div data-tour={step.tour} className={cn('flex items-center gap-3 px-4 py-2.5', tone.soft)}>
-            <div className="min-w-0 flex-1">
+        <div data-tour={step.tour} className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5', tone.soft)}>
+            <div className="min-w-0 flex-1 basis-56">
                 <p className={cn('line-clamp-2 text-[13.5px] leading-snug font-semibold', tone.text)} title={step.text}>
                     {step.title}
                 </p>
@@ -1953,57 +2024,95 @@ function ConversationRow({ c, selected, typing, onOpen }: { c: Conversation; sel
                 : status === 'ai'
                   ? 'Dijawab asisten'
                   : (c.hasil ?? 'Selesai');
+    const extra = [
+        c.alasan && status === 'menunggu' ? c.alasan : null,
+        c.butuh_dihubungi ? 'Minta dihubungi' : null,
+        c.tunggu_warga?.lewat ? `Menunggu warga ${formatMinutes(minutesSince(c.tunggu_warga.sejak))}` : null,
+    ].filter(Boolean) as string[];
+    const handler = c.petugas && status !== 'selesai' ? c.petugas : status === 'ai' ? 'Asisten' : status === 'selesai' ? (c.petugas ?? '—') : null;
 
     return (
         <button
             type="button"
+            data-row={c.id}
             onClick={onOpen}
             aria-current={selected ? 'true' : undefined}
-            className={cn('flex w-full gap-3 px-3.5 py-3 text-left transition-colors', selected ? 'bg-brand-soft' : 'hover:bg-gray-50')}
+            className={cn(
+                'group relative grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-3 text-left transition-colors md:grid-cols-[minmax(180px,1fr)_minmax(0,2.2fr)_96px_minmax(120px,0.8fr)_104px] md:items-center',
+                selected ? 'bg-brand-soft' : 'hover:bg-gray-50',
+                c.unread > 0 && !selected && 'bg-sky-50/40',
+            )}
         >
-            <Avatar label={c.inisial} tone={status === 'ai' ? 'ai' : 'person'} />
-            <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-1 font-semibold text-gray-900">
-                        <span className="truncate">{c.nama}</span>
+            {c.krisis && (
+                <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-1', c.krisis.aktif ? 'bg-[#d92d20]' : 'bg-[#d92d20]/40')} />
+            )}
+            {/* Warga */}
+            <span className="flex min-w-0 items-center gap-3">
+                <Avatar label={c.inisial} tone={status === 'ai' ? 'ai' : 'person'} />
+                <span className="min-w-0">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                        {c.unread > 0 && <span className="h-2 w-2 shrink-0 rounded-full bg-sky-600" aria-hidden="true" />}
+                        <span className={cn('truncate text-gray-900', c.unread > 0 ? 'font-bold' : 'font-semibold')}>{c.nama}</span>
                         {c.tipe === 'warga' && <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Warga terdaftar" />}
+                        {c.unread > 0 && <span className="sr-only">, {c.unread} pesan belum dibaca</span>}
                     </span>
-                    {status === 'menunggu' ? (
-                        <span className={cn('shrink-0 text-xs font-semibold tabular-nums', TONE[tone].text)} title="Lama menunggu dibalas">
-                            {formatMinutes(wait)}
-                        </span>
-                    ) : (
-                        <span className="shrink-0 text-xs text-gray-500">{formatRelative(c.last_message_at)}</span>
-                    )}
+                    <span className="flex items-center gap-1.5 text-xs text-gray-500">
+                        {c.krisis && (
+                            <span
+                                className={cn(
+                                    'rounded px-1 py-px text-[10px] font-bold uppercase',
+                                    c.krisis.aktif ? 'bg-[#d92d20] text-white' : 'border border-[#d92d20] text-[#b42318]',
+                                )}
+                            >
+                                Kritis
+                            </span>
+                        )}
+                        <span className="truncate">{c.kanal === 'whatsapp' ? 'WhatsApp' : c.tipe === 'warga' ? 'Warga terdaftar' : 'Tamu'}</span>
+                    </span>
                 </span>
-                {typing ? (
-                    <span className="text-primary mt-0.5 block text-sm font-medium">Sedang mengetik…</span>
+            </span>
+
+            {/* Waktu (layar kecil: di kanan nama) */}
+            <span className="text-right md:hidden">
+                {status === 'menunggu' ? (
+                    <span className={cn('text-xs font-semibold tabular-nums', TONE[tone].text)}>{formatMinutes(wait)}</span>
                 ) : (
-                    <span className="mt-0.5 line-clamp-2 text-sm text-gray-600">{c.cuplikan ?? c.subjek ?? '—'}</span>
+                    <span className="text-xs text-gray-500">{formatRelative(c.last_message_at)}</span>
                 )}
-                <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    {c.krisis && (
-                        <span
-                            className={cn(
-                                'rounded px-1.5 py-0.5 text-[11px] font-bold uppercase',
-                                c.krisis.aktif ? 'bg-[#d92d20] text-white' : 'border border-[#d92d20] text-[#b42318]',
-                            )}
-                        >
-                            Kritis · {c.krisis.jenis}
-                        </span>
-                    )}
-                    <Tag tone={tone}>{label}</Tag>
-                    {c.kanal === 'whatsapp' && <Tag tone="gray">WhatsApp</Tag>}
-                    {c.alasan && status === 'menunggu' && <Tag tone="gray">{c.alasan}</Tag>}
-                    {c.butuh_dihubungi && <Tag tone="gray">Minta dihubungi</Tag>}
-                    {c.tunggu_warga?.lewat && <WaitingTag waiting={c.tunggu_warga} />}
-                    {c.petugas && status !== 'selesai' && <span className="text-xs text-gray-500">Ditangani {c.petugas}</span>}
-                    {c.unread > 0 && (
-                        <span className="ml-auto rounded-full bg-red-700 px-2 py-0.5 text-[11px] font-semibold text-white">
-                            {c.unread}
-                            <span className="sr-only"> pesan belum dibaca</span>
-                        </span>
-                    )}
+            </span>
+
+            {/* Pesan terakhir + status */}
+            <span className="col-span-2 min-w-0 md:col-span-1">
+                {typing ? (
+                    <span className="text-primary block truncate text-sm font-medium">Sedang mengetik…</span>
+                ) : (
+                    <span className={cn('block truncate text-sm', c.unread > 0 ? 'font-medium text-gray-900' : 'text-gray-600')}>
+                        {c.cuplikan ?? c.subjek ?? '—'}
+                    </span>
+                )}
+                <span className="mt-0.5 block truncate text-xs text-gray-500">
+                    <span className={cn('font-semibold', TONE[tone].text)}>{label}</span>
+                    {c.krisis ? ` · ${c.krisis.jenis}` : ''}
+                    {extra.map((x) => ` · ${x}`).join('')}
+                    {handler ? <span className="md:hidden"> · {handler}</span> : null}
+                </span>
+            </span>
+
+            <span className="hidden md:block">
+                {status === 'menunggu' ? (
+                    <span className={cn('text-sm font-semibold tabular-nums', TONE[tone].text)} title="Lama menunggu dibalas">
+                        {formatMinutes(wait)}
+                    </span>
+                ) : (
+                    <span className="text-sm text-gray-500">{formatRelative(c.last_message_at)}</span>
+                )}
+            </span>
+            <span className="hidden min-w-0 truncate text-sm text-gray-700 md:block">
+                {handler ?? <span className="text-gray-400">Belum ada</span>}
+            </span>
+            <span className="hidden justify-end md:flex">
+                <span className="group-hover:border-primary group-hover:text-primary flex h-8 items-center gap-1.5 rounded-lg border border-gray-300 px-2.5 text-[13px] font-semibold whitespace-nowrap text-gray-800">
+                    Buka chat <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
             </span>
         </button>
@@ -2203,51 +2312,6 @@ function StatusLine({ tone, icon: Icon, children }: { tone: Tone; icon: LucideIc
     );
 }
 
-function EmptyState({
-    counts,
-    tabs,
-    onPick,
-}: {
-    counts?: Record<Tab, number>;
-    tabs: { value: Tab; label: string; icon: LucideIcon; hint: string; tone: Tone }[];
-    onPick: (t: Tab) => void;
-}) {
-    return (
-        <div data-tour="pesan.pilih" className="flex flex-1 flex-col justify-center gap-5 p-6">
-            <p className="flex items-center justify-center gap-2 text-center text-sm text-gray-600">
-                <MessageCircleQuestion className="h-5 w-5 text-gray-400" aria-hidden="true" />
-                Pilih percakapan di daftar untuk membaca dan membalas. Tekan J atau K untuk berpindah.
-            </p>
-            {counts && (
-                <div className="mx-auto grid w-full max-w-3xl gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {tabs.map((t) => {
-                        const tone = TONE[t.tone];
-                        return (
-                            <button
-                                key={t.value}
-                                type="button"
-                                onClick={() => onPick(t.value)}
-                                className="hover:border-primary flex items-start gap-3 rounded-xl border border-gray-200 p-4 text-left transition-colors"
-                            >
-                                <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', tone.icon)}>
-                                    <t.icon className="h-4 w-4" aria-hidden="true" />
-                                </span>
-                                <span className="min-w-0">
-                                    <span className="flex items-baseline gap-2">
-                                        <span className="font-semibold text-gray-900">{t.label}</span>
-                                        <span className={cn('text-lg font-bold tabular-nums', tone.text)}>{counts[t.value] ?? 0}</span>
-                                    </span>
-                                    <span className="mt-0.5 block text-[13px] text-gray-600">{t.hint}</span>
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-            )}
-        </div>
-    );
-}
-
 /** Siapa yang menangani, untuk kepala percakapan. */
 function handlerLabel(active: Active, closed: boolean): string {
     if (closed) return active.petugas ? `Selesai · ditangani ${active.petugas}` : 'Selesai';
@@ -2263,15 +2327,11 @@ function handlerTone(active: Active, closed: boolean): string {
     return active.mode === 'ai' ? 'text-violet-700' : 'text-orange-700';
 }
 
-function WaitingTag({ waiting }: { waiting: WaitingCitizen }) {
-    return <Tag tone="gray">Menunggu warga · {formatMinutes(minutesSince(waiting.sejak))}</Tag>;
-}
-
 function Kpi({ label, value }: { label: string; value: string }) {
     return (
-        <div className="min-w-0">
+        <div className="min-w-0 px-4">
             <dt className="truncate text-gray-500">{label}</dt>
-            <dd className="text-sm font-semibold text-gray-900 tabular-nums">{value}</dd>
+            <dd className="text-base font-semibold text-gray-900 tabular-nums">{value}</dd>
         </div>
     );
 }
@@ -2340,11 +2400,6 @@ function ThreadSkeleton() {
             </div>
         </>
     );
-}
-
-function Tag({ tone, children }: { tone: Tone; children: ReactNode }) {
-    const t = TONE[tone];
-    return <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset', t.soft, t.text, t.ring)}>{children}</span>;
 }
 
 function minutesSince(value: string | null | undefined): number {

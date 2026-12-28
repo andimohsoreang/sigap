@@ -46,7 +46,7 @@ class WbsKerahasiaanTest extends TestCase
         $auditor = User::factory()->admin(UserRole::AdminKawasan)->create();
         $auditor->forceFill(['fitur' => ['wbs' => 'kelola']])->save();
 
-        $this->post('/wbs', [
+        $this->actingAs(User::factory()->warga()->create())->post('/wbs', [
             'jenis_pelanggaran' => 'korupsi',
             'judul' => 'Jejak Rahasia Wbs soal proyek',
             'terlapor_nama' => 'Terlapor Jejak Rahasia',
@@ -58,6 +58,8 @@ class WbsKerahasiaanTest extends TestCase
             'pelapor_email' => 'jejak.rahasia@example.test',
             'pernyataan' => '1',
         ])->assertRedirect('/wbs/terkirim');
+        // Pemeriksaan berikut dari sudut pandang pengunjung lain, bukan pelapor.
+        auth()->guard('web')->logout();
         $this->flushSession();
 
         $this->report = WbsReport::query()->sole();

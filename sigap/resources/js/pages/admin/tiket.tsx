@@ -114,14 +114,14 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
         {
             accessorKey: 'nomor',
             header: 'Tiket',
-            meta: { label: 'Tiket', mobile: 'title', className: 'w-[34%] max-w-0 whitespace-normal' },
+            meta: { label: 'Tiket', mobile: 'title', className: 'w-[30%] max-w-0 whitespace-normal' },
             cell: ({ row }) => (
                 <Link
                     href={`/admin/tiket/${row.original.nomor}`}
                     className="group block min-w-0"
                     data-tour={row.index === 0 ? 'tiket.baris-pertama' : undefined}
                 >
-                    <span className="block font-mono text-[12.5px] font-semibold text-[var(--acd-link,var(--adm-primary))] group-hover:underline">
+                    <span className="block font-mono text-[12.5px] font-semibold whitespace-nowrap text-[var(--acd-link,var(--adm-primary))] group-hover:underline">
                         {row.original.nomor}
                     </span>
                     <span className="mt-0.5 block truncate font-medium text-[var(--adm-text)]">{row.original.judul}</span>
@@ -132,7 +132,7 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
         {
             id: 'kategori',
             header: 'Kategori & wilayah',
-            meta: { label: 'Kategori & wilayah', className: 'w-[24%] max-w-0 whitespace-normal' },
+            meta: { label: 'Kategori & wilayah', className: 'w-[19%] max-w-0 whitespace-normal' },
             accessorFn: (row) => `${row.kategori ?? ''} ${row.kawasan ?? ''}`,
             cell: ({ row }) => (
                 <div className="min-w-0">
@@ -146,13 +146,14 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
         {
             accessorKey: 'impact',
             header: 'Dampak',
+            meta: { label: 'Dampak', className: 'whitespace-nowrap' },
             cell: ({ row }) => <ImpactBadge value={row.original.impact} label={row.original.impact_label} />,
         },
         {
             id: 'tenggat_sla',
             accessorKey: 'tenggat_sla',
             header: 'Tenggat SLA',
-            meta: { label: 'Tenggat SLA' },
+            meta: { label: 'Tenggat SLA', className: 'whitespace-nowrap' },
             cell: ({ row }) => {
                 const d = slaDeadline(row.original.tenggat_sla, OPEN_STATUSES.includes(row.original.status), row.original.status === 'ditunda');
                 return (
@@ -176,18 +177,27 @@ export default function ManajemenTiket({ tickets, filters, chips, impacts, tab_c
             accessorKey: 'status',
             header: 'Status',
             cell: ({ row }) => <StatusBadge value={row.original.status} label={row.original.status_label} />,
-            meta: { disableSorting: true },
+            meta: { disableSorting: true, className: 'whitespace-nowrap' },
         },
         {
             id: 'petugas',
             accessorKey: 'petugas',
             header: 'Petugas',
-            meta: { disableSorting: true },
+            // Lebar tetap agar nama unit yang panjang tidak mendesak kolom Tiket.
+            meta: { disableSorting: true, className: 'w-[22%] max-w-0 whitespace-normal' },
             cell: ({ row }) => (
-                <span className="block" data-tour={row.index === 0 ? 'tiket.petugas-pertama' : undefined}>
-                    {row.original.petugas ?? <span className="text-xs font-medium whitespace-nowrap text-[var(--adm-warning)]">Belum ada</span>}
+                <span className="block min-w-0" data-tour={row.index === 0 ? 'tiket.petugas-pertama' : undefined}>
+                    {row.original.petugas ? (
+                        <span className="line-clamp-2 leading-snug" title={row.original.petugas}>
+                            {row.original.petugas}
+                        </span>
+                    ) : (
+                        <span className="text-xs font-medium whitespace-nowrap text-[var(--adm-warning)]">Belum ada</span>
+                    )}
                     {row.original.unit_penangan && (
-                        <span className="block text-xs whitespace-nowrap text-[var(--adm-text-3)]">{row.original.unit_penangan}</span>
+                        <span className="mt-0.5 block truncate text-xs text-[var(--adm-text-3)]" title={row.original.unit_penangan}>
+                            {row.original.unit_penangan}
+                        </span>
                     )}
                     {row.original.belum_diterima && (
                         <span

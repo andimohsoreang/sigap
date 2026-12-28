@@ -1,11 +1,13 @@
+import { WHATSAPP_MANUAL_AKTIF } from '@/lib/whatsapp-manual';
 import type { KonteksTur, Tur } from '../types';
 
 /**
  * Tur kanal WhatsApp manual (satu nomor Contact Center, impor ekspor chat,
  * link pendaftaran pelapor) dan status tiket Ditunda.
  */
-const kelolaPesan = (c: KonteksTur) => c.boleh('pesan_masuk', 'kelola');
-const kelolaDetail = (c: KonteksTur) => c.boleh('tiket', 'kelola') || c.boleh('tiket_internal', 'kelola');
+// Tur WhatsApp hanya tampil selama kanal WhatsApp manual dinyalakan.
+const kelolaPesan = (c: KonteksTur) => WHATSAPP_MANUAL_AKTIF && c.boleh('pesan_masuk', 'kelola');
+const kelolaDetail = (c: KonteksTur) => WHATSAPP_MANUAL_AKTIF && (c.boleh('tiket', 'kelola') || c.boleh('tiket_internal', 'kelola'));
 
 const DETAIL = /^\/admin\/tiket\/[^/]+$/;
 

@@ -39,7 +39,11 @@ class DispositionService
         private readonly NotificationService $notifications,
     ) {}
 
-    public function dispose(Ticket $ticket, Unit $unit, User $actor, ?string $note = null, ?CarbonInterface $dueAt = null): TicketDisposition
+    /**
+     * Disposisikan tiket ke unit. `$actor` null berarti disposisi otomatis dari
+     * sistem, mis. unit tujuan yang dipilih pegawai di formulir pengaduan internal.
+     */
+    public function dispose(Ticket $ticket, Unit $unit, ?User $actor, ?string $note = null, ?CarbonInterface $dueAt = null): TicketDisposition
     {
         if (! $unit->is_active) {
             throw ValidationException::withMessages(['unit_id' => 'Unit kerja sudah nonaktif.']);
@@ -59,12 +63,12 @@ class DispositionService
             }
 
             $now = Carbon::now();
-            $previous?->update(['status' => TicketDisposition::STATUS_WITHDRAWN, 'closed_at' => $now, 'closed_by' => $actor->id]);
+            $previous?->update(['status' => TicketDisposition::STATUS_WITHDRAWN, 'closed_at' => $now, 'closed_by' => $actor?->id]);
 
             $disposition = TicketDisposition::create([
                 'ticket_id' => $locked->id,
                 'unit_id' => $unit->id,
-                'assigned_by' => $actor->id,
+                'assigned_by' => $actor?->id,
                 'status' => TicketDisposition::STATUS_WAITING,
                 'note' => self::clean($note),
                 'due_at' => $dueAt,
@@ -81,7 +85,7 @@ class DispositionService
             return [$disposition, $previous];
         });
         if ($previous !== null) {
-            $this->handlerChanged($ticket, $actor->id);
+            $this->handlerChanged($ticket, $actor?->id);
         }
 
         $this->audit->safe(

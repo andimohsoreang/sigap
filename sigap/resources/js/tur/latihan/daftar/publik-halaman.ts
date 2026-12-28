@@ -1868,6 +1868,7 @@ export const USE_CASE: UseCase[] = [
         durasi: '20 menit',
         halaman: '/wbs',
         prasyarat: [
+            'Akun warga yang sudah masuk. Formulir WBS hanya bisa diisi setelah daftar atau masuk.',
             'Lingkungan latihan, karena skenario berhasil membuat laporan WBS sungguhan.',
             'Tempat mencatat yang aman, misalnya kertas atau aplikasi pengelola kata sandi.',
             'Tidak perlu akun. Halaman ini tidak meminta Anda masuk.',
@@ -2003,6 +2004,7 @@ export const USE_CASE: UseCase[] = [
         durasi: '25 menit',
         halaman: '/wbs',
         prasyarat: [
+            'Akun warga yang sudah masuk. Formulir WBS hanya bisa diisi setelah daftar atau masuk.',
             'Lingkungan latihan, karena skenario berhasil membuat laporan WBS sungguhan.',
             'Berkas uji: dua foto JPG kecil, satu PDF di atas 5 MB, tiga berkas masing-masing sekitar 4 MB, dan satu berkas DOCX.',
             'Enam berkas kecil untuk mencoba batas jumlah berkas.',

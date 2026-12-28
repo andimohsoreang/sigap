@@ -483,9 +483,9 @@ export const USE_CASE: UseCase[] = [
                 jenis: 'gagal',
                 judul: 'Akun tanpa fitur Pengaturan mencari tab SLA, kategori, dan kanal',
                 sebab: 'akses',
-                langkah: ['Masuk dengan akun yang tidak punya fitur Pengaturan.', 'Buka menu akun di kanan atas, lalu pilih "Pengaturan akun".'],
+                langkah: ['Masuk dengan akun yang tidak punya fitur Pengaturan.', 'Buka menu akun di kanan atas, lalu pilih "Profil & kata sandi".'],
                 hasil: [
-                    'Menu "Pengaturan" tidak ada di menu samping; halaman ini hanya terbuka lewat "Pengaturan akun".',
+                    'Menu "Pengaturan" tidak ada di menu samping; halaman ini hanya terbuka lewat "Profil & kata sandi" di menu akun.',
                     'Halaman hanya memuat tab "Profil saya".',
                     'Tab "SLA & EWS", "Kategori laporan", dan "Kanal resmi publik" tidak tampil.',
                 ],
@@ -845,7 +845,7 @@ export const USE_CASE: UseCase[] = [
                     'Tekan "Atur ulang" di jendela konfirmasi.',
                     'Catat kata sandi sementara yang tampil, atau tekan "Salin".',
                     'Tekan "Sudah saya catat".',
-                    'Masuk sebagai akun latihan dengan kata sandi sementara, lalu ganti di "Pengaturan akun".',
+                    'Masuk sebagai akun latihan dengan kata sandi sementara, lalu ganti di "Profil & kata sandi".',
                 ],
                 hasil: [
                     'Jendela "Kata sandi sementara" menampilkan kata sandi baru satu kali.',
@@ -890,7 +890,7 @@ export const USE_CASE: UseCase[] = [
                     'Butir "Atur ulang kata sandi", "Nonaktifkan akun", dan "Hapus akun" tidak ada di menu itu.',
                     'Kata sandi Anda tidak berubah.',
                 ],
-                pemulihan: ['Ganti kata sandi Anda sendiri lewat "Pengaturan akun", tab "Profil saya".'],
+                pemulihan: ['Ganti kata sandi Anda sendiri lewat "Profil & kata sandi" di menu akun.'],
                 ubahData: false,
             },
             {
@@ -2104,9 +2104,9 @@ export const USE_CASE: UseCase[] = [
                     'Anda dibawa ke Matriks Rekapan, atau ke halaman fitur pertama yang Anda punya.',
                     'Menu samping hanya memuat fitur yang Anda punya; "Panduan Layanan" selalu ada.',
                     '"Daftar Admin" dan "Unit Kerja" tidak tampil untuk akun selain Super Admin.',
-                    'Menu akun memuat "Pengaturan akun" dan "Keluar".',
+                    'Menu akun memuat "Profil & kata sandi" dan "Keluar".',
                 ],
-                pesan: ['Pengaturan akun'],
+                pesan: ['Profil & kata sandi'],
                 ubahData: false,
             },
             {
@@ -2199,7 +2199,7 @@ export const USE_CASE: UseCase[] = [
                 jenis: 'berhasil',
                 judul: 'Email notifikasi dilengkapi',
                 langkah: [
-                    'Buka menu akun di kanan atas, lalu pilih "Pengaturan akun".',
+                    'Buka menu akun di kanan atas, lalu pilih "Profil & kata sandi".',
                     'Pastikan tab "Profil saya" terbuka.',
                     'Isi "Email Notifikasi" dengan email contoh.',
                     'Tekan "Simpan Profil".',

@@ -6,6 +6,7 @@ import { type FormEvent, useMemo, useState } from 'react';
 
 import { cardClass, Field, fieldA11y, FlashNotice, inputClass, outlineButtonClass, SubmitButton } from '@/components/sigap/tara-form';
 import TaraPage from '@/components/sigap/tara-shell';
+import { type WbsLaporanAkun, WbsLaporanAkunCard } from '@/components/sigap/wbs-laporan-akun';
 import { goToChat } from '@/lib/chat-transition';
 import { cn } from '@/lib/utils';
 
@@ -45,6 +46,8 @@ interface Props {
     laporan_belum_tersambung: number;
     /** Akun daftar mandiri yang surelnya belum diverifikasi. */
     perlu_verifikasi?: boolean;
+    /** Laporan WBS yang dikirim dari akun ini. */
+    wbs?: WbsLaporanAkun[];
 }
 
 /** Sama dengan halaman Lacak Tiket. */
@@ -60,7 +63,14 @@ const STATUS_STYLE: Record<string, string> = {
 const iconButton =
     'flex h-10 w-10 items-center justify-center rounded-xl text-[var(--tcd-link,var(--t-navy))] transition-colors hover:bg-[var(--tcd-muted,#f1f4f7)]';
 
-export default function WargaPortal({ profile, tickets, laporan_belum_tersambung, perlu_verifikasi = false, kanal_live: kanalLive }: Props) {
+export default function WargaPortal({
+    profile,
+    tickets,
+    laporan_belum_tersambung,
+    perlu_verifikasi = false,
+    kanal_live: kanalLive,
+    wbs = [],
+}: Props) {
     useLive({ channel: kanalLive, only: ['tickets'], enabled: Boolean(kanalLive) });
     const [filter, setFilter] = useState('');
     const filteredTickets = useMemo(() => {
@@ -296,6 +306,8 @@ export default function WargaPortal({ profile, tickets, laporan_belum_tersambung
                         </div>
                     </section>
                 </div>
+
+                <WbsLaporanAkunCard laporan={wbs} />
             </div>
         </TaraPage>
     );

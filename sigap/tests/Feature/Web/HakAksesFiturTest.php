@@ -311,7 +311,7 @@ class HakAksesFiturTest extends TestCase
             // Beranda mengarahkan ke fitur pertama; profil sendiri selalu boleh.
             'AdminController@matriks', 'AdminController@pengaturan', 'AdminController@updateOwnProfile',
             // Lonceng notifikasi milik sendiri.
-            'NotifikasiController@markRead',
+            'NotifikasiController@markRead', 'NotifikasiController@destroy', 'NotifikasiController@destroyAll',
         ];
         $checks = '/requireFeature\(|authorize\(\'(view|update|reply|viewInternal|create|updateRegion|respondDisposition)\'|authorizeOwner\(|authorizeHandler\(|TicketConversationService::may(View|Handle)\(/';
 

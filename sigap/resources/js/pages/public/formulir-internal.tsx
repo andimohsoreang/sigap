@@ -19,14 +19,21 @@ import {
     triggerClass,
 } from '@/components/sigap/tara-form';
 import TaraPage, { TaraAvatar } from '@/components/sigap/tara-shell';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useRecaptcha } from '@/hooks/use-recaptcha';
 import { goToChat } from '@/lib/chat-transition';
 import { cn } from '@/lib/utils';
 
+interface TujuanGrup {
+    grup: string;
+    opsi: { id: number; nama: string }[];
+}
+
 interface Props {
     units: string[];
     categories: string[];
+    /** Unit tujuan per eselon I; tiket langsung masuk ke unit yang dipilih. */
+    tujuan: TujuanGrup[];
     /** Kanal internal ditutup di Pengaturan: formulir tidak ditampilkan. */
     tutup?: boolean;
 }
@@ -39,6 +46,7 @@ const FIELD_ORDER: [string, string][] = [
     ['nama', 'Nama lengkap'],
     ['unit', 'Unit / bagian'],
     ['kontak', 'No. telp / ekstensi'],
+    ['tujuan', 'Ditujukan ke'],
     ['kategori', 'Kategori gangguan'],
     ['urgensi', 'Tingkat urgensi'],
     ['lokasi', 'Lokasi / ruangan'],
@@ -47,10 +55,10 @@ const FIELD_ORDER: [string, string][] = [
 ];
 
 /** Formulir pengaduan internal pegawai (gangguan sarana & TIK kantor) bergaya TARA. */
-export default function FormulirInternal({ units, categories, tutup = false }: Props) {
+export default function FormulirInternal({ units, categories, tujuan = [], tutup = false }: Props) {
     if (tutup) return <InternalClosed />;
 
-    return <InternalForm units={units} categories={categories} />;
+    return <InternalForm units={units} categories={categories} tujuan={tujuan} />;
 }
 
 const PAGE = {
@@ -97,12 +105,13 @@ function InternalClosed() {
     );
 }
 
-function InternalForm({ units, categories }: Pick<Props, 'units' | 'categories'>) {
+function InternalForm({ units, categories, tujuan }: Pick<Props, 'units' | 'categories' | 'tujuan'>) {
     const { data, setData, post, transform, processing, errors, progress, setError, clearErrors } = useForm({
         nip: '',
         nama: '',
         unit: '',
         kontak: '',
+        tujuan: '',
         kategori: '',
         urgensi: '',
         lokasi: '',
@@ -222,6 +231,33 @@ function InternalForm({ units, categories }: Pick<Props, 'units' | 'categories'>
 
                     <div data-tour="internalform.gangguan">
                         <FormSection step={2} title="Detail gangguan" desc="Jelaskan apa yang terganggu, di mana, dan sejak kapan.">
+                            <Field
+                                label="Ditujukan ke"
+                                htmlFor="tujuan"
+                                required
+                                error={errors.tujuan}
+                                hint="Laporan langsung diterima unit yang Anda pilih."
+                            >
+                                <Select value={data.tujuan} onValueChange={(v) => setData('tujuan', v)}>
+                                    <SelectTrigger id="tujuan" className={triggerClass} {...fieldA11y('tujuan', errors.tujuan, true)}>
+                                        <SelectValue placeholder="Pilih unit tujuan" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {tujuan.map((g) => (
+                                            <SelectGroup key={g.grup}>
+                                                <SelectLabel className="text-xs font-semibold tracking-wide text-[var(--tcd-text-3,#6d7681)] uppercase">
+                                                    {g.grup}
+                                                </SelectLabel>
+                                                {g.opsi.map((o) => (
+                                                    <SelectItem key={o.id} value={String(o.id)}>
+                                                        {o.nama}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectGroup>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </Field>
                             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                                 <Field label="Kategori Gangguan" htmlFor="kategori" required error={errors.kategori}>
                                     <Select value={data.kategori} onValueChange={(v) => setData('kategori', v)}>
@@ -317,8 +353,8 @@ function InternalForm({ units, categories }: Pick<Props, 'units' | 'categories'>
                             Siapa yang menangani?
                         </h2>
                         <p className="mt-3 text-sm leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
-                            Laporan internal ditangani petugas Contact Center yang diberi akses tiket internal. Setelah terkirim, Anda menerima nomor
-                            tiket dan kode akses untuk memantau status di Lacak Tiket.
+                            Laporan langsung diterima unit yang Anda pilih di kolom Ditujukan ke. Setelah terkirim, Anda menerima nomor tiket dan kode
+                            akses untuk memantau status di Lacak Tiket.
                         </p>
                     </section>
 

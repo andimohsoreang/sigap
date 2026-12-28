@@ -1,7 +1,25 @@
 import { GambarPratinjau } from '@/components/sigap/gambar-pratinjau';
 import { cn } from '@/lib/utils';
-import { useForm } from '@inertiajs/react';
-import { BellRing, BookOpen, Bot, FileText, Hourglass } from 'lucide-react';
+import { Link, useForm } from '@inertiajs/react';
+import {
+    ArrowRightLeft,
+    BellRing,
+    BookOpen,
+    Check,
+    CheckCheck,
+    CheckCircle2,
+    ClipboardCheck,
+    Clock,
+    ExternalLink,
+    FileText,
+    Hourglass,
+    Info,
+    KeyRound,
+    Sparkles,
+    Star,
+    Ticket,
+    type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 export interface ThreadMessage {
@@ -213,151 +231,367 @@ export function formatMinutes(minutes: number): string {
     return `${Math.floor(minutes / 1440)} hari`;
 }
 
-/** Satu pesan di utas petugas (Pesan Masuk dan detail tiket). */
-export function MessageItem({ message: m, participant, initial }: { message: ThreadMessage; participant: string; initial: string }) {
-    if (m.sender_type === 'system') {
-        return (
-            <li className="flex justify-center">
-                <span className="max-w-full rounded-lg bg-amber-50 px-3 py-1.5 text-center text-xs whitespace-pre-line text-amber-900">
-                    {m.body}
-                    {m.isian && (m.isian.status === 'menunggu' || m.isian.status === 'terisi') && (
-                        <span className="mt-0.5 block font-semibold">
-                            {m.isian.status === 'terisi'
-                                ? `Warga sudah melengkapi ${m.isian.jawaban.length} data.`
-                                : 'Menunggu warga melengkapi data.'}
-                        </span>
-                    )}
-                    {m.kepuasan && (
-                        <span className="mt-0.5 block font-semibold">
-                            {m.kepuasan.label ? `Warga menjawab: ${m.kepuasan.label} (${m.kepuasan.nilai}/4)` : 'Belum dijawab warga.'}
-                        </span>
-                    )}
+/* ------------------------------------------------------------------ */
+/* Utas percakapan (Pesan Masuk dan detail tiket)                      */
+/* ------------------------------------------------------------------ */
+
+/** Pesan beruntun dari pengirim yang sama dalam rentang ini digabung jadi satu kelompok. */
+const GROUP_GAP_MS = 10 * 60_000;
+
+type ThreadEntry =
+    | { kind: 'day'; key: string; label: string }
+    | { kind: 'event'; key: string; message: ThreadMessage }
+    | { kind: 'group'; key: string; side: 'in' | 'out'; sender: 'warga' | 'ai' | 'admin'; name: string; wa: boolean; messages: ThreadMessage[] };
+
+function senderOf(m: ThreadMessage): 'warga' | 'ai' | 'admin' {
+    return m.sender_type === 'admin' ? 'admin' : m.sender_type === 'ai' ? 'ai' : 'warga';
+}
+
+function dayKey(value: string | null): string {
+    if (!value) return '';
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function dayLabel(value: string): string {
+    const d = new Date(value);
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    const sameDay = (x: Date, y: Date) => x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
+    const long = d.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        ...(d.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }),
+    });
+    if (sameDay(d, today)) return `Hari ini · ${long}`;
+    if (sameDay(d, yesterday)) return `Kemarin · ${long}`;
+    return long;
+}
+
+/** Susun pesan menjadi pemisah hari, kejadian sistem, dan kelompok gelembung per pengirim. */
+export function buildThread(messages: ThreadMessage[], participant: string): ThreadEntry[] {
+    const out: ThreadEntry[] = [];
+    let lastDay = '';
+    for (const m of messages) {
+        const day = dayKey(m.pada);
+        if (day && day !== lastDay) {
+            out.push({ kind: 'day', key: `d-${day}`, label: dayLabel(m.pada!) });
+            lastDay = day;
+        }
+        if (m.sender_type === 'system') {
+            out.push({ kind: 'event', key: `e-${m.id}`, message: m });
+            continue;
+        }
+        const sender = senderOf(m);
+        const name = sender === 'warga' ? participant : m.penulis;
+        const prev = out[out.length - 1];
+        const prevLast = prev?.kind === 'group' ? prev.messages[prev.messages.length - 1] : null;
+        const close =
+            prevLast?.pada && m.pada
+                ? Math.abs(new Date(m.pada).getTime() - new Date(prevLast.pada).getTime()) <= GROUP_GAP_MS
+                : !prevLast?.pada && !m.pada;
+        if (prev?.kind === 'group' && prev.sender === sender && prev.name === name && close) {
+            prev.messages.push(m);
+            prev.wa = prev.wa || Boolean(m.wa);
+            continue;
+        }
+        out.push({ kind: 'group', key: `g-${m.id}`, side: sender === 'admin' ? 'out' : 'in', sender, name, wa: Boolean(m.wa), messages: [m] });
+    }
+    return out;
+}
+
+/**
+ * Utas percakapan untuk petugas: pemisah hari, kejadian sistem sebagai baris
+ * kejadian, dan gelembung yang dikelompokkan per pengirim (warga & asisten di
+ * kiri, petugas di kanan).
+ */
+export function ThreadList({
+    messages,
+    participant,
+    initial,
+    typing = false,
+    ticketHref = (nomor) => `/admin/tiket/${nomor}`,
+    className,
+}: {
+    messages: ThreadMessage[];
+    participant: string;
+    initial: string;
+    typing?: boolean;
+    /** Tautan nomor tiket di kartu "tiket diterbitkan". */
+    ticketHref?: (nomor: string) => string;
+    className?: string;
+}) {
+    const entries = buildThread(messages, participant);
+    return (
+        <ol className={cn('space-y-4', className)}>
+            {entries.map((e) =>
+                e.kind === 'day' ? (
+                    <li key={e.key} className="flex items-center gap-3 py-1 text-xs font-semibold text-gray-500" aria-label={e.label}>
+                        <span className="h-px flex-1 bg-gray-200" aria-hidden="true" />
+                        <span aria-hidden="true">{e.label}</span>
+                        <span className="h-px flex-1 bg-gray-200" aria-hidden="true" />
+                    </li>
+                ) : e.kind === 'event' ? (
+                    <EventItem key={e.key} message={e.message} ticketHref={ticketHref} />
+                ) : (
+                    <GroupItem key={e.key} group={e} initial={initial} />
+                ),
+            )}
+            {typing && <TypingItem participant={participant} initial={initial} />}
+        </ol>
+    );
+}
+
+const EVENT_ICON: Record<string, LucideIcon> = {
+    tiket_terbit: Ticket,
+    status_tiket: Ticket,
+    diteruskan: ArrowRightLeft,
+    menunggu_petugas: Clock,
+    ditutup: CheckCircle2,
+    diakhiri: CheckCircle2,
+    data_pelapor_diisi: ClipboardCheck,
+    kontak_tersimpan: ClipboardCheck,
+    pengingat: BellRing,
+    nilai_layanan: Star,
+    survei: Star,
+    rujukan: ExternalLink,
+    aktivasi: KeyRound,
+};
+
+const TICKET_NO = /TKT-\d{6}-[A-Z0-9]+/;
+
+/** Kejadian sistem: satu baris berikon; tiket yang terbit tampil sebagai kartu kecil. */
+function EventItem({ message: m, ticketHref }: { message: ThreadMessage; ticketHref: (nomor: string) => string }) {
+    const Icon = (m.jenis && EVENT_ICON[m.jenis]) || Info;
+    const ok = m.jenis === 'data_pelapor_diisi' || m.jenis === 'ditutup' || m.jenis === 'diakhiri' || m.jenis === 'kontak_tersimpan';
+    const nomor = m.jenis === 'tiket_terbit' ? m.body.match(TICKET_NO)?.[0] : undefined;
+    const extra = (
+        <>
+            {m.isian && (m.isian.status === 'menunggu' || m.isian.status === 'terisi') && (
+                <span className="mt-0.5 block font-semibold text-gray-800">
+                    {m.isian.status === 'terisi' ? `Warga sudah melengkapi ${m.isian.jawaban.length} data.` : 'Menunggu warga melengkapi data.'}
                 </span>
+            )}
+            {m.kepuasan && (
+                <span className="mt-0.5 block font-semibold text-gray-800">
+                    {m.kepuasan.label ? `Warga menjawab: ${m.kepuasan.label} (${m.kepuasan.nilai}/4)` : 'Belum dijawab warga.'}
+                </span>
+            )}
+        </>
+    );
+
+    if (nomor) {
+        return (
+            <li className="flex max-w-xl items-center gap-3 rounded-xl border border-gray-200 bg-[var(--acd-surface,#fff)] px-3 py-2.5">
+                <span className="bg-brand-soft text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+                    <Ticket className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1 text-[13px] leading-snug whitespace-pre-line text-gray-700">
+                    {m.body}
+                    <span className="mt-0.5 block text-xs text-gray-500">{formatClock(m.pada)}</span>
+                </span>
+                <Link
+                    href={ticketHref(nomor)}
+                    className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-gray-300 px-2.5 text-[13px] font-semibold text-gray-800 hover:bg-gray-50"
+                >
+                    Buka tiket <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
             </li>
         );
     }
 
-    const fromStaff = m.sender_type === 'admin';
-    const fromAi = m.sender_type === 'ai';
-    const name = fromStaff || fromAi ? m.penulis : participant;
-
     return (
-        <li className="flex gap-3">
-            {fromAi ? (
-                <span className="border-primary/20 text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-[var(--acd-surface,#fff)]">
-                    <Bot className="h-5 w-5" aria-hidden="true" />
+        <li className="flex items-start gap-2.5 text-[13px] text-gray-600">
+            <span
+                className={cn(
+                    'mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full',
+                    ok ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600',
+                )}
+            >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1 pt-0.5 leading-snug whitespace-pre-line">
+                {m.body}
+                {extra}
+            </span>
+            <span className="shrink-0 pt-0.5 text-xs text-gray-500 tabular-nums" title={formatTime(m.pada)}>
+                {formatClock(m.pada)}
+            </span>
+        </li>
+    );
+}
+
+function GroupItem({ group: g, initial }: { group: Extract<ThreadEntry, { kind: 'group' }>; initial: string }) {
+    const out = g.side === 'out';
+    const ai = g.sender === 'ai';
+    return (
+        <li className={cn('flex items-end gap-2.5', out && 'flex-row-reverse')}>
+            {ai ? (
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800" aria-hidden="true">
+                    <Sparkles className="h-3.5 w-3.5" />
                 </span>
             ) : (
-                <Avatar label={fromStaff ? (m.penulis.charAt(0) || 'P').toUpperCase() : initial} tone={fromStaff ? 'staff' : 'person'} />
-            )}
-            <div className="min-w-0 flex-1">
-                <p className="mb-1.5 flex items-baseline gap-2 text-sm">
-                    <span className="font-semibold text-gray-900">{name}</span>
-                    {fromStaff && <span className="text-xs text-gray-500">Petugas</span>}
-                    <span className="text-xs text-gray-500">{formatTime(m.pada)}</span>
-                    {m.wa && <span className="text-xs font-medium text-[#1f8f4e]">via WhatsApp</span>}
-                </p>
-                <div
+                <span
                     className={cn(
-                        'rounded-xl px-4 py-3 text-[15px] leading-relaxed break-words whitespace-pre-wrap',
-                        fromStaff ? 'bg-primary text-white' : 'border border-gray-200 bg-[var(--acd-surface,#fff)] text-gray-800',
-                        fromAi && 'bg-gray-50',
+                        'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
+                        out ? 'bg-primary text-white' : 'bg-brand-soft text-primary',
                     )}
+                    aria-hidden="true"
                 >
-                    {m.formulir ? (
-                        <span className="block whitespace-normal">
-                            {m.body}
-                            <span className="mt-2 block text-xs font-semibold opacity-80">
-                                Formulir data pelapor ·{' '}
-                                {m.formulir.status === 'diisi'
-                                    ? 'sudah diisi warga'
-                                    : m.formulir.status === 'menunggu'
-                                      ? 'menunggu warga mengisi'
-                                      : 'tidak berlaku lagi'}
-                            </span>
-                        </span>
-                    ) : (
-                        !(m.lampiran && m.body.startsWith('📎')) && m.body
-                    )}
-                    {m.lampiran &&
-                        (m.lampiran.gambar ? (
-                            <GambarPratinjau
-                                src={m.lampiran.url}
-                                nama={m.lampiran.nama}
-                                className="mt-2 rounded-lg"
-                                imgClassName="max-h-64 max-w-xs object-cover"
-                            />
-                        ) : (
-                            <a
-                                href={m.lampiran.url}
-                                className="mt-2 flex w-fit items-center gap-2.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 hover:bg-gray-100"
-                            >
-                                <FileText className="h-5 w-5 text-gray-600" aria-hidden="true" />
-                                <span>
-                                    <span className="block font-medium">{m.lampiran.nama}</span>
-                                    <span className="block text-xs text-gray-500">
-                                        {Math.max(1, Math.round(m.lampiran.ukuran / 1024))} KB · unduh
-                                    </span>
-                                </span>
-                            </a>
-                        ))}
-                    {m.beda_sumber && (
-                        <span className="mt-3 block rounded-md bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-900">
-                            Sumber resmi berbeda: semua versi ditampilkan ke warga. Pastikan ketentuan yang berlaku.
-                        </span>
-                    )}
-                    {m.kebijakan && (
-                        <span className="mt-3 block rounded-md bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-900">
-                            Pertanyaan kebijakan: warga diarahkan ke PPID untuk pernyataan resmi atau data kinerja.
-                        </span>
-                    )}
-                    {(m.sumber?.length ?? 0) > 0 && (
-                        <span className="mt-3 flex flex-col gap-1 border-t border-gray-200 pt-2.5 text-xs text-gray-600">
-                            {m.sumber!.map((s, i) => (
-                                <span key={`${s.jenis ?? 'artikel'}-${s.id ?? s.kutipan_id ?? i}`} className="flex flex-col gap-0.5">
-                                    <span className="flex items-center gap-1.5">
-                                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />[{s.no ?? i + 1}]{' '}
-                                        {s.url ? (
-                                            <a href={s.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                                                {s.jenis === 'kutipan' ? s.judul : (s.label ?? s.judul)}
-                                            </a>
-                                        ) : s.jenis === 'kutipan' ? (
-                                            s.judul
-                                        ) : (
-                                            (s.label ?? s.judul)
-                                        )}
-                                        <span className="rounded bg-gray-100 px-1.5 text-[10px] font-semibold text-gray-600">
-                                            {s.jenis === 'kutipan' ? 'kutipan langsung' : 'artikel'}
-                                        </span>
-                                    </span>
-                                    {s.jenis === 'kutipan' && s.label && <span className="pl-5 text-[11px] text-gray-500">{s.label}</span>}
-                                </span>
-                            ))}
-                        </span>
-                    )}
-                </div>
-                {fromAi && m.nilai ? (
-                    <p className="mt-1.5 text-xs text-gray-500">Warga menilai: {m.nilai > 0 ? 'membantu' : 'tidak membantu'}</p>
-                ) : null}
+                    {out ? (g.name.charAt(0) || 'P').toUpperCase() : initial}
+                </span>
+            )}
+            <div className={cn('flex max-w-[min(36rem,82%)] min-w-0 flex-col gap-1', out ? 'items-end' : 'items-start')}>
+                <p className={cn('flex items-baseline gap-1.5 px-1 text-xs text-gray-500', out && 'flex-row-reverse')}>
+                    <span className="font-semibold text-gray-700">{ai ? 'TARA' : g.name}</span>
+                    {ai && <span>Asisten</span>}
+                    {out && <span>Petugas</span>}
+                    {g.wa && <span className="font-medium text-[#1f8f4e]">via WhatsApp</span>}
+                </p>
+                {g.messages.map((m, i) => (
+                    <Bubble key={m.id} message={m} side={g.side} ai={ai} last={i === g.messages.length - 1} />
+                ))}
             </div>
         </li>
     );
 }
 
+function Bubble({ message: m, side, ai, last }: { message: ThreadMessage; side: 'in' | 'out'; ai: boolean; last: boolean }) {
+    const out = side === 'out';
+    const hideBody = Boolean(m.lampiran && m.body.startsWith('📎'));
+    return (
+        <div className={cn('flex max-w-full flex-col', out ? 'items-end' : 'items-start')}>
+            <div
+                className={cn(
+                    'max-w-full rounded-2xl px-3.5 pt-2 pb-1.5 text-[14.5px] leading-relaxed break-words',
+                    out
+                        ? 'bg-primary text-white'
+                        : ai
+                          ? 'border border-amber-200/70 bg-amber-50/70 text-gray-900'
+                          : 'bg-[var(--acd-muted,#f1f4f8)] text-gray-900',
+                    last && (out ? 'rounded-br-md' : 'rounded-bl-md'),
+                )}
+            >
+                {m.formulir ? (
+                    <span className="block">
+                        {m.body}
+                        <span className="mt-1.5 block text-xs font-semibold opacity-80">
+                            Formulir data pelapor ·{' '}
+                            {m.formulir.status === 'diisi'
+                                ? 'sudah diisi warga'
+                                : m.formulir.status === 'menunggu'
+                                  ? 'menunggu warga mengisi'
+                                  : 'tidak berlaku lagi'}
+                        </span>
+                    </span>
+                ) : (
+                    !hideBody && <span className="whitespace-pre-wrap">{m.body}</span>
+                )}
+                {m.lampiran &&
+                    (m.lampiran.gambar ? (
+                        <GambarPratinjau
+                            src={m.lampiran.url}
+                            nama={m.lampiran.nama}
+                            className={cn('rounded-lg', !hideBody && 'mt-2')}
+                            imgClassName="max-h-64 max-w-xs object-cover"
+                        />
+                    ) : (
+                        <a
+                            href={m.lampiran.url}
+                            className={cn(
+                                'flex w-fit items-center gap-2.5 rounded-lg border border-gray-200 bg-[var(--acd-surface,#fff)] px-3 py-2 text-sm text-gray-800 hover:bg-gray-50',
+                                !hideBody && 'mt-2',
+                            )}
+                        >
+                            <FileText className="h-5 w-5 text-gray-600" aria-hidden="true" />
+                            <span>
+                                <span className="block font-medium">{m.lampiran.nama}</span>
+                                <span className="block text-xs text-gray-500">{Math.max(1, Math.round(m.lampiran.ukuran / 1024))} KB · unduh</span>
+                            </span>
+                        </a>
+                    ))}
+                {m.beda_sumber && (
+                    <span className="mt-2 block rounded-md bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-900">
+                        Sumber resmi berbeda: semua versi ditampilkan ke warga. Pastikan ketentuan yang berlaku.
+                    </span>
+                )}
+                {m.kebijakan && (
+                    <span className="mt-2 block rounded-md bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-900">
+                        Pertanyaan kebijakan: warga diarahkan ke PPID untuk pernyataan resmi atau data kinerja.
+                    </span>
+                )}
+                {(m.sumber?.length ?? 0) > 0 && (
+                    <span className="mt-2.5 flex flex-col gap-1 border-t border-black/10 pt-2 text-xs text-gray-600">
+                        {m.sumber!.map((s, i) => (
+                            <span key={`${s.jenis ?? 'artikel'}-${s.id ?? s.kutipan_id ?? i}`} className="flex flex-col gap-0.5">
+                                <span className="flex items-center gap-1.5">
+                                    <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />[{s.no ?? i + 1}]{' '}
+                                    {s.url ? (
+                                        <a href={s.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                            {s.jenis === 'kutipan' ? s.judul : (s.label ?? s.judul)}
+                                        </a>
+                                    ) : s.jenis === 'kutipan' ? (
+                                        s.judul
+                                    ) : (
+                                        (s.label ?? s.judul)
+                                    )}
+                                    <span className="rounded bg-black/5 px-1.5 text-[10px] font-semibold text-gray-600">
+                                        {s.jenis === 'kutipan' ? 'kutipan langsung' : 'artikel'}
+                                    </span>
+                                </span>
+                                {s.jenis === 'kutipan' && s.label && <span className="pl-5 text-[11px] text-gray-500">{s.label}</span>}
+                            </span>
+                        ))}
+                    </span>
+                )}
+                <span
+                    className={cn(
+                        'mt-0.5 flex items-center justify-end gap-1 text-[11px] tabular-nums',
+                        out ? 'text-white/70' : ai ? 'text-amber-800/70' : 'text-gray-500',
+                    )}
+                    title={formatTime(m.pada)}
+                >
+                    {formatClock(m.pada)}
+                    {out &&
+                        (m.dibaca ? (
+                            <>
+                                <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span className="sr-only">, dibaca warga</span>
+                            </>
+                        ) : (
+                            <>
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span className="sr-only">, terkirim</span>
+                            </>
+                        ))}
+                </span>
+            </div>
+            {ai && m.nilai ? <p className="mt-1 px-1 text-xs text-gray-500">Warga menilai: {m.nilai > 0 ? 'membantu' : 'tidak membantu'}</p> : null}
+        </div>
+    );
+}
+
+/** Satu pesan tunggal (tanpa pengelompokan). Dipertahankan untuk pemakai lama. */
+export function MessageItem({ message: m, participant, initial }: { message: ThreadMessage; participant: string; initial: string }) {
+    return <ThreadList messages={[m]} participant={participant} initial={initial} />;
+}
+
 /** Warga sedang mengetik (dari siaran `.chat.typing`). */
 export function TypingItem({ participant, initial }: { participant: string; initial: string }) {
     return (
-        <li className="flex gap-3" role="status">
-            <Avatar label={initial} tone="person" />
-            <div className="min-w-0">
-                <p className="mb-1.5 flex items-baseline gap-2 text-sm">
-                    <span className="font-semibold text-gray-900">{participant}</span>
-                    <span className="text-xs text-gray-500">sedang mengetik</span>
+        <li className="flex items-end gap-2.5" role="status">
+            <span
+                className="bg-brand-soft text-primary flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                aria-hidden="true"
+            >
+                {initial}
+            </span>
+            <div className="flex flex-col items-start gap-1">
+                <p className="px-1 text-xs text-gray-500">
+                    <span className="font-semibold text-gray-700">{participant}</span> sedang mengetik
                 </p>
-                <span
-                    className="inline-flex items-center gap-1 rounded-2xl rounded-tl-sm border border-gray-200 bg-[var(--acd-surface,#fff)] px-4 py-3"
-                    aria-hidden="true"
-                >
+                <span className="inline-flex items-center gap-1 rounded-2xl rounded-bl-md bg-[var(--acd-muted,#f1f4f8)] px-4 py-3" aria-hidden="true">
                     <span className="cc-typing-dot" />
                     <span className="cc-typing-dot" />
                     <span className="cc-typing-dot" />
@@ -381,6 +615,13 @@ export function Avatar({ label, tone }: { label: string; tone: 'person' | 'staff
             {label}
         </span>
     );
+}
+
+/** Jam saja (22.51), untuk di dalam gelembung. */
+export function formatClock(value: string | null): string {
+    if (!value) return '';
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatTime(value: string | null): string {

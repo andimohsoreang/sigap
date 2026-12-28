@@ -17,7 +17,7 @@ const BELUM_DIPILIH: Langkah = {
     opsional: true,
     hp: { sorot: 'pesan.daftar' },
     judul: 'Pilih percakapan dulu',
-    teks: 'Belum ada percakapan yang dibuka. Tutup tur ini, pilih satu percakapan di daftar, lalu mulai lagi dari Pusat Panduan.',
+    teks: 'Belum ada percakapan yang dibuka. Tutup tur ini, klik satu percakapan di daftar untuk membuka chatnya, lalu mulai lagi dari Pusat Panduan.',
 };
 
 export const TUR: Tur[] = [
@@ -43,7 +43,7 @@ export const TUR: Tur[] = [
                 syarat: (c) => c.aiAktif,
                 opsional: true,
                 judul: 'Tiga angka 30 hari',
-                teks: 'Di bawah daftar, "Tanpa petugas" adalah porsi percakapan yang tuntas dijawab asisten. "Tunggu petugas" adalah nilai tengah lama warga menunggu sejak diteruskan sampai balasan pertama petugas.',
+                teks: 'Di kanan judul halaman, "Tanpa petugas" adalah porsi percakapan yang tuntas dijawab asisten. "Median tunggu" adalah nilai tengah lama warga menunggu sejak diteruskan sampai balasan pertama petugas.',
             },
             {
                 sorot: 'pesan.tabs',
@@ -70,13 +70,13 @@ export const TUR: Tur[] = [
             {
                 sorot: 'pesan.daftar',
                 judul: 'Label di tiap percakapan',
-                teks: 'Label ungu berarti masih dijawab AI, kuning adalah alasan diteruskan ke petugas, biru berarti warga minta dihubungi, dan hijau adalah hasil penutupan.',
+                teks: 'Tulisan berwarna di bawah pesan terakhir adalah statusnya: ungu dijawab asisten, merah atau oranye perlu dibalas, hijau selesai. Garis merah di kiri baris menandai laporan kritis.',
             },
             {
                 sorot: 'pesan.baris-pertama',
                 opsional: true,
                 judul: 'Siapa yang menangani',
-                teks: 'Tulisan "Ditangani:" menyebut petugas penanggung jawabnya, dan bulatan merah adalah jumlah pesan yang belum dibaca. Klik baris untuk membukanya di panel percakapan.',
+                teks: 'Kolom Petugas menyebut penanggung jawabnya, dan titik biru di depan nama berarti ada pesan yang belum dibaca. Klik baris atau "Buka chat" untuk membuka percakapannya di jendela chat.',
             },
             {
                 sorot: 'admin.antrean',
@@ -248,7 +248,7 @@ export const TUR: Tur[] = [
                 sorot: 'pesan.baris-pertama',
                 opsional: true,
                 judul: 'Lihat lama menunggunya',
-                teks: 'Waktu tebal di kanan menunjukkan lama warga menunggu: oranye, lalu merah setelah 10 menit. Dahulukan yang paling lama, lalu klik barisnya untuk membuka percakapan.',
+                teks: 'Kolom Waktu menunjukkan lama warga menunggu: oranye, lalu merah setelah 10 menit. Dahulukan yang paling lama, lalu klik barisnya untuk membuka percakapan.',
             },
             {
                 sorot: 'pesan.detail',
@@ -506,7 +506,7 @@ export const TUR: Tur[] = [
             {
                 sorot: 'pesan.daftar',
                 judul: 'Cari percakapan rekan',
-                teks: 'Tulisan "Ditangani:" di tiap baris menyebut nama penanggung jawabnya. Percakapan rekan yang berhalangan tetap bisa dibuka dan dibaca semua petugas.',
+                teks: 'Kolom Petugas di tiap baris menyebut nama penanggung jawabnya. Percakapan rekan yang berhalangan tetap bisa dibuka dan dibaca semua petugas.',
             },
             {
                 sorot: 'pesan.utas',

@@ -136,6 +136,8 @@ class ChatController extends Controller
             'survei_tertunda' => $pendingSurvey,
             'ada_percakapan' => $conversation !== null && ChatMessage::query()->where('conversation_id', $conversation->id)->exists(),
             'belum_dibaca' => (int) ($conversation?->unread_user ?? 0),
+            // Tanda pembaruan langsung untuk lencana Chat TARA (hanya tanda, bukan isi pesan).
+            'kanal_live' => $conversation ? Live::channel('chat', $conversation->id) : null,
             'terakhir' => $last ? [
                 'id' => $last->id,
                 'dari' => $last->sender?->name ?? 'Petugas',

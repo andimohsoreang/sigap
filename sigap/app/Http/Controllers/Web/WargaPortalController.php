@@ -67,6 +67,7 @@ class WargaPortalController extends Controller
                 'inisial' => $this->initials($user->name),
             ],
             'tickets' => $tickets,
+            'wbs' => WbsController::laporanAkun($request),
             'kanal_live' => Live::channel('warga', $user->id),
             // Surel belum terverifikasi: laporan lama ber-NIK sama belum ditawarkan (S7).
             'laporan_belum_tersambung' => $user->isVerifiedForPortal() ? $this->accounts->unlinkedTicketsByNik($user)->count() : 0,

@@ -8,7 +8,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePengaduanInternalRequest;
 use App\Http\Requests\StorePengaduanRequest;
 use App\Models\Category;
+use App\Models\Unit;
 use App\Models\User;
+use App\Services\DispositionService;
 use App\Services\PublicChannels;
 use App\Services\TicketService;
 use App\Support\Nik;
@@ -23,7 +25,10 @@ use Inertia\Response;
  */
 class PengaduanFormController extends Controller
 {
-    public function __construct(private readonly TicketService $tickets) {}
+    public function __construct(
+        private readonly TicketService $tickets,
+        private readonly DispositionService $dispositions,
+    ) {}
 
     public function create(Request $request): Response
     {
@@ -76,12 +81,13 @@ class PengaduanFormController extends Controller
     public function createInternal(): Response
     {
         if (! self::internalOpen()) {
-            return Inertia::render('public/formulir-internal', ['tutup' => true, 'units' => [], 'categories' => []]);
+            return Inertia::render('public/formulir-internal', ['tutup' => true, 'units' => [], 'categories' => [], 'tujuan' => []]);
         }
 
         return Inertia::render('public/formulir-internal', [
             'units' => StorePengaduanInternalRequest::units(),
             'categories' => StorePengaduanInternalRequest::CATEGORIES,
+            'tujuan' => StorePengaduanInternalRequest::tujuan(),
         ]);
     }
 
@@ -99,11 +105,23 @@ class PengaduanFormController extends Controller
             'attachment' => $request->file('attachment'),
         ]);
 
+        // Unit tujuan dipilih pegawai: tiket langsung masuk ke unit itu tanpa
+        // menunggu petugas layanan. Gagal disposisi tidak membatalkan laporan;
+        // tiket tetap ada di antrean petugas layanan.
+        $tujuan = isset($data['tujuan']) ? Unit::query()->find((int) $data['tujuan']) : null;
+        if ($tujuan !== null) {
+            try {
+                $this->dispositions->dispose($ticket, $tujuan, null, 'Unit tujuan dipilih pegawai di Formulir Pengaduan Internal.');
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         // Pegawai memantau laporannya di Lacak dengan nomor + kode akses
         // (tampilan terbatas: status dan riwayat saja).
         return redirect()
             ->route('lacak.show', ['ticket' => $ticket->ticket_no, 'kode' => $ticket->lookup_token])
-            ->with('success', "Laporan internal {$ticket->ticket_no} terkirim. Kode akses Anda: {$ticket->lookup_token}. Simpan nomor tiket dan kode ini untuk memantau status di Lacak Tiket.");
+            ->with('success', "Laporan internal {$ticket->ticket_no} terkirim".($tujuan ? " dan diteruskan ke {$tujuan->name}" : '').". Kode akses Anda: {$ticket->lookup_token}. Simpan nomor tiket dan kode ini untuk memantau status di Lacak Tiket.");
     }
 
     /** Kanal internal dapat ditutup admin di Pengaturan > Kanal Publik. */

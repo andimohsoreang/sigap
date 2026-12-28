@@ -72,6 +72,18 @@ final class AdminNotifications
         return $user->unreadNotifications()->where('type', self::TYPE)->update(['read_at' => now()]);
     }
 
+    /** Hapus satu notifikasi lonceng milik admin ini; notifikasi akun lain tidak tersentuh. */
+    public static function delete(User $user, string $id): int
+    {
+        return $user->notifications()->where('type', self::TYPE)->whereKey($id)->delete();
+    }
+
+    /** Kosongkan lonceng admin ini. */
+    public static function deleteAll(User $user): int
+    {
+        return $user->notifications()->where('type', self::TYPE)->delete();
+    }
+
     /** Hanya tautan relatif di dalam aplikasi ("/admin/..."), bukan situs luar. */
     private static function internalUrl(mixed $url): ?string
     {

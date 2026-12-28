@@ -5,6 +5,7 @@ namespace Tests\Feature\Web;
 use App\Enums\UserRole;
 use App\Models\ActivityLog;
 use App\Models\Ticket;
+use App\Models\TicketDisposition;
 use App\Models\Unit;
 use App\Models\User;
 use App\Modules\Access\FeatureAccess;
@@ -252,6 +253,7 @@ class UnitKerjaTest extends TestCase
         $payload = [
             'nip' => '198501012010011001',
             'nama' => 'Pegawai Uji',
+            'tujuan' => Unit::query()->where('code', 'SETJEN-UMUM')->value('id'),
             'kontak' => '081234567890',
             'kategori' => 'Internet / Jaringan',
             'urgensi' => 'Sedang',
@@ -267,6 +269,46 @@ class UnitKerjaTest extends TestCase
         $this->assertSame('Biro Umum dan Layanan Pengadaan', $tickets[0]->reporter_unit);
         $this->assertNull($tickets[1]->reporter_unit_id);
         $this->assertSame('Lainnya', $tickets[1]->reporter_unit);
+    }
+
+    public function test_internal_form_sends_ticket_straight_to_the_chosen_target_unit(): void
+    {
+        $setjen = Unit::create(['code' => 'SETJEN', 'name' => 'Sekretariat Jenderal', 'level' => Unit::LEVEL_ESELON_1]);
+        $umum = Unit::create(['code' => 'SETJEN-UMUM', 'name' => 'Biro Umum dan Layanan Pengadaan', 'level' => Unit::LEVEL_ESELON_2, 'parent_id' => $setjen->id]);
+        $datin = Unit::create(['code' => 'PUS-DATIN', 'name' => 'Pusat Data dan Informasi Transmigrasi', 'level' => Unit::LEVEL_ESELON_2]);
+        $hukum = Unit::create(['code' => 'SETJEN-HUKUM', 'name' => 'Biro Hukum', 'level' => Unit::LEVEL_ESELON_2, 'parent_id' => $setjen->id]);
+
+        $this->get('/pengaduan/internal')->assertInertia(fn (Assert $page) => $page
+            ->where('tujuan.0.grup', 'Sekretariat Jenderal')
+            ->where('tujuan.0.opsi.0.id', $umum->id)
+            ->where('tujuan.0.opsi.1.id', $datin->id)
+            ->count('tujuan', 1));
+
+        $payload = [
+            'nip' => '198501012010011001',
+            'nama' => 'Pegawai Uji',
+            'unit' => 'Lainnya',
+            'kontak' => '081234567890',
+            'kategori' => 'Internet / Jaringan',
+            'urgensi' => 'Tinggi',
+            'lokasi' => 'Lantai 3',
+            'deskripsi' => 'Jaringan internet di lantai 3 terputus sejak pagi.',
+        ];
+
+        // Wajib memilih, dan hanya unit dari daftar tujuan.
+        $this->post('/pengaduan/internal', $payload)->assertSessionHasErrors('tujuan');
+        $this->post('/pengaduan/internal', $payload + ['tujuan' => $hukum->id])->assertSessionHasErrors('tujuan');
+        $this->assertSame(0, Ticket::query()->internal()->count());
+
+        $this->post('/pengaduan/internal', $payload + ['tujuan' => $datin->id])->assertSessionHasNoErrors();
+
+        $ticket = Ticket::query()->internal()->sole();
+        $this->assertSame($datin->id, $ticket->unit_id);
+        $this->assertNotNull($ticket->disposed_at);
+        $disposisi = TicketDisposition::query()->where('ticket_id', $ticket->id)->sole();
+        $this->assertSame($datin->id, $disposisi->unit_id);
+        $this->assertSame(TicketDisposition::STATUS_WAITING, $disposisi->status);
+        $this->assertNull($disposisi->assigned_by);
     }
 
     public function test_mapping_command_previews_then_maps_only_exact_names(): void

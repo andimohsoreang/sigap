@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import { ArrowRight, Info, Send, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Info, LogIn, Send, ShieldCheck, UserPlus } from 'lucide-react';
 import { type FormEvent } from 'react';
 
 import { RecaptchaNotice } from '@/components/sigap/recaptcha-notice';
@@ -10,6 +10,8 @@ import {
     Field,
     fieldA11y,
     inputClass,
+    outlineButtonClass,
+    primaryButtonClass,
     Req,
     RequiredNote,
     FormSection as Section,
@@ -22,6 +24,9 @@ import { BerkasPicker, galatBerkas } from '@/components/sigap/wbs-berkas';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useRecaptcha } from '@/hooks/use-recaptcha';
 import { cn } from '@/lib/utils';
+
+/** Nomor Indonesia (angka saja): 0 + 9–12 digit, atau 62 + 9–12 digit. */
+const TELEPON = /^(0|62)[1-9]\d{8,11}$/;
 
 interface Opsi {
     value: string;
@@ -36,6 +41,10 @@ interface Props {
     status_pelapor: Opsi[];
     maks_berkas: number;
     maks_mb: number;
+    /** Belum bisa melapor: tamu harus daftar/masuk dulu; petugas mencatat dari panel admin. */
+    perlu_akun?: 'tamu' | 'petugas';
+    /** Data akun warga yang sedang masuk, untuk mengisi identitas pelapor. */
+    akun?: { nama: string; email: string | null; telepon: string | null };
 }
 
 type Galat = Partial<Record<string, string>>;
@@ -55,7 +64,7 @@ const CARA_LAPOR = [
     {
         anonim: true,
         label: 'Laporkan tanpa identitas (anonim)',
-        desc: 'Nama, NIK, dan nomor telepon tidak diminta dan tidak disimpan.',
+        desc: 'Nama, NIK, dan nomor telepon tidak disimpan di laporan. Penelaah tidak melihat akun Anda.',
     },
 ];
 
@@ -123,7 +132,88 @@ const radioCardClass =
 const linkClass = 'font-semibold text-[var(--tcd-link,var(--t-navy))] underline underline-offset-2 hover:no-underline';
 
 /** Formulir laporan WBS (whistleblowing) untuk publik. Hanya ditangani Inspektorat. */
-export default function WbsForm({ jenis, units, provinsi, status_pelapor: statusPelapor, maks_berkas: maksBerkas, maks_mb: maksMb }: Props) {
+export default function WbsForm(props: Props) {
+    if (props.perlu_akun) return <WbsPerluAkun peran={props.perlu_akun} />;
+    return <WbsFormIsi {...props} />;
+}
+
+const PAGE = {
+    title: 'Lapor Pelanggaran (WBS)',
+    description:
+        'Laporkan dugaan korupsi, pungutan liar, atau penyalahgunaan wewenang di Kementerian Transmigrasi. Laporan hanya ditangani Inspektorat.',
+    active: 'katalog' as const,
+    breadcrumb: [{ label: 'Beranda', href: '/' }, { label: 'Katalog Pelayanan', href: '/katalog' }, { label: 'Lapor Pelanggaran (WBS)' }],
+    eyebrow: 'Whistleblowing System (WBS)',
+    heading: 'Lapor Pelanggaran',
+    subtitle:
+        'Laporkan dugaan korupsi, pungutan liar, penyalahgunaan wewenang, atau pelanggaran lain oleh pegawai Kementerian Transmigrasi. Laporan ini hanya dibuka dan ditangani Inspektorat.',
+};
+
+function PantauLink() {
+    return (
+        <p data-tour="wbsform.pantau" className="text-[15px] text-[var(--tcd-warm,#4b3f30)]">
+            Sudah pernah melapor?{' '}
+            <Link href="/wbs/pantau" className={cn(linkClass, 'inline-flex items-center gap-1')}>
+                Pantau laporan Anda <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+        </p>
+    );
+}
+
+/** Tamu wajib daftar atau masuk dulu; petugas mencatat laporan dari panel admin. */
+function WbsPerluAkun({ peran }: { peran: 'tamu' | 'petugas' }) {
+    return (
+        <TaraPage launcher={false} {...PAGE} heroChildren={<PantauLink />} compact>
+            <div className="mx-auto max-w-[880px] px-4 py-10 sm:px-6 lg:py-14">
+                <section data-tour="wbsform.akun" aria-labelledby="perlu-akun" className={cn(cardClass, 'flex flex-col gap-5 p-6 sm:p-8')}>
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--tcd-info-soft,#eef5fb)] text-[var(--tcd-link,var(--t-navy))]">
+                        <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+                    </span>
+                    {peran === 'tamu' ? (
+                        <>
+                            <div>
+                                <h2 id="perlu-akun" className="font-heading text-2xl font-bold text-[var(--tcd-heading,var(--t-deep))]">
+                                    Daftar atau masuk untuk melapor
+                                </h2>
+                                <p className="mt-2 text-[15px] leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
+                                    Laporan WBS dikirim dari akun warga. Dengan akun, Anda bisa memantau tindak lanjut laporan kapan saja, dan
+                                    Inspektorat dapat meminta keterangan tambahan bila perlu.
+                                </p>
+                            </div>
+                            <ul className="ml-5 list-disc space-y-1.5 text-[15px] leading-relaxed text-[var(--tcd-text,#0f2233)]">
+                                <li>Laporan hanya dibaca petugas Inspektorat yang diberi akses.</li>
+                                <li>Anda tetap bisa memilih melapor tanpa identitas. Penelaah tidak melihat akun Anda.</li>
+                                <li>Setelah daftar atau masuk, Anda langsung kembali ke formulir ini.</li>
+                            </ul>
+                            <div className="flex flex-wrap gap-3">
+                                <Link href="/daftar" className={primaryButtonClass}>
+                                    <UserPlus className="h-5 w-5" aria-hidden="true" /> Daftar akun
+                                </Link>
+                                <Link href="/masuk" className={outlineButtonClass}>
+                                    <LogIn className="h-5 w-5" aria-hidden="true" /> Sudah punya akun? Masuk
+                                </Link>
+                            </div>
+                        </>
+                    ) : (
+                        <div>
+                            <h2 id="perlu-akun" className="font-heading text-2xl font-bold text-[var(--tcd-heading,var(--t-deep))]">
+                                Anda masuk sebagai petugas
+                            </h2>
+                            <p className="mt-2 text-[15px] leading-relaxed text-[var(--tcd-text-2,#4a5868)]">
+                                Formulir ini untuk warga. Laporan WBS yang diterima petugas dicatat lewat menu Laporan WBS di panel admin.
+                            </p>
+                            <Link href="/admin/wbs/baru" className={cn(primaryButtonClass, 'mt-5')}>
+                                Catat laporan WBS <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                            </Link>
+                        </div>
+                    )}
+                </section>
+            </div>
+        </TaraPage>
+    );
+}
+
+function WbsFormIsi({ jenis, units, provinsi, status_pelapor: statusPelapor, maks_berkas: maksBerkas, maks_mb: maksMb, akun }: Props) {
     const { data, setData, post, transform, processing, errors, progress, setError, clearErrors } = useForm({
         jenis_pelanggaran: '',
         judul: '',
@@ -144,11 +234,11 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
         keterangan_bukti: '',
         // Sengaja tanpa pilihan bawaan: pelapor sendiri yang memutuskan.
         anonim: null as boolean | null,
-        pelapor_nama: '',
+        pelapor_nama: akun?.nama ?? '',
         pelapor_status: '',
         pelapor_nik: '',
-        pelapor_email: '',
-        pelapor_telepon: '',
+        pelapor_email: akun?.email ?? '',
+        pelapor_telepon: (akun?.telepon ?? '').replace(/\D/g, '').slice(0, 15),
         pernyataan: false as boolean,
         recaptcha_token: '',
     });
@@ -181,8 +271,8 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
         } else if (!data.anonim) {
             if (!data.pelapor_nama.trim()) g.pelapor_nama = 'Isi nama Anda, atau pilih melapor tanpa identitas.';
             if (data.pelapor_nik && data.pelapor_nik.length !== 16) g.pelapor_nik = 'NIK harus 16 digit.';
-            if (data.pelapor_telepon && (data.pelapor_telepon.length < 8 || data.pelapor_telepon.length > 20)) {
-                g.pelapor_telepon = 'Nomor telepon harus 8 sampai 20 digit.';
+            if (data.pelapor_telepon && !TELEPON.test(data.pelapor_telepon)) {
+                g.pelapor_telepon = 'Nomor telepon diawali 0 atau 62, berisi 10 sampai 13 digit.';
             }
         }
         if (!data.pernyataan) g.pernyataan = 'Centang pernyataan untuk mengirim laporan.';
@@ -227,25 +317,7 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
     const kerugian = data.nilai_kerugian ? `Rp ${Number(data.nilai_kerugian).toLocaleString('id-ID')}` : null;
 
     return (
-        <TaraPage
-            launcher={false}
-            title="Lapor Pelanggaran (WBS)"
-            description="Laporkan dugaan korupsi, pungutan liar, atau penyalahgunaan wewenang di Kementerian Transmigrasi. Laporan hanya ditangani Inspektorat."
-            active="katalog"
-            breadcrumb={[{ label: 'Beranda', href: '/' }, { label: 'Katalog Pelayanan', href: '/katalog' }, { label: 'Lapor Pelanggaran (WBS)' }]}
-            eyebrow="Whistleblowing System (WBS)"
-            heading="Lapor Pelanggaran"
-            subtitle="Laporkan dugaan korupsi, pungutan liar, penyalahgunaan wewenang, atau pelanggaran lain oleh pegawai Kementerian Transmigrasi. Laporan ini hanya dibuka dan ditangani Inspektorat."
-            heroChildren={
-                <p data-tour="wbsform.pantau" className="text-[15px] text-[var(--tcd-warm,#4b3f30)]">
-                    Sudah pernah melapor?{' '}
-                    <Link href="/wbs/pantau" className={cn(linkClass, 'inline-flex items-center gap-1')}>
-                        Pantau laporan Anda <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                </p>
-            }
-            compact
-        >
+        <TaraPage launcher={false} {...PAGE} heroChildren={<PantauLink />} compact>
             <div className="mx-auto grid max-w-[1312px] gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:px-16 lg:py-14">
                 <form onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-6" aria-describedby="keterangan-wajib">
                     <section
@@ -679,17 +751,17 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
                                         label="No. telepon / WA"
                                         htmlFor="pelapor_telepon"
                                         error={err.pelapor_telepon}
-                                        hint="Angka saja, 8 sampai 20 digit."
+                                        hint="Diawali 0 atau 62, 10 sampai 13 digit."
                                     >
                                         <input
                                             id="pelapor_telepon"
                                             name="pelapor_telepon"
                                             type="tel"
                                             value={data.pelapor_telepon}
-                                            onChange={(e) => setData('pelapor_telepon', e.target.value.replace(/\D/g, '').slice(0, 20))}
+                                            onChange={(e) => setData('pelapor_telepon', e.target.value.replace(/\D/g, '').slice(0, 15))}
                                             inputMode="numeric"
                                             autoComplete="tel"
-                                            maxLength={20}
+                                            maxLength={15}
                                             placeholder="08xxxxxxxxxx"
                                             className={inputClass}
                                             {...fieldA11y('pelapor_telepon', err.pelapor_telepon, true)}
@@ -721,8 +793,8 @@ export default function WbsForm({ jenis, units, provinsi, status_pelapor: status
                             <>
                                 <p className="flex items-start gap-2.5 rounded-2xl bg-[var(--tcd-muted,#f4f6f9)] p-4 text-sm leading-relaxed text-[var(--tcd-text,#0f2233)]">
                                     <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tcd-link,var(--t-navy))]" aria-hidden="true" />
-                                    Tanpa identitas, laporan hanya dapat ditindaklanjuti lewat nomor laporan dan kode akses yang tampil setelah
-                                    laporan terkirim. Simpan keduanya baik-baik.
+                                    Tanpa identitas, nama dan kontak Anda tidak disimpan di laporan. Anda tetap bisa memantaunya dari Portal Saya,
+                                    atau dengan nomor laporan dan kode akses yang tampil setelah laporan terkirim.
                                 </p>
                                 <Field
                                     label="Email (boleh dikosongkan)"
