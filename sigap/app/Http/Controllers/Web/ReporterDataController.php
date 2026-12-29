@@ -49,7 +49,12 @@ class ReporterDataController extends Controller
             'nama' => ['required', 'string', 'min:3', 'max:120'],
             'nik' => ['required', 'digits:16'],
             'surel' => ['nullable', 'email', 'max:120'],
-            'telepon' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+ ()-]{8,20}$/'],
+            // Sama dengan pendaftaran akun dan WBS: diawali 08 atau 62, total 10 sampai 15 digit.
+            'telepon' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+ ()-]+$/', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! preg_match('/^(?:62|0)8\d{8,12}$/', preg_replace('/\D/', '', (string) $value))) {
+                    $fail('Nomor HP diawali 08 atau 62, berisi 10 sampai 15 digit.');
+                }
+            }],
             'tanggal_lahir' => ['required', 'date', 'before:today', 'after:1900-01-01'],
             'jenis_kelamin' => ['required', Rule::in(array_keys(ReporterRegistration::JENIS_KELAMIN))],
             'pendidikan' => ['required', Rule::in(array_keys(ReporterRegistration::PENDIDIKAN))],

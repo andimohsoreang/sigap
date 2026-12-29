@@ -138,6 +138,22 @@ class ChatAttachmentConfirmationTest extends TestCase
         ];
     }
 
+    public function test_reporter_form_rejects_invalid_phone_numbers(): void
+    {
+        $conversation = $this->startGuest();
+        $this->actingAs(User::factory()->admin()->create())->post("/admin/chat/{$conversation->id}/data-pelapor");
+        auth()->logout();
+        $url = $this->formUrl();
+
+        foreach (['7123456789', '081234567890123456', '08123'] as $nomor) {
+            $this->post($url, $this->biodata(['telepon' => $nomor]))->assertSessionHasErrors('telepon');
+        }
+        $this->assertNull(User::findByNik('7324010101900012'));
+
+        $this->post($url, $this->biodata(['telepon' => '+62 812-3456-7890']))->assertOk()->assertSessionHasNoErrors();
+        $this->assertNotNull(User::findByNik('7324010101900012'));
+    }
+
     public function test_staff_sends_reporter_form_and_guest_fills_it(): void
     {
         $conversation = $this->startGuest();
