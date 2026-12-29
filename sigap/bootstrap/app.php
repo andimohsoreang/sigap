@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureFormulirPengaduanOpen;
 use App\Http\Middleware\EnsurePortalVerified;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\JsonRequestsAreAjax;
 use App\Http\Middleware\RedirectLegacyHost;
 use App\Http\Middleware\SecurityHeaders;
 use App\Models\ActivityLog;
@@ -81,6 +82,9 @@ return Application::configure(basePath: dirname(__DIR__))
             | Request::HEADER_X_FORWARDED_HOST
             | Request::HEADER_X_FORWARDED_PORT
             | Request::HEADER_X_FORWARDED_PROTO);
+
+        // fetch() yang meminta JSON tidak boleh tercatat sebagai halaman sebelumnya.
+        $middleware->web(prepend: [JsonRequestsAreAjax::class]);
 
         $middleware->web(append: [
             // Sesi lain otomatis tidak sah ketika kata sandi diganti.
